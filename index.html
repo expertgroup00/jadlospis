@@ -6,12 +6,14 @@
   <title>Wspólne Gotowanie 1600 + 2200 kcal — Silnik Podziału Porcji</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --bg-card: #1e293b;
-      --bg-card-alt: #162032;
-      --bg-input: #0f172a;
-      --border: #334155;
+      --bg: #020617;
+      --bg-card: #0f172a;
+      --bg-card-alt: #162033;
+      --bg-input: #070d1d;
+      --border: #1e293b;
+      --border-strong: #334155;
       --text: #f8fafc;
+      --text-soft: #cbd5e1;
       --text-muted: #94a3b8;
       --accent-1600: #38bdf8;
       --accent-1600-bg: rgba(56, 189, 248, 0.14);
@@ -20,8 +22,8 @@
       --accent-shared: #10b981;
       --accent-shared-bg: rgba(16, 185, 129, 0.15);
       --danger: #f43f5e;
-      --radius: 14px;
-      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
 
     body.light {
@@ -30,7 +32,9 @@
       --bg-card-alt: #f8fafc;
       --bg-input: #f1f5f9;
       --border: #cbd5e1;
+      --border-strong: #94a3b8;
       --text: #0f172a;
+      --text-soft: #334155;
       --text-muted: #475569;
       --accent-1600: #0284c7;
       --accent-1600-bg: rgba(2, 132, 199, 0.1);
@@ -45,19 +49,20 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
-      padding-bottom: 84px;
+      padding-bottom: 88px;
       transition: background 0.2s, color 0.2s;
     }
 
     .container {
-      max-width: 780px;
+      max-width: 820px;
       margin: 0 auto;
       padding: 14px;
     }
@@ -68,38 +73,40 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 10px 0 14px;
+      padding: 8px 0 14px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 14px;
     }
 
     .brand h1 {
-      font-size: 1.18rem;
+      font-size: 1.15rem;
       font-weight: 800;
       letter-spacing: -0.02em;
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
     }
 
     .brand p {
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: var(--text-muted);
       margin-top: 2px;
     }
 
     .header-actions {
       display: flex;
-      gap: 8px;
+      gap: 6px;
+      shrink: 0;
     }
 
     .icon-btn {
       background: var(--bg-card);
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 10px;
-      padding: 8px 11px;
-      font-size: 0.82rem;
+      padding: 7px 10px;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
@@ -112,6 +119,34 @@
       transform: scale(0.97);
     }
 
+    /* Floating Kitchen Timer */
+    .timer-banner {
+      position: sticky;
+      top: 8px;
+      z-index: 60;
+      background: var(--bg-card);
+      border: 1px solid var(--accent-2200);
+      border-radius: 12px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+    }
+
+    .timer-banner.open {
+      display: flex;
+    }
+
+    .timer-clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--accent-2200);
+    }
+
     /* Global Mode Switcher */
     .mode-bar {
       background: var(--bg-card);
@@ -119,7 +154,7 @@
       border-radius: var(--radius);
       padding: 6px;
       display: grid;
-      grid-template-columns: 1fr 1fr 1.35fr;
+      grid-template-columns: 1fr 1fr 1.45fr;
       gap: 6px;
       margin-bottom: 14px;
       box-shadow: var(--shadow);
@@ -160,13 +195,14 @@
     .controls {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
       margin-bottom: 16px;
     }
 
     .search-row {
       display: flex;
       gap: 8px;
+      position: relative;
     }
 
     .search-input {
@@ -174,14 +210,27 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 10px 12px;
-      border-radius: 10px;
+      padding: 10px 34px 10px 12px;
+      border-radius: 11px;
       font-size: 0.9rem;
       outline: none;
     }
 
     .search-input:focus {
-      border-color: var(--accent-shared);
+      border-color: var(--accent-2200);
+    }
+
+    .clear-search-btn {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      cursor: pointer;
+      padding: 4px 6px;
     }
 
     .pills {
@@ -200,18 +249,25 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       color: var(--text-muted);
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
+      transition: all 0.14s;
     }
 
     .pill.active {
       background: var(--text);
       color: var(--bg);
       border-color: var(--text);
+    }
+
+    .pill.fav-active {
+      background: var(--accent-2200-bg);
+      color: var(--accent-2200);
+      border-color: var(--accent-2200);
     }
 
     /* Recipe Card */
@@ -225,7 +281,7 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 15px;
+      padding: 16px;
       box-shadow: var(--shadow);
     }
 
@@ -237,26 +293,56 @@
       margin-bottom: 10px;
     }
 
-    .card-title {
-      font-size: 1.02rem;
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
     .badges {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
-      margin-top: 6px;
+      margin-bottom: 6px;
     }
 
     .badge {
-      font-size: 0.7rem;
+      font-size: 0.71rem;
       font-weight: 700;
       padding: 3px 8px;
-      border-radius: 6px;
-      letter-spacing: 0.02em;
+      border-radius: 7px;
+      letter-spacing: 0.01em;
     }
+
+    .badge-meal-s {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+    }
+    body.light .badge-meal-s { color: #b45309; }
+
+    .badge-meal-o {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.32);
+    }
+    body.light .badge-meal-o { color: #047857; }
+
+    .badge-meal-k {
+      background: rgba(14, 165, 233, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(14, 165, 233, 0.32);
+    }
+    body.light .badge-meal-k { color: #0369a1; }
+
+    .badge-taste-sweet {
+      background: rgba(236, 72, 153, 0.15);
+      color: #f9a8d4;
+      border: 1px solid rgba(236, 72, 153, 0.3);
+    }
+    body.light .badge-taste-sweet { color: #be185d; }
+
+    .badge-taste-savory {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.28);
+    }
+    body.light .badge-taste-savory { color: #b45309; }
 
     .badge-cat {
       background: var(--bg-input);
@@ -278,14 +364,81 @@
       background: rgba(168, 85, 247, 0.16);
       color: #c084fc;
     }
-
-    body.light .badge-countable {
-      color: #7e22ce;
-    }
+    body.light .badge-countable { color: #7e22ce; }
 
     .badge-cold_assemble {
       background: rgba(16, 185, 129, 0.14);
       color: var(--accent-shared);
+    }
+
+    .meta-muted {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .card-title {
+      font-size: 1.03rem;
+      font-weight: 700;
+      line-height: 1.32;
+      color: var(--text);
+    }
+
+    .macros-line {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-2200);
+      margin-top: 4px;
+    }
+
+    .macros-shared-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .macro-chip {
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 7px;
+    }
+
+    .macro-chip-1600 {
+      background: var(--accent-1600-bg);
+      color: var(--accent-1600);
+    }
+
+    .macro-chip-2200 {
+      background: var(--accent-2200-bg);
+      color: var(--accent-2200);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      shrink: 0;
+    }
+
+    .fav-btn {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 10px;
+      width: 34px;
+      height: 34px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fav-btn.active {
+      background: var(--accent-2200-bg);
+      color: var(--accent-2200);
+      border-color: var(--accent-2200);
     }
 
     .shop-toggle {
@@ -298,6 +451,7 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      height: 34px;
     }
 
     .shop-toggle.selected {
@@ -312,8 +466,8 @@
       border-left: 3px solid var(--accent-shared);
       padding: 9px 11px;
       border-radius: 8px;
-      font-size: 0.81rem;
-      color: var(--text);
+      font-size: 0.8rem;
+      color: var(--text-soft);
       margin-bottom: 12px;
     }
 
@@ -323,7 +477,7 @@
 
     /* Section Headings inside card */
     .step-label {
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--text-muted);
@@ -334,49 +488,130 @@
       justify-content: space-between;
     }
 
-    /* Ingredient Rows */
-    .ing-table {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    /* Ingredients Table (v1 look + interactive swaps) */
+    .ing-table-wrap {
+      overflow-x: auto;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 4px 0;
     }
 
-    .ing-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      background: var(--bg-input);
-      border-radius: 9px;
-      font-size: 0.86rem;
+    table.ing-grid {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
     }
 
-    .ing-name {
-      font-weight: 500;
-    }
-
-    .ing-sub {
-      font-size: 0.74rem;
+    table.ing-grid th {
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 600;
       color: var(--text-muted);
-      display: block;
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .ing-grams {
-      font-weight: 800;
+    table.ing-grid th.num, table.ing-grid td.num {
       text-align: right;
       white-space: nowrap;
     }
 
-    .g-1600 { color: var(--accent-1600); }
-    .g-2200 { color: var(--accent-2200); }
-    .g-shared { color: var(--accent-shared); }
+    table.ing-grid td {
+      padding: 7px 6px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.35);
+      vertical-align: top;
+    }
+
+    table.ing-grid tr:last-child td {
+      border-bottom: none;
+    }
+
+    .swap-trigger {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--text);
+      font-size: 0.83rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-decoration-color: #64748b;
+      text-underline-offset: 4px;
+    }
+
+    .swap-trigger:hover {
+      color: var(--accent-2200);
+      text-decoration-color: var(--accent-2200);
+    }
+
+    .swap-trigger.is-swapped {
+      color: var(--accent-2200);
+      font-weight: 600;
+    }
+
+    .swap-badge-hint {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    .swap-drawer {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      padding: 9px 10px;
+      margin: 4px 0;
+    }
+
+    .swap-drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .swap-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .swap-opt-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+
+    .swap-opt-btn:hover {
+      border-color: var(--accent-2200);
+    }
+
+    .swap-opt-btn.active {
+      background: var(--accent-2200);
+      color: #020617;
+      border-color: var(--accent-2200);
+      font-weight: 700;
+    }
+
+    .g-1600 { color: var(--accent-1600); font-weight: 700; }
+    .g-2200 { color: var(--accent-2200); font-weight: 700; }
+    .g-shared { color: var(--accent-shared); font-weight: 800; }
 
     /* Post-cook division cards */
     .post-cook-box {
       background: var(--bg-card-alt);
       border: 1px solid var(--border);
-      border-radius: 11px;
+      border-radius: 12px;
       padding: 11px;
       margin-top: 8px;
     }
@@ -399,17 +634,18 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
       margin-bottom: 6px;
     }
 
     .pc-title {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 700;
     }
 
     .pc-ratio {
-      font-size: 0.73rem;
+      font-size: 0.72rem;
       color: var(--text-muted);
       background: var(--bg-input);
       padding: 2px 7px;
@@ -422,7 +658,7 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 7px;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
     }
 
     .pc-input-wrap {
@@ -430,7 +666,7 @@
       align-items: center;
       gap: 5px;
       background: var(--bg-input);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 4px 8px;
     }
@@ -441,7 +677,7 @@
       border: none;
       color: var(--text);
       font-weight: 800;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       text-align: right;
       outline: none;
     }
@@ -455,7 +691,7 @@
     .portion-pill {
       padding: 7px 10px;
       border-radius: 8px;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -481,7 +717,7 @@
 
     .tare-field {
       background: var(--bg-input);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 6px 9px;
       display: flex;
@@ -505,6 +741,82 @@
       width: 100%;
     }
 
+    /* Preparation Steps (Sposób przygotowania) */
+    .prep-section {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .prep-title {
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 800;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    ol.prep-steps {
+      padding-left: 1.25rem;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.83rem;
+      color: var(--text-soft);
+      line-height: 1.48;
+    }
+
+    ol.prep-steps li {
+      cursor: pointer;
+    }
+
+    ol.prep-steps li.step-done {
+      text-decoration: line-through;
+      opacity: 0.52;
+    }
+
+    .step-timer-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 6px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: var(--accent-2200-bg);
+      color: var(--accent-2200);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    .step-timer-btn:hover {
+      background: rgba(245, 158, 11, 0.25);
+    }
+
+    /* "W praktyce" Box */
+    .note-box {
+      margin-top: 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 12px;
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      line-height: 1.45;
+    }
+
+    .note-box strong {
+      color: var(--accent-2200);
+      font-weight: 700;
+    }
+
     /* Bottom Navigation */
     .bottom-bar {
       position: fixed;
@@ -520,7 +832,7 @@
     }
 
     .bottom-inner {
-      max-width: 780px;
+      max-width: 820px;
       width: 100%;
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -530,7 +842,7 @@
     .nav-btn {
       background: var(--bg-input);
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 10px;
       padding: 10px;
       font-size: 0.85rem;
@@ -542,6 +854,60 @@
       background: var(--accent-shared);
       color: #ffffff;
       border-color: var(--accent-shared);
+    }
+
+    /* Shopping List */
+    .shop-dept {
+      margin-top: 14px;
+    }
+
+    .shop-dept-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .shop-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+
+    .shop-row.bought {
+      opacity: 0.55;
+      text-decoration: line-through;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #475569;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      z-index: 120;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      display: none;
+    }
+
+    .toast.show {
+      display: block;
     }
 
     /* Modal */
@@ -562,7 +928,7 @@
 
     .modal {
       background: var(--bg-card);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 16px;
       max-width: 600px;
       width: 100%;
@@ -587,7 +953,7 @@
       height: 180px;
       background: var(--bg-input);
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 10px;
       padding: 10px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -617,7 +983,7 @@
       padding: 32px 16px;
       color: var(--text-muted);
       background: var(--bg-card);
-      border: 1px dashed var(--border);
+      border: 1px dashed var(--border-strong);
       border-radius: var(--radius);
     }
   </style>
@@ -627,18 +993,30 @@
     <header>
       <div class="brand">
         <h1>🍳 Wspólne Gotowanie <span style="font-size:0.75rem;color:var(--accent-shared);background:var(--accent-shared-bg);padding:2px 7px;border-radius:6px;">1600 + 2200</span></h1>
-        <p id="subtitleCount">Automatyczny silnik przeliczania obróbki termicznej i podziału porcji</p>
+        <p id="subtitleCount">108 dań • Podział porcji po obróbce, zamienniki i sposób przygotowania</p>
       </div>
       <div class="header-actions">
-        <button class="icon-btn" id="importModalBtn" title="Wklej swoją tablicę 105 dań">📥 Import 105 dań</button>
+        <button class="icon-btn" id="importModalBtn" title="Import własnej tablicy">📥 Import</button>
         <button class="icon-btn" id="themeBtn" title="Zmień motyw">🌓</button>
       </div>
     </header>
 
+    <!-- Pływający minutnik kuchenny -->
+    <div class="timer-banner" id="timerBanner">
+      <div>
+        <div style="font-size:0.73rem;color:var(--text-muted);" id="timerLabel">Minutnik</div>
+        <div class="timer-clock" id="timerClock">00:00</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="icon-btn" id="timerToggleBtn">⏸ Pauza</button>
+        <button class="icon-btn" id="timerStopBtn" style="color:var(--danger);">✕ Zamknij</button>
+      </div>
+    </div>
+
     <!-- Globalny przełącznik kaloryczności -->
     <div class="mode-bar" role="tablist">
-      <button class="mode-btn" data-mode="1600">1600 kcal</button>
-      <button class="mode-btn" data-mode="2200">2200 kcal</button>
+      <button class="mode-btn" data-mode="1600">~1600 kcal</button>
+      <button class="mode-btn" data-mode="2200">~2200 kcal</button>
       <button class="mode-btn active" data-mode="shared">🤝 Razem (1600 + 2200)</button>
     </div>
 
@@ -646,14 +1024,38 @@
     <div id="recipesView">
       <div class="controls">
         <div class="search-row">
-          <input type="search" id="searchInput" class="search-input" placeholder="Szukaj dania lub składnika (np. ryż, kurczak, makaron, wrap)..." />
+          <input type="search" id="searchInput" class="search-input" placeholder="Szukaj dania, składnika lub #id (np. #11, tortilla, kurczak, skyr)..." />
+          <button class="clear-search-btn" id="clearSearchBtn" style="display:none;" title="Wyczyść">✕</button>
         </div>
+
+        <!-- Szybkie filtry składników i ulubionych -->
+        <div class="pills" id="quickChips">
+          <button class="pill" data-fav="1">★ Ulubione</button>
+          <button class="pill" data-chip="kurczak">kurczak</button>
+          <button class="pill" data-chip="indyk">indyk</button>
+          <button class="pill" data-chip="skyr">skyr</button>
+          <button class="pill" data-chip="twaróg">twaróg</button>
+          <button class="pill" data-chip="jaja">jaja</button>
+          <button class="pill" data-chip="ziemniaki">ziemniaki</button>
+          <button class="pill" data-chip="kakao">kakao</button>
+        </div>
+
+        <!-- Kategoria posiłku -->
         <div class="pills" id="categoryPills">
-          <button class="pill active" data-cat="all">Wszystkie</button>
-          <button class="pill" data-cat="sniadanie">Śniadania</button>
-          <button class="pill" data-cat="obiad">Obiady</button>
-          <button class="pill" data-cat="kolacja">Kolacje</button>
+          <button class="pill active" data-cat="all">Wszystkie (108)</button>
+          <button class="pill" data-cat="s">Śniadania (35)</button>
+          <button class="pill" data-cat="o">Obiady (35)</button>
+          <button class="pill" data-cat="k">Kolacje (38)</button>
         </div>
+
+        <!-- Smak -->
+        <div class="pills" id="tastePills">
+          <button class="pill active" data-taste="all">Wszystkie smaki</button>
+          <button class="pill" data-taste="sweet">🧁 Na słodko</button>
+          <button class="pill" data-taste="savory">🧂 Na słono</button>
+        </div>
+
+        <!-- Tryb podziału porcji -->
         <div class="pills" id="splitTypePills">
           <button class="pill active" data-split="all">Wszystkie tryby podziału</button>
           <button class="pill" data-split="separate">⚖️ Składniki osobno</button>
@@ -671,10 +1073,13 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">🛒 Łączna lista zakupów (1600 + 2200 kcal)</div>
-            <p style="font-size:0.8rem;color:var(--text-muted);margin-top:3px;">Sumuje surowe gramatury dla obu osób z zaznaczonych dań.</p>
+            <div class="card-title" id="shopViewTitle">🛒 Lista zakupów</div>
+            <p style="font-size:0.8rem;color:var(--text-muted);margin-top:3px;" id="shopViewSub">Sumuje składniki z zaznaczonych dań (uwzględnia aktywne zamienniki).</p>
           </div>
-          <button class="icon-btn" id="clearShopBtn">Wyczyść</button>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" id="copyShopBtn">📋 Kopiuj</button>
+            <button class="icon-btn" id="clearShopBtn" style="color:var(--danger);">Wyczyść</button>
+          </div>
         </div>
         <div id="shoppingContent"></div>
       </div>
@@ -684,132 +1089,1428 @@
   <!-- Dolna nawigacja -->
   <div class="bottom-bar">
     <div class="bottom-inner">
-      <button class="nav-btn active" id="navRecipes">📖 Przepisy i podział</button>
+      <button class="nav-btn active" id="navRecipes">📖 Przepisy (<span id="recipesCountBadge">108</span>)</button>
       <button class="nav-btn" id="navShopping">🛒 Lista zakupów (<span id="shopBadge">0</span>)</button>
     </div>
   </div>
 
-  <!-- Modal Importu 105 Dań -->
+  <!-- Modal Importu -->
   <div class="modal-backdrop" id="importModal">
     <div class="modal">
-      <h2>📥 Wklej tablicę przepisów z jadlospis-mobile.html</h2>
-      <p>Wklej kod tablicy JS lub JSON z Twoimi 105 przepisami. Silnik <code>SharedCookingEngine</code> automatycznie rozpozna kategorię, składniki, współczynnik zmiany wagi po gotowaniu (<code>yieldFactor</code>) oraz sposób podziału dla każdego dania.</p>
-      <textarea id="importTextarea" placeholder='[
-  {
-    "id": "obiad-1",
-    "title": "Kurczak teriyaki z ryżem i brokułem",
-    "category": "obiad",
-    "ingredients": [
-      { "name": "Ryż basmati (suchy)", "grams1600": 50, "grams2200": 80 },
-      { "name": "Pierś z kurczaka", "grams1600": 120, "grams2200": 180 },
-      { "name": "Brokuł", "grams1600": 150, "grams2200": 150 }
-    ]
-  }
-]'></textarea>
+      <h2>📥 Import własnej tablicy przepisów</h2>
+      <p>Wszystkie 108 dań są już wbudowane. Jeśli chcesz wczytać zmodyfikowaną tablicę JS/JSON, wklej ją poniżej:</p>
+      <textarea id="importTextarea" placeholder='[ { "id": 1, "meal": "s", "taste": "sweet", "min": 10, "name": "...", "note": "...", "ing": [...], "steps": [...] } ]'></textarea>
       <div id="importError" style="color:var(--danger);font-size:0.8rem;margin-bottom:8px;display:none;"></div>
       <div class="modal-actions">
         <button class="icon-btn" id="closeImportBtn">Anuluj</button>
-        <button class="btn-primary" id="runImportBtn">Załaduj i przelicz wszystkie dania</button>
+        <button class="btn-primary" id="runImportBtn">Załaduj dania</button>
       </div>
     </div>
   </div>
 
+  <div class="toast" id="toast"></div>
+
   <script>
     /**
      * =========================================================================
+     * DANE BAZOWE: MNOŻNIKI 2200 KCAL, WARTOŚCI ODŻYWCZE, ZAMIENNIKI I 108 DAŃ
+     * =========================================================================
+     */
+    const KCAL_MULT = {
+      s: 620 / 450,
+      o: 895 / 650,
+      k: 685 / 500
+    };
+
+    const MEAL_LABEL = {
+      s: 'Śniadanie',
+      o: 'Obiad',
+      k: 'Kolacja'
+    };
+
+    const DEPT_ORDER = [
+      'Mięso i wędliny',
+      'Nabiał i jaja',
+      'Warzywa i owoce',
+      'Zboża, pieczywo i ziemniaki',
+      'Tłuszcze i dodatki'
+    ];
+
+    const NUTR_PER_G = {
+      'Bajgiel pszenny': [2.65, 0.095, 0.015, 0.530],
+      'Banan': [0.89, 0.011, 0.003, 0.200],
+      'Białko jaja kurzego': [0.50, 0.109, 0.002, 0.007],
+      'Borówki amerykańskie': [0.57, 0.008, 0.003, 0.120],
+      'Brokuł': [0.34, 0.028, 0.004, 0.028],
+      'Burak gotowany': [0.43, 0.016, 0.002, 0.080],
+      'Bułka orkiszowa': [2.55, 0.090, 0.020, 0.490],
+      'Chleb tostowy pełnoziarnisty': [2.50, 0.095, 0.035, 0.430],
+      'Chleb żytni na zakwasie': [2.25, 0.065, 0.015, 0.440],
+      'Cukinia': [0.17, 0.012, 0.003, 0.022],
+      'Gnocchi ziemniaczane (świeże)': [1.65, 0.036, 0.006, 0.350],
+      'Grahamka': [2.50, 0.085, 0.018, 0.490],
+      'Gruszka': [0.57, 0.004, 0.001, 0.120],
+      'Jabłko': [0.52, 0.003, 0.002, 0.114],
+      'Jaja kurze': [1.43, 0.126, 0.095, 0.007],
+      'Jogurt naturalny 2%': [0.60, 0.043, 0.020, 0.062],
+      'Kakao naturalne': [2.28, 0.200, 0.140, 0.110],
+      'Kapusta pekińska': [0.16, 0.012, 0.002, 0.022],
+      'Makaron kolanka suchy': [3.55, 0.125, 0.015, 0.710],
+      'Makaron penne suchy': [3.55, 0.125, 0.015, 0.710],
+      'Makaron spaghetti suchy': [3.55, 0.125, 0.015, 0.710],
+      'Makaron tagliatelle suchy': [3.55, 0.125, 0.015, 0.710],
+      'Maliny': [0.52, 0.012, 0.006, 0.055],
+      'Marchewka': [0.41, 0.009, 0.002, 0.070],
+      'Masło 82%': [7.35, 0.007, 0.820, 0.007],
+      'Mąka pszenna typ 500': [3.44, 0.100, 0.012, 0.721],
+      'Migdały': [5.79, 0.212, 0.499, 0.095],
+      'Mleko 1,5%': [0.47, 0.034, 0.015, 0.049],
+      'Mozzarella light': [1.64, 0.200, 0.084, 0.020],
+      'Musztarda stołowa': [1.00, 0.050, 0.050, 0.080],
+      'Ogórek kiszony': [0.12, 0.010, 0.001, 0.019],
+      'Ogórek zielony': [0.14, 0.007, 0.001, 0.024],
+      'Olej z awokado rafinowany': [8.84, 0.000, 1.000, 0.000],
+      'Oliwa z oliwek': [8.84, 0.000, 1.000, 0.000],
+      'Oliwa z oliwek łagodna': [9.00, 0.000, 1.000, 0.000],
+      'Orzechy włoskie': [6.54, 0.152, 0.652, 0.070],
+      'Papryka czerwona': [0.30, 0.010, 0.003, 0.050],
+      'Parmezan': [4.00, 0.360, 0.260, 0.030],
+      'Passata pomidorowa': [0.32, 0.014, 0.002, 0.055],
+      'Pestki dyni': [5.59, 0.302, 0.490, 0.107],
+      'Pieczarki': [0.22, 0.031, 0.003, 0.005],
+      'Pierś z indyka surowa': [1.04, 0.219, 0.011, 0.000],
+      'Pierś z kurczaka surowa': [1.00, 0.215, 0.013, 0.000],
+      'Płatki owsiane górskie': [3.70, 0.131, 0.069, 0.620],
+      'Pomidor': [0.18, 0.009, 0.002, 0.029],
+      'Pomidorki koktajlowe': [0.20, 0.009, 0.002, 0.035],
+      'Rukola': [0.25, 0.028, 0.005, 0.020],
+      'Ryż basmati suchy': [3.50, 0.075, 0.008, 0.770],
+      'Ryż jaśminowy suchy': [3.50, 0.075, 0.008, 0.770],
+      'Ryż parboiled suchy': [3.50, 0.075, 0.008, 0.770],
+      'Rzodkiewka': [0.16, 0.007, 0.001, 0.034],
+      'Ser żółty': [3.50, 0.250, 0.267, 0.005],
+      'Skyr naturalny': [0.64, 0.120, 0.002, 0.038],
+      'Szpinak świeży': [0.24, 0.029, 0.004, 0.014],
+      'Szynka z piersi indyka': [1.05, 0.210, 0.015, 0.010],
+      'Szynka z piersi kurczaka': [1.00, 0.210, 0.015, 0.010],
+      'Tortilla pszenna pełnoziarnista': [3.00, 0.085, 0.060, 0.500],
+      'Twaróg chudy': [1.00, 0.198, 0.005, 0.035],
+      'Ziemniaki obrane surowe': [0.77, 0.020, 0.001, 0.170]
+    };
+    const SWAP_NUTR_PER_G = NUTR_PER_G;
+
+    const RECIPES = [
+      { id: 1, meal: 's', taste: 'sweet', min: 10, name: 'Owsianka na mleku ze skyrem, jabłkiem i cynamonem', note: 'Skyr dodawaj po lekkim przestudzeniu, żeby zachował gładkość.', ing: [
+        { name: 'Płatki owsiane górskie', g: 48, unit: '48 g' },
+        { name: 'Mleko 1,5%', g: 180, unit: '180 g' },
+        { name: 'Skyr naturalny', g: 150, unit: '150 g' },
+        { name: 'Jabłko', g: 120, unit: '1 szt. (120 g)' },
+        { name: 'Oliwa z oliwek łagodna', g: 3, unit: '3 g' }
+      ], steps: [
+        'Zagotuj płatki w mleku i 80 ml wody przez 5 minut.',
+        'Dodaj starte jabłko i cynamon, przemieszaj minutę.',
+        'Odstaw na 2 minuty, wmieszaj skyr i skrop oliwą z oliwek łagodną.'
+      ]},
+      { id: 2, meal: 's', taste: 'savory', min: 10, name: 'Omlet z białek i całych jaj ze szpinakiem i chlebem żytnim', note: 'Nie wrzucaj szpinaku na surowo z nadmiarem wody — szybko odparuj.', ing: [
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Białko jaja kurzego', g: 110, unit: '110 g' },
+        { name: 'Szpinak świeży', g: 70, unit: '70 g' },
+        { name: 'Chleb żytni na zakwasie', g: 80, unit: '2 kromki (80 g)' },
+        { name: 'Oliwa z oliwek', g: 4, unit: '4 g' }
+      ], steps: [
+        'Roztrzep całe jajo z białkami, solą i pieprzem.',
+        'Zwiędnij szpinak na oliwie przez minutę, wlej masę jajeczną i smaż pod przykryciem 4 minuty.',
+        'Podawaj z chlebem żytnim.'
+      ]},
+      { id: 3, meal: 's', taste: 'savory', min: 8, name: 'Twarożek ze szczypiorkiem, oliwą i bułką orkiszową', note: 'Kilka łyżek wody sprawia, że chudy twaróg robi się gładki jak serek.', ing: [
+        { name: 'Twaróg chudy', g: 180, unit: '180 g' },
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Rozgnieć twaróg widelcem z oliwą, 2 łyżkami wody, pieprzem i szczypiorkiem.',
+        'Przekrój bułkę orkiszową i podawaj z twarożkiem.'
+      ]},
+      { id: 4, meal: 's', taste: 'savory', min: 9, name: 'Chleb żytni z twarożkiem rzodkiewkowym i szynką z indyka', note: 'Pokrój rzodkiewkę w cienkie plasterki, żeby równomiernie rozprowadziła się na pieczywie.', ing: [
+        { name: 'Chleb żytni na zakwasie', g: 90, unit: '2 kromki (90 g)' },
+        { name: 'Twaróg chudy', g: 120, unit: '120 g' },
+        { name: 'Szynka z piersi indyka', g: 70, unit: '70 g' },
+        { name: 'Rzodkiewka', g: 80, unit: '5,5 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 7, unit: '7 g' }
+      ], steps: [
+        'Wymieszaj twaróg z oliwą, solą, pieprzem i posiekaną rzodkiewką.',
+        'Nałóż pastę na chleb żytni i ułóż plastry szynki z indyka.'
+      ]},
+      { id: 5, meal: 's', taste: 'sweet', min: 6, name: 'Skyr z płatkami owsianymi, malinami i orzechami włoskimi', note: 'Posiekaj orzechy włoskie — lepiej czuć je w każdej łyżce.', ing: [
+        { name: 'Skyr naturalny', g: 200, unit: '200 g' },
+        { name: 'Płatki owsiane górskie', g: 40, unit: '40 g' },
+        { name: 'Maliny', g: 100, unit: '100 g' },
+        { name: 'Orzechy włoskie', g: 16, unit: '16 g' }
+      ], steps: [
+        'Przełóż skyr do miseczki.',
+        'Wsyp płatki owsiane, dodaj maliny i posiekane orzechy włoskie.'
+      ]},
+      { id: 6, meal: 'o', taste: 'savory', min: 18, name: 'Kurczak z patelni z ryżem jaśminowym i brokułem', note: 'Nie przegotuj brokuła — ma zostać intensywnie zielony i lekko sprężysty.', ing: [
+        { name: 'Ryż jaśminowy suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 205, unit: '205 g' },
+        { name: 'Brokuł', g: 160, unit: '160 g' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Ugotuj ryż jaśminowy pod przykryciem przez 12 minut, a różyczki brokuła ugotuj na parze lub w wodzie przez 4–5 minut.',
+        'Pokrój kurczaka w kostkę, dopraw solą, pieprzem i słodką papryką, po czym smaż na oliwie przez 5 minut.',
+        'Podawaj razem z ryżem i brokułem.'
+      ]},
+      { id: 7, meal: 'o', taste: 'savory', min: 20, name: 'Indyk z ziemniakami z wody i surówką z marchewki', note: 'Skrop startą marchewkę sokiem z cytryny — nie ciemnieje w lodówce.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 310, unit: '3,5 szt. (310 g)' },
+        { name: 'Pierś z indyka surowa', g: 200, unit: '200 g' },
+        { name: 'Marchewka', g: 110, unit: '1,5 szt. (110 g)' },
+        { name: 'Oliwa z oliwek', g: 16, unit: '16 g' }
+      ], steps: [
+        'Gotuj ziemniaki w osolonej wodzie przez 16 minut.',
+        'Usmaż kawałki indyka na 10 g oliwy z ziołami przez 5 minut.',
+        'Zetrzyj marchewkę na drobnych oczkach, wymieszaj z resztą oliwy i podawaj z ziemniakami oraz mięsem.'
+      ]},
+      { id: 8, meal: 'o', taste: 'savory', min: 17, name: 'Makaron penne z kurczakiem i passatą bazyliową', note: 'Zostaw 4 łyżki wody z gotowania makaronu, żeby ładnie związać sos z passaty.', ing: [
+        { name: 'Makaron penne suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z kurczaka surowa', g: 195, unit: '195 g' },
+        { name: 'Passata pomidorowa', g: 160, unit: '160 g' },
+        { name: 'Oliwa z oliwek', g: 13, unit: '13 g' }
+      ], steps: [
+        'Ugotuj makaron penne al dente w osolonej wodzie.',
+        'Obsmaż kostkę kurczaka na oliwie przez 4–5 minut, wlej passatę z czosnkiem i bazylią i duś 4 minuty.',
+        'Wymieszaj sos z makaronem i odrobiną wody z gotowania.'
+      ]},
+      { id: 9, meal: 'o', taste: 'savory', min: 18, name: 'Ryż basmati z indykiem, cukinią i oliwą', note: 'Krótkie smażenie cukinii na mocnym ogniu zapobiega puszczeniu nadmiaru wody.', ing: [
+        { name: 'Ryż basmati suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z indyka surowa', g: 200, unit: '200 g' },
+        { name: 'Cukinia', g: 160, unit: '160 g' },
+        { name: 'Oliwa z oliwek', g: 16, unit: '16 g' }
+      ], steps: [
+        'Ugotuj ryż basmati pod przykryciem przez 12 minut.',
+        'Podsmaż indyka w kostce na 8 g oliwy przez 4 minuty, przełóż na bok.',
+        'Na reszcie oliwy podsmaż półplastry cukinii przez 3 minuty, połącz z mięsem i podaj z ryżem.'
+      ]},
+      { id: 10, meal: 'o', taste: 'savory', min: 18, name: 'Makaron tagliatelle z kurczakiem i pieczarkami', note: 'Solenie pieczarek dopiero pod koniec smażenia pomaga im ładnie się zrumienić.', ing: [
+        { name: 'Makaron tagliatelle suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z kurczaka surowa', g: 195, unit: '195 g' },
+        { name: 'Pieczarki', g: 180, unit: '180 g' },
+        { name: 'Oliwa z oliwek', g: 15, unit: '15 g' }
+      ], steps: [
+        'Ugotuj tagliatelle al dente w osolonej wodzie.',
+        'Obsmaż kurczaka na 7 g oliwy przez 4 minuty i zdejmij z patelni.',
+        'Na reszcie oliwy zrumień plastry pieczarek przez 5 minut, dopraw solą i pieprzem, połącz z kurczakiem i makaronem.'
+      ]},
+      { id: 11, meal: 'k', taste: 'savory', min: 12, name: 'Tortilla z kurczakiem, pomidorem i sosem jogurtowym', note: 'Rozrzedź jogurt łyżeczką wody i czosnkiem granulowanym, żeby łatwo rozprowadził się po placku.', ing: [
+        { name: 'Tortilla pszenna pełnoziarnista', g: 62, unit: '1 placek (62 g)' },
+        { name: 'Pierś z kurczaka surowa', g: 155, unit: '155 g' },
+        { name: 'Pomidor', g: 140, unit: '1 szt. (140 g)' },
+        { name: 'Jogurt naturalny 2%', g: 60, unit: '60 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Usmaż kawałki kurczaka na oliwie z przyprawami przez 4–5 minut.',
+        'Podgrzej krótko tortillę na suchej patelni, posmaruj jogurtem z czosnkiem i ziołami.',
+        'Ułóż kurczaka i pokrojonego pomidora, zwiń ciasno w wrap.'
+      ]},
+      { id: 12, meal: 'k', taste: 'savory', min: 8, name: 'Chleb żytni z twarogiem, ogórkiem i oliwą', note: 'Odsącz wodę z pokrojonego ogórka, żeby nie namoczył chleba.', ing: [
+        { name: 'Chleb żytni na zakwasie', g: 90, unit: '2 kromki (90 g)' },
+        { name: 'Twaróg chudy', g: 140, unit: '140 g' },
+        { name: 'Ogórek zielony', g: 140, unit: '140 g' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Rozgnieć twaróg z oliwą, solą, pieprzem i ziołami.',
+        'Posmaruj chleb żytni i podawaj z plasterkami ogórka zielonego.'
+      ]},
+      { id: 13, meal: 'k', taste: 'savory', min: 11, name: 'Jajecznica z białek i jaj z pomidorkami i grahamką', note: 'Zdejmij jajecznicę z ognia chwilę przed pełnym ścięciem — dojdzie na talerzu.', ing: [
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Białko jaja kurzego', g: 110, unit: '110 g' },
+        { name: 'Pomidorki koktajlowe', g: 120, unit: '120 g' },
+        { name: 'Grahamka', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 7, unit: '7 g' }
+      ], steps: [
+        'Przekrój pomidorki na połówki i podsmaż krótko na oliwie przez 1,5 minuty.',
+        'Wlej roztrzepane jajo i białka, mieszaj na małej mocy 2–3 minuty do kremowej konsystencji.',
+        'Podawaj z grahamką.'
+      ]},
+      { id: 14, meal: 'k', taste: 'savory', min: 16, name: 'Indyk z cukinią i ryżem parboiled', note: 'Ryż parboiled potrzebuje ok. 14–15 minut pod przykryciem.', ing: [
+        { name: 'Ryż parboiled suchy', g: 58, unit: '58 g' },
+        { name: 'Pierś z indyka surowa', g: 160, unit: '160 g' },
+        { name: 'Cukinia', g: 150, unit: '150 g' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Ugotuj ryż parboiled w osolonej wodzie pod przykryciem.',
+        'Podsmaż indyka w kostce na oliwie przez 4 minuty, dodaj cukinię i duś jeszcze 3 minuty.',
+        'Podaj z ugotowanym ryżem.'
+      ]},
+      { id: 15, meal: 'k', taste: 'sweet', min: 6, name: 'Skyr z borówkami, płatkami owsianymi i migdałami', note: 'Lekkie podprażenie płatków i migdałów na suchej patelni podbija aromat.', ing: [
+        { name: 'Skyr naturalny', g: 190, unit: '190 g' },
+        { name: 'Borówki amerykańskie', g: 90, unit: '90 g' },
+        { name: 'Płatki owsiane górskie', g: 32, unit: '32 g' },
+        { name: 'Migdały', g: 19, unit: '19 g' }
+      ], steps: [
+        'Wyłóż skyr do miseczki.',
+        'Dodaj płatki owsiane, borówki amerykańskie i posiekane migdały.'
+      ]},
+
+      { id: 16, meal: 's', taste: 'sweet', min: 7, name: 'Nocna owsianka ze skyrem, gruszką i migdałami', note: 'Przygotuj wieczorem w słoiku — rano jest gotowa prosto z lodówki.', ing: [
+        { name: 'Płatki owsiane górskie', g: 45, unit: '45 g' },
+        { name: 'Skyr naturalny', g: 160, unit: '160 g' },
+        { name: 'Gruszka', g: 125, unit: '1 szt. (125 g)' },
+        { name: 'Migdały', g: 15, unit: '15 g' }
+      ], steps: [
+        'Wymieszaj płatki owsiane ze skyrem i kilkoma łyżkami wody lub mleka.',
+        'Dodaj pokrojoną gruszkę i posiekane migdały; wstaw do lodówki na minimum kilka godzin.'
+      ]},
+      { id: 17, meal: 's', taste: 'savory', min: 10, name: 'Jajka na miękko z bułką orkiszową i pomidorem', note: 'Dla płynnego żółtka gotuj jajka rozmiaru M przez 5–5,5 minuty od wrzenia.', ing: [
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Pomidor', g: 150, unit: '1,5 szt. (150 g)' },
+        { name: 'Oliwa z oliwek', g: 7, unit: '7 g' }
+      ], steps: [
+        'Włóż jajka do wrzątku i gotuj na miękko przez około 5,5 minuty, potem przelej zimną wodą.',
+        'Podawaj z bułką orkiszową, pokrojonym pomidorem i oliwą.'
+      ]},
+      { id: 18, meal: 's', taste: 'sweet', min: 6, name: 'Skyr z bananem, płatkami owsianymi i orzechami włoskimi', note: 'Cynamon świetnie łączy banana ze skyrem bez dodawania cukru.', ing: [
+        { name: 'Skyr naturalny', g: 185, unit: '185 g' },
+        { name: 'Banan', g: 100, unit: '1 szt. (100 g)' },
+        { name: 'Płatki owsiane górskie', g: 38, unit: '38 g' },
+        { name: 'Orzechy włoskie', g: 13, unit: '13 g' }
+      ], steps: [
+        'Przełóż skyr do miski i wymieszaj z cynamonem.',
+        'Dodaj pokrojonego banana, płatki owsiane i orzechy włoskie.'
+      ]},
+      { id: 19, meal: 's', taste: 'savory', min: 10, name: 'Tosty pełnoziarniste z twarożkiem, ogórkiem i szynką z indyka', note: 'Twarożek rozsmaruj na lekko ostudzonych tostach, żeby nie rozmiękły.', ing: [
+        { name: 'Chleb tostowy pełnoziarnisty', g: 75, unit: '2,5 kromki (75 g)' },
+        { name: 'Twaróg chudy', g: 100, unit: '100 g' },
+        { name: 'Szynka z piersi indyka', g: 75, unit: '75 g' },
+        { name: 'Ogórek zielony', g: 100, unit: '100 g' },
+        { name: 'Oliwa z oliwek', g: 8, unit: '8 g' }
+      ], steps: [
+        'Opiecz tosty pełnoziarniste na chrupko.',
+        'Wymieszaj twaróg z oliwą, solą i pieprzem, nałóż na tosty i dodaj szynkę z ogórkiem.'
+      ]},
+      { id: 20, meal: 's', taste: 'sweet', min: 14, name: 'Omlet na słodko z jabłkiem i skyrem', note: 'Smaż na umiarkowanym ogniu, żeby spód się nie przypalił przed ścięciem góry.', ing: [
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Płatki owsiane górskie', g: 30, unit: '30 g' },
+        { name: 'Jabłko', g: 120, unit: '1 szt. (120 g)' },
+        { name: 'Skyr naturalny', g: 110, unit: '110 g' },
+        { name: 'Masło 82%', g: 4, unit: '4 g' }
+      ], steps: [
+        'Wymieszaj lub krótko zmiksuj jaja z płatkami owsianymi i cynamonem.',
+        'Podsmaż starte jabłko na maśle przez minutę, wlej masę i smaż pod przykryciem ok. 4 minuty.',
+        'Złóż omlet i podaj ze skyrem.'
+      ]},
+      { id: 21, meal: 'o', taste: 'savory', min: 18, name: 'Kurczak cytrynowy z ryżem parboiled i szpinakiem', note: 'Sok z cytryny i skórkę dodaj na koniec, żeby zachować świeży aromat.', ing: [
+        { name: 'Ryż parboiled suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Szpinak świeży', g: 120, unit: '120 g' },
+        { name: 'Olej z awokado rafinowany', g: 17, unit: '17 g' }
+      ], steps: [
+        'Ugotuj ryż parboiled w osolonej wodzie.',
+        'Podsmaż kurczaka na oleju z awokado rafinowanym z czosnkiem i przyprawami przez 5 minut.',
+        'Wrzuć szpinak na 1 minutę, skrop sokiem z cytryny i podawaj z ryżem.'
+      ]},
+      { id: 22, meal: 'o', taste: 'savory', min: 18, name: 'Ziemniaki z indykiem musztardowym i burakiem', note: 'Musztardę wmieszaj na małym ogniu lub tuż po zdjęciu patelni z palnika.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 310, unit: '3,5 szt. (310 g)' },
+        { name: 'Pierś z indyka surowa', g: 195, unit: '195 g' },
+        { name: 'Burak gotowany', g: 120, unit: '120 g' },
+        { name: 'Musztarda stołowa', g: 15, unit: '15 g' },
+        { name: 'Oliwa z oliwek', g: 14, unit: '14 g' }
+      ], steps: [
+        'Ugotuj ziemniaki w osolonej wodzie przez 16 minut.',
+        'Obsmaż kawałki indyka na oliwie przez 4 minuty, dodaj musztardę i odrobinę wody na 1 minutę.',
+        'Podawaj z ziemniakami i pokrojonym burakiem.'
+      ]},
+      { id: 23, meal: 'o', taste: 'savory', min: 16, name: 'Gnocchi z kurczakiem, passatą i rukolą', note: 'Rukolę wmieszaj na samym końcu, żeby tylko lekko zmiękła od ciepła sosu.', ing: [
+        { name: 'Gnocchi ziemniaczane (świeże)', g: 170, unit: '170 g' },
+        { name: 'Pierś z kurczaka surowa', g: 195, unit: '195 g' },
+        { name: 'Passata pomidorowa', g: 150, unit: '150 g' },
+        { name: 'Rukola', g: 45, unit: '45 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Podsmaż kurczaka na oliwie przez 4 minuty, dodaj gnocchi i smaż kolejne 3 minuty.',
+        'Wlej passatę z ziołami, duś 3 minuty i na koniec wmieszaj rukolę.'
+      ]},
+      { id: 24, meal: 'o', taste: 'savory', min: 18, name: 'Makaron spaghetti z indykiem i cukinią', note: 'Pokrój cukinię w drobną kostkę lub półplasterki, żeby łatwo owinęła się wokół spaghetti.', ing: [
+        { name: 'Makaron spaghetti suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z indyka surowa', g: 195, unit: '195 g' },
+        { name: 'Cukinia', g: 160, unit: '160 g' },
+        { name: 'Oliwa z oliwek', g: 15, unit: '15 g' }
+      ], steps: [
+        'Ugotuj makaron spaghetti al dente.',
+        'Obsmaż indyka na 8 g oliwy przez 4 minuty, przełóż na talerz.',
+        'Na reszcie oliwy podsmaż cukinię z czosnkiem przez 3 minuty, połącz z indykiem i spaghetti.'
+      ]},
+      { id: 25, meal: 'o', taste: 'savory', min: 18, name: 'Ryż jaśminowy z kurczakiem, papryką i olejem z awokado', note: 'Pokrój paprykę w równe paski, żeby równomiernie zmiękła.', ing: [
+        { name: 'Ryż jaśminowy suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Papryka czerwona', g: 140, unit: '1 szt. (140 g)' },
+        { name: 'Olej z awokado rafinowany', g: 15, unit: '15 g' }
+      ], steps: [
+        'Ugotuj ryż jaśminowy pod przykryciem przez 12 minut.',
+        'Smaż kurczaka na oleju z awokado rafinowanym przez 4 minuty, dodaj paprykę i smaż kolejne 4 minuty.',
+        'Podawaj z ryżem.'
+      ]},
+      { id: 26, meal: 'k', taste: 'savory', min: 8, name: 'Grahamka z szynką z kurczaka, serem żółtym i ogórkiem', note: 'Plaster ogórka na wierzchu odświeża zestaw z serem żółtym.', ing: [
+        { name: 'Grahamka', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Szynka z piersi kurczaka', g: 110, unit: '110 g' },
+        { name: 'Ser żółty', g: 20, unit: '20 g' },
+        { name: 'Ogórek zielony', g: 120, unit: '120 g' },
+        { name: 'Oliwa z oliwek', g: 4, unit: '4 g' }
+      ], steps: [
+        'Przekrój grahamkę i skrop oliwą.',
+        'Ułóż szynkę z kurczaka, ser żółty i plasterki ogórka.'
+      ]},
+      { id: 27, meal: 'k', taste: 'savory', min: 15, name: 'Twarożek ziołowy z pieczoną cukinią i chlebem żytnim', note: 'Upieczona cukinia świetna jest zarówno na ciepło, jak i w temperaturze pokojowej.', ing: [
+        { name: 'Twaróg chudy', g: 150, unit: '150 g' },
+        { name: 'Chleb żytni na zakwasie', g: 90, unit: '2 kromki (90 g)' },
+        { name: 'Cukinia', g: 160, unit: '160 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Pokrój cukinię w plastry, wymieszaj z 5 g oliwy i piecz 14 minut w 190–200 °C.',
+        'Wymieszaj twaróg z resztą oliwy, ziołami, solą i pieprzem.',
+        'Podawaj z chlebem żytnim i upieczoną cukinią.'
+      ]},
+      { id: 28, meal: 'k', taste: 'savory', min: 18, name: 'Kurczak z brokułem i ziemniakami z wody', note: 'Prosty zestaw bez zbędnych sosów — dopraw dobrze czosnkiem i pieprzem.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 240, unit: '2,5 szt. (240 g)' },
+        { name: 'Pierś z kurczaka surowa', g: 165, unit: '165 g' },
+        { name: 'Brokuł', g: 150, unit: '150 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Ugotuj ziemniaki w osolonej wodzie, a brokuł ugotuj krótko do miękkości.',
+        'Usmaż kawałki kurczaka na oliwie przez 5 minut.',
+        'Podawaj całość razem.'
+      ]},
+      { id: 29, meal: 'k', taste: 'savory', min: 13, name: 'Tortilla z jajecznicą, szpinakiem i pomidorem', note: 'Nie przelewaj jajecznicy zbyt długo — po zawinięciu jeszcze odpocznie.', ing: [
+        { name: 'Tortilla pszenna pełnoziarnista', g: 62, unit: '1 placek (62 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Szpinak świeży', g: 80, unit: '80 g' },
+        { name: 'Pomidor', g: 120, unit: '1 szt. (120 g)' },
+        { name: 'Oliwa z oliwek', g: 13, unit: '13 g' }
+      ], steps: [
+        'Zwiędnij szpinak na części oliwy, dodaj roztrzepane jaja i zrób miękką jajecznicę.',
+        'Podgrzej tortillę, włóż jajecznicę i kostkę pomidora, po czym zwiń.'
+      ]},
+      { id: 30, meal: 'k', taste: 'sweet', min: 6, name: 'Skyr z gruszką, płatkami owsianymi i pestkami dyni', note: 'Pestki dyni dodają fajnej chrupkości do miękkiej gruszki.', ing: [
+        { name: 'Skyr naturalny', g: 180, unit: '180 g' },
+        { name: 'Gruszka', g: 130, unit: '1 szt. (130 g)' },
+        { name: 'Płatki owsiane górskie', g: 30, unit: '30 g' },
+        { name: 'Pestki dyni', g: 18, unit: '18 g' }
+      ], steps: [
+        'Przełóż skyr do miseczki.',
+        'Dodaj pokrojoną gruszkę, płatki owsiane i pestki dyni.'
+      ]},
+
+      { id: 31, meal: 's', taste: 'sweet', min: 16, name: 'Ryżanka mleczna ze skyrem i malinami', note: 'Mieszaj co jakiś czas na małym ogniu, żeby mleko nie przywarło do dna.', ing: [
+        { name: 'Ryż jaśminowy suchy', g: 45, unit: '45 g' },
+        { name: 'Mleko 1,5%', g: 170, unit: '170 g' },
+        { name: 'Skyr naturalny', g: 130, unit: '130 g' },
+        { name: 'Maliny', g: 100, unit: '100 g' },
+        { name: 'Oliwa z oliwek łagodna', g: 6, unit: '6 g' }
+      ], steps: [
+        'Gotuj ryż w mleku z odrobiną wody i wanilią na małym ogniu ok. 13–14 minut do kremowej konsystencji.',
+        'Po lekkim przestudzeniu wmieszaj skyr i oliwę z oliwek łagodną, na wierzch daj maliny.'
+      ]},
+      { id: 32, meal: 's', taste: 'sweet', min: 10, name: 'Owsianka jabłkowo-orzechowa na mleku', note: 'Szczypta cynamonu i kardamonu podbija smak jabłka z orzechami.', ing: [
+        { name: 'Płatki owsiane górskie', g: 48, unit: '48 g' },
+        { name: 'Mleko 1,5%', g: 190, unit: '190 g' },
+        { name: 'Skyr naturalny', g: 120, unit: '120 g' },
+        { name: 'Jabłko', g: 120, unit: '1 szt. (120 g)' },
+        { name: 'Orzechy włoskie', g: 7, unit: '7 g' }
+      ], steps: [
+        'Ugotuj płatki owsiane na mleku przez 5 minut.',
+        'Dodaj starte jabłko, wymieszaj ze skyrem i posyp posiekanymi orzechami włoskimi.'
+      ]},
+      { id: 33, meal: 's', taste: 'savory', min: 10, name: 'Bajgiel z jajkiem sadzonym i rukolą', note: 'Smaż jajko pod przykryciem przez 3 minuty, jeśli lubisz ścięte białko i płynne żółtko.', ing: [
+        { name: 'Bajgiel pszenny', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Rukola', g: 45, unit: '45 g' },
+        { name: 'Oliwa z oliwek', g: 8, unit: '8 g' }
+      ], steps: [
+        'Przekrój bajgiel i podpiecz krótko na suchej patelni.',
+        'Usmaż jaja sadzone na oliwie, ułóż na bajglu z rukolą i dopraw pieprzem.'
+      ]},
+      { id: 34, meal: 's', taste: 'sweet', min: 7, name: 'Twaróg z bananem, płatkami owsianymi i migdałami', note: 'Rozgnieciony banan łatwo łączy się z twarogiem w gęsty krem.', ing: [
+        { name: 'Twaróg chudy', g: 160, unit: '160 g' },
+        { name: 'Banan', g: 100, unit: '1 szt. (100 g)' },
+        { name: 'Płatki owsiane górskie', g: 32, unit: '32 g' },
+        { name: 'Migdały', g: 10, unit: '10 g' }
+      ], steps: [
+        'Rozgnieć banana i wymieszaj dokładnie z twarogiem.',
+        'Dodaj płatki owsiane i posiekane migdały.'
+      ]},
+      { id: 35, meal: 's', taste: 'savory', min: 10, name: 'Grahamka z szynką z indyka, jajkiem na twardo i rzodkiewką', note: 'Szybkie schłodzenie jajka w zimnej wodzie ułatwia obieranie.', ing: [
+        { name: 'Grahamka', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Szynka z piersi indyka', g: 90, unit: '90 g' },
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Rzodkiewka', g: 80, unit: '5,5 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 8, unit: '8 g' }
+      ], steps: [
+        'Ugotuj jajko na twardo (ok. 8 minut), ostudź i obierz.',
+        'Złóż kanapkę z grahamki, szynki z indyka, jajka, rzodkiewki i oliwy.'
+      ]},
+      { id: 36, meal: 'o', taste: 'savory', min: 20, name: 'Kurczak w ziołach z ziemniakami pieczonymi i papryką', note: 'Piecz na papierze w 200–210 °C, obracając kawałki w połowie czasu.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 310, unit: '3,5 szt. (310 g)' },
+        { name: 'Pierś z kurczaka surowa', g: 205, unit: '205 g' },
+        { name: 'Papryka czerwona', g: 140, unit: '1 szt. (140 g)' },
+        { name: 'Olej z awokado rafinowany', g: 17, unit: '17 g' }
+      ], steps: [
+        'Pokrój ziemniaki w cząstki, paprykę w paski i wymieszaj z częścią oleju z awokado rafinowanego oraz przyprawami.',
+        'Natrzyj kurczaka resztą oleju z ziołami prowansalskimi i piecz razem ok. 22–25 minut w 200 °C.'
+      ]},
+      { id: 37, meal: 'o', taste: 'savory', min: 18, name: 'Makaron kolanka z indykiem, brokułem i oliwą', note: 'Wrzuć brokuł do wrzątku z makaronem na ostatnie 4 minuty.', ing: [
+        { name: 'Makaron kolanka suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z indyka surowa', g: 195, unit: '195 g' },
+        { name: 'Brokuł', g: 160, unit: '160 g' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Ugotuj makaron kolanka al dente, dorzucając brokuł na końcówkę gotowania.',
+        'Podsmaż indyka w kostce na oliwie z czosnkiem przez 4–5 minut.',
+        'Połącz makaron, brokuł i indyka na patelni.'
+      ]},
+      { id: 38, meal: 'o', taste: 'savory', min: 18, name: 'Ryż basmati z kurczakiem, marchewką i masłem', note: 'Masło dodaj pod koniec duszenia, żeby nie przypaliło się na suchej patelni.', ing: [
+        { name: 'Ryż basmati suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Marchewka', g: 120, unit: '1,5 szt. (120 g)' },
+        { name: 'Masło 82%', g: 12, unit: '12 g' }
+      ], steps: [
+        'Ugotuj ryż basmati pod przykryciem przez 12 minut.',
+        'Podsmaż kostkę kurczaka na połowie masła przez 4 minuty, dodaj startą lub cienko pokrojoną marchewkę i duś 4 minuty.',
+        'Wmieszaj resztę masła i podawaj z ryżem.'
+      ]},
+      { id: 39, meal: 'o', taste: 'savory', min: 17, name: 'Gnocchi z indykiem, pomidorkami i mozzarellą light', note: 'Mozzarellę light porwij i dodaj pod koniec, żeby ładnie zmiękła.', ing: [
+        { name: 'Gnocchi ziemniaczane (świeże)', g: 170, unit: '170 g' },
+        { name: 'Pierś z indyka surowa', g: 180, unit: '180 g' },
+        { name: 'Pomidorki koktajlowe', g: 130, unit: '130 g' },
+        { name: 'Mozzarella light', g: 45, unit: '45 g' },
+        { name: 'Oliwa z oliwek', g: 7, unit: '7 g' }
+      ], steps: [
+        'Podsmaż indyka na oliwie przez 4 minuty, dodaj gnocchi i smaż kolejne 3 minuty.',
+        'Wrzuć połówki pomidorków na 2 minuty, zestaw z ognia i wmieszaj porwaną mozzarellę light.'
+      ]},
+      { id: 40, meal: 'o', taste: 'savory', min: 18, name: 'Kurczak z kapustą pekińską i ryżem jaśminowym', note: 'Kapustę pekińską wrzucaj partiami na gorącą patelnię.', ing: [
+        { name: 'Ryż jaśminowy suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Kapusta pekińska', g: 170, unit: '170 g' },
+        { name: 'Olej z awokado rafinowany', g: 17, unit: '17 g' }
+      ], steps: [
+        'Ugotuj ryż jaśminowy pod przykryciem przez 12 minut.',
+        'Smaż paski kurczaka na oleju z awokado rafinowanym przez 4 minuty, dodaj poszatkowaną kapustę pekińską i smaż 2–3 minuty.',
+        'Podawaj z ryżem.'
+      ]},
+      { id: 41, meal: 'k', taste: 'savory', min: 10, name: 'Chleb żytni z jajkiem na twardo, pomidorem i oliwą', note: 'Dopraw jajka świeżo mielonym pieprzem i odrobiną soli.', ing: [
+        { name: 'Chleb żytni na zakwasie', g: 90, unit: '2 kromki (90 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Pomidor', g: 150, unit: '1,5 szt. (150 g)' },
+        { name: 'Oliwa z oliwek', g: 13, unit: '13 g' }
+      ], steps: [
+        'Ugotuj jajka na twardo przez ok. 8 minut, ostudź i obierz.',
+        'Podawaj z chlebem żytnim, plastrami pomidora i oliwą.'
+      ]},
+      { id: 42, meal: 'k', taste: 'savory', min: 12, name: 'Omlet białkowy z jaj i pieczarek z bułką orkiszową', note: 'Podsmaż pieczarki osobno przed wlaniem masy jajecznej, żeby omlet nie był wodnisty.', ing: [
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Białko jaja kurzego', g: 110, unit: '110 g' },
+        { name: 'Pieczarki', g: 130, unit: '130 g' },
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 6, unit: '6 g' }
+      ], steps: [
+        'Podsmaż plastry pieczarek na oliwie przez 4 minuty.',
+        'Wlej roztrzepane jajo z białkami i przyprawami, smaż pod przykryciem 3–4 minuty.',
+        'Podawaj z bułką orkiszową.'
+      ]},
+      { id: 43, meal: 'k', taste: 'savory', min: 18, name: 'Indyk z papryką i ziemniakami z wody', note: 'Ziemniaki pokrojone na mniejsze kawałki ugotują się szybciej.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 240, unit: '2,5 szt. (240 g)' },
+        { name: 'Pierś z indyka surowa', g: 160, unit: '160 g' },
+        { name: 'Papryka czerwona', g: 130, unit: '1 szt. (130 g)' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Ugotuj ziemniaki w osolonej wodzie przez 15–16 minut.',
+        'Usmaż indyka w kostce na oliwie z papryką przez 5 minut.',
+        'Podawaj razem z ziemniakami.'
+      ]},
+      { id: 44, meal: 'k', taste: 'savory', min: 15, name: 'Makaron penne z kurczakiem i szpinakiem', note: 'Szpinak siada w kilkadziesiąt sekund po wrzuceniu na ciepłą patelnię.', ing: [
+        { name: 'Makaron penne suchy', g: 58, unit: '58 g' },
+        { name: 'Pierś z kurczaka surowa', g: 145, unit: '145 g' },
+        { name: 'Szpinak świeży', g: 100, unit: '100 g' },
+        { name: 'Oliwa z oliwek', g: 14, unit: '14 g' }
+      ], steps: [
+        'Ugotuj makaron penne al dente.',
+        'Podsmaż kostkę kurczaka na oliwie z czosnkiem przez 4 minuty, dodaj szpinak i mieszaj minutę.',
+        'Wymieszaj z makaronem i dopraw.'
+      ]},
+      { id: 45, meal: 'k', taste: 'sweet', min: 7, name: 'Twaróg z malinami, płatkami owsianymi i orzechami włoskimi', note: 'Możesz rozgnieść część malin widelcem, żeby lekko zabarwiły twaróg.', ing: [
+        { name: 'Twaróg chudy', g: 150, unit: '150 g' },
+        { name: 'Maliny', g: 110, unit: '110 g' },
+        { name: 'Płatki owsiane górskie', g: 30, unit: '30 g' },
+        { name: 'Orzechy włoskie', g: 14, unit: '14 g' }
+      ], steps: [
+        'Przełóż twaróg do miseczki.',
+        'Dodaj płatki owsiane, maliny i posiekane orzechy włoskie.'
+      ]},
+
+      { id: 46, meal: 's', taste: 'savory', min: 10, name: 'Tosty z jajkiem sadzonym, pomidorem i szynką z kurczaka', note: 'Pomidora pokrój w plastry i posyp świeżo mielonym pieprzem.', ing: [
+        { name: 'Chleb tostowy pełnoziarnisty', g: 75, unit: '2,5 kromki (75 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Szynka z piersi kurczaka', g: 75, unit: '75 g' },
+        { name: 'Pomidor', g: 120, unit: '1 szt. (120 g)' },
+        { name: 'Oliwa z oliwek', g: 1, unit: '1 g' }
+      ], steps: [
+        'Opiecz tosty pełnoziarniste.',
+        'Na lekko natłuszczonej patelni usmaż jaja sadzone.',
+        'Podawaj z szynką z kurczaka, pomidorem i tostami.'
+      ]},
+      { id: 47, meal: 's', taste: 'sweet', min: 6, name: 'Skyr z borówkami, bananem i pestkami dyni', note: 'Duża porcja pestek dyni daje wyraźny, orzechowy akcent.', ing: [
+        { name: 'Skyr naturalny', g: 170, unit: '170 g' },
+        { name: 'Banan', g: 100, unit: '1 szt. (100 g)' },
+        { name: 'Borówki amerykańskie', g: 90, unit: '90 g' },
+        { name: 'Pestki dyni', g: 30, unit: '30 g' }
+      ], steps: [
+        'Przełóż skyr do miseczki.',
+        'Dodaj pokrojonego banana, borówki amerykańskie i pestki dyni.'
+      ]},
+      { id: 48, meal: 's', taste: 'sweet', min: 10, name: 'Owsianka z gruszką i twarogiem', note: 'Dodaj twaróg pod koniec, żeby zachował delikatną strukturę.', ing: [
+        { name: 'Płatki owsiane górskie', g: 45, unit: '45 g' },
+        { name: 'Twaróg chudy', g: 130, unit: '130 g' },
+        { name: 'Gruszka', g: 125, unit: '1 szt. (125 g)' },
+        { name: 'Oliwa z oliwek łagodna', g: 6, unit: '6 g' }
+      ], steps: [
+        'Ugotuj płatki owsiane na wodzie z cynamonem przez 5 minut.',
+        'Dodaj pokrojoną gruszkę, wymieszaj z twarogiem i skrop oliwą z oliwek łagodną.'
+      ]},
+      { id: 49, meal: 's', taste: 'savory', min: 9, name: 'Bajgiel z twarożkiem, ogórkiem i szynką z indyka', note: 'Przekrojony bajgiel świetnie trzyma pastę i plastry szynki.', ing: [
+        { name: 'Bajgiel pszenny', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Twaróg chudy', g: 110, unit: '110 g' },
+        { name: 'Szynka z piersi indyka', g: 75, unit: '75 g' },
+        { name: 'Ogórek zielony', g: 100, unit: '100 g' },
+        { name: 'Oliwa z oliwek', g: 6, unit: '6 g' }
+      ], steps: [
+        'Rozgnieć twaróg z oliwą, solą i pieprzem.',
+        'Przekrój bajgiel, posmaruj twarożkiem i obłóż szynką oraz ogórkiem.'
+      ]},
+      { id: 50, meal: 's', taste: 'sweet', min: 14, name: 'Placuszki owsiano-twarogowe z malinami', note: 'Nakładaj małe porcje ciasta — łatwiej je odwrócić.', ing: [
+        { name: 'Twaróg chudy', g: 130, unit: '130 g' },
+        { name: 'Płatki owsiane górskie', g: 40, unit: '40 g' },
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Maliny', g: 100, unit: '100 g' },
+        { name: 'Masło 82%', g: 4, unit: '4 g' }
+      ], steps: [
+        'Wymieszaj lub zmiksuj twaróg, płatki owsiane, jajo i szczyptę proszku do pieczenia.',
+        'Smaż małe placuszki na maśle po ok. 2 minuty z każdej strony.',
+        'Podawaj z malinami.'
+      ]},
+      { id: 51, meal: 'o', taste: 'savory', min: 18, name: 'Indyk z ryżem jaśminowym, brokułem i parmezanem', note: 'Startym parmezanem posyp gorące danie tuż przed podaniem.', ing: [
+        { name: 'Ryż jaśminowy suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z indyka surowa', g: 190, unit: '190 g' },
+        { name: 'Brokuł', g: 160, unit: '160 g' },
+        { name: 'Parmezan', g: 12, unit: '12 g' },
+        { name: 'Oliwa z oliwek', g: 7, unit: '7 g' }
+      ], steps: [
+        'Ugotuj ryż jaśminowy oraz brokuł.',
+        'Usmaż indyka w kostce na oliwie z przyprawami przez 4–5 minut.',
+        'Połącz całość i posyp startym parmezanem.'
+      ]},
+      { id: 52, meal: 'o', taste: 'savory', min: 19, name: 'Ziemniaki z kurczakiem w passacie i cukinią', note: 'Duś sos na małym ogniu, żeby cukinia zmiękła, ale nie rozpadła się całkowicie.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 310, unit: '3,5 szt. (310 g)' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Passata pomidorowa', g: 150, unit: '150 g' },
+        { name: 'Cukinia', g: 140, unit: '140 g' },
+        { name: 'Oliwa z oliwek', g: 15, unit: '15 g' }
+      ], steps: [
+        'Ugotuj ziemniaki w osolonej wodzie.',
+        'Obsmaż kurczaka na oliwie, dodaj cukinię i wlej passatę z ziołami; duś 5 minut.',
+        'Podawaj z ziemniakami.'
+      ]},
+      { id: 53, meal: 'o', taste: 'savory', min: 18, name: 'Makaron tagliatelle z indykiem, szpinakiem i jogurtem', note: 'Jogurt dodaj po zdjęciu z palnika, żeby się nie zwarzył.', ing: [
+        { name: 'Makaron tagliatelle suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z indyka surowa', g: 190, unit: '190 g' },
+        { name: 'Szpinak świeży', g: 100, unit: '100 g' },
+        { name: 'Jogurt naturalny 2%', g: 60, unit: '60 g' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Ugotuj makaron tagliatelle al dente.',
+        'Podsmaż indyka na oliwie, dodaj czosnek i szpinak na 1 minutę.',
+        'Zdejmij z ognia, wmieszaj jogurt i połącz z makaronem.'
+      ]},
+      { id: 54, meal: 'o', taste: 'savory', min: 18, name: 'Ryż parboiled z kurczakiem i burakiem', note: 'Pokrój buraka w drobną kostkę, żeby równomiernie ogrzał się na patelni.', ing: [
+        { name: 'Ryż parboiled suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 205, unit: '205 g' },
+        { name: 'Burak gotowany', g: 130, unit: '130 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Ugotuj ryż parboiled pod przykryciem.',
+        'Usmaż kawałki kurczaka na oliwie z przyprawami, na koniec dorzuć kostkę buraka i podgrzej 2 minuty.',
+        'Podawaj z ryżem.'
+      ]},
+      { id: 55, meal: 'o', taste: 'savory', min: 19, name: 'Kurczak z pieczarkami, ziemniakami i natką', note: 'Świeża natka pietruszki dobrze podbija smak pieczarek i ziemniaków.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 310, unit: '3,5 szt. (310 g)' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Pieczarki', g: 170, unit: '170 g' },
+        { name: 'Oliwa z oliwek', g: 19, unit: '19 g' }
+      ], steps: [
+        'Ugotuj ziemniaki w osolonej wodzie.',
+        'Obsmaż kurczaka na części oliwy, a na reszcie zrumień plastry pieczarek.',
+        'Połącz składniki i posyp natką pietruszki.'
+      ]},
+      { id: 56, meal: 'k', taste: 'savory', min: 8, name: 'Bułka orkiszowa z twarożkiem, rzodkiewką i szynką z kurczaka', note: 'Chrupiąca rzodkiewka świetnie przełamuje gładki twarożek.', ing: [
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Twaróg chudy', g: 120, unit: '120 g' },
+        { name: 'Szynka z piersi kurczaka', g: 95, unit: '95 g' },
+        { name: 'Rzodkiewka', g: 80, unit: '5,5 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 9, unit: '9 g' }
+      ], steps: [
+        'Wymieszaj twaróg z oliwą, solą i pieprzem.',
+        'Nałóż na bułkę orkiszową razem z szynką z kurczaka i rzodkiewką.'
+      ]},
+      { id: 57, meal: 'k', taste: 'savory', min: 16, name: 'Ryż basmati z indykiem, ogórkiem i sosem jogurtowo-musztardowym', note: 'Sos podawaj lekko schłodzony na ciepłym ryżu i indyku.', ing: [
+        { name: 'Ryż basmati suchy', g: 56, unit: '56 g' },
+        { name: 'Pierś z indyka surowa', g: 150, unit: '150 g' },
+        { name: 'Ogórek zielony', g: 140, unit: '140 g' },
+        { name: 'Jogurt naturalny 2%', g: 60, unit: '60 g' },
+        { name: 'Musztarda stołowa', g: 12, unit: '12 g' },
+        { name: 'Oliwa z oliwek', g: 9, unit: '9 g' }
+      ], steps: [
+        'Ugotuj ryż basmati pod przykryciem.',
+        'Usmaż indyka w kostce na oliwie z ziołami przez 4 minuty.',
+        'Wymieszaj jogurt z musztardą i podawaj z ryżem, mięsem oraz ogórkiem.'
+      ]},
+      { id: 58, meal: 'k', taste: 'savory', min: 17, name: 'Jajka sadzone z ziemniakami i szpinakiem', note: 'Podsmaż szpinak na osobnej patelni lub tuż obok jajek pod koniec.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 240, unit: '2,5 szt. (240 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Szpinak świeży', g: 100, unit: '100 g' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Ugotuj ziemniaki w osolonej wodzie.',
+        'Usmaż jaja sadzone na oliwie i zwiędnij szpinak z czosnkiem.',
+        'Podawaj razem z ziemniakami.'
+      ]},
+      { id: 59, meal: 'k', taste: 'savory', min: 8, name: 'Tortilla z twarożkiem, rukolą i szynką z indyka', note: 'Zostaw 1 cm wolnego brzegu przy zwijaniu, żeby farsz nie wychodził.', ing: [
+        { name: 'Tortilla pszenna pełnoziarnista', g: 62, unit: '1 placek (62 g)' },
+        { name: 'Twaróg chudy', g: 120, unit: '120 g' },
+        { name: 'Szynka z piersi indyka', g: 90, unit: '90 g' },
+        { name: 'Rukola', g: 45, unit: '45 g' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Wymieszaj twaróg z oliwą, pieprzem i ziołami.',
+        'Posmaruj tortillę, ułóż szynkę i rukolę, po czym zwiń.'
+      ]},
+      { id: 60, meal: 'k', taste: 'savory', min: 12, name: 'Omlet białkowy z cukinią, parmezanem i chlebem żytnim', note: 'Odciśnij nadmiar soku ze startej cukinii przed połączeniem z masą.', ing: [
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Białko jaja kurzego', g: 110, unit: '110 g' },
+        { name: 'Cukinia', g: 120, unit: '120 g' },
+        { name: 'Parmezan', g: 12, unit: '12 g' },
+        { name: 'Chleb żytni na zakwasie', g: 80, unit: '2 kromki (80 g)' },
+        { name: 'Oliwa z oliwek', g: 6, unit: '6 g' }
+      ], steps: [
+        'Podsmaż startą cukinię na oliwie przez 2 minuty.',
+        'Wlej roztrzepane jajo z białkami, posyp parmezanem i smaż pod przykryciem ok. 4 minuty.',
+        'Podawaj z chlebem żytnim.'
+      ]},
+
+      { id: 61, meal: 's', taste: 'savory', min: 8, name: 'Chleb żytni z twarogiem, pomidorkami i oliwą', note: 'Przekrojone pomidorki koktajlowe i oliwa z solą robią prosty sos.', ing: [
+        { name: 'Chleb żytni na zakwasie', g: 90, unit: '2 kromki (90 g)' },
+        { name: 'Twaróg chudy', g: 140, unit: '140 g' },
+        { name: 'Pomidorki koktajlowe', g: 130, unit: '130 g' },
+        { name: 'Oliwa z oliwek', g: 9, unit: '9 g' }
+      ], steps: [
+        'Rozgnieć twaróg z częścią oliwy, solą i pieprzem.',
+        'Nałóż na chleb żytni, dodaj pomidorki koktajlowe i skrop resztą oliwy.'
+      ]},
+      { id: 62, meal: 's', taste: 'sweet', min: 8, name: 'Owsianka cynamonowa z borówkami i skyrem', note: 'Borówki wrzuć do ciepłej owsianki tuż przed podaniem, żeby lekko puściły sok.', ing: [
+        { name: 'Płatki owsiane górskie', g: 45, unit: '45 g' },
+        { name: 'Skyr naturalny', g: 140, unit: '140 g' },
+        { name: 'Borówki amerykańskie', g: 100, unit: '100 g' },
+        { name: 'Oliwa z oliwek łagodna', g: 11, unit: '11 g' }
+      ], steps: [
+        'Ugotuj płatki owsiane z cynamonem na wodzie przez 5 minut.',
+        'Wmieszaj skyr i oliwę z oliwek łagodną, na wierzch dodaj borówki amerykańskie.'
+      ]},
+      { id: 63, meal: 's', taste: 'savory', min: 9, name: 'Bułka orkiszowa z jajecznicą i szczypiorkiem', note: 'Szczypiorek wsyp na sam koniec, żeby zachował świeży kolor.', ing: [
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Jaja kurze', g: 165, unit: '3 szt. M (165 g)' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Roztrzep jaja z solą i pieprzem, usmaż na oliwie na małym ogniu do miękkości.',
+        'Posyp szczypiorkiem i podawaj z bułką orkiszową.'
+      ]},
+      { id: 64, meal: 's', taste: 'savory', min: 10, name: 'Tosty z szynką z indyka, mozzarellą light i papryką', note: 'Podpiecz tosty, żeby ser ładnie zmiękł, ale nie wypłynął na boki.', ing: [
+        { name: 'Chleb tostowy pełnoziarnisty', g: 75, unit: '2,5 kromki (75 g)' },
+        { name: 'Szynka z piersi indyka', g: 95, unit: '95 g' },
+        { name: 'Mozzarella light', g: 45, unit: '45 g' },
+        { name: 'Papryka czerwona', g: 120, unit: '1 szt. (120 g)' },
+        { name: 'Oliwa z oliwek', g: 4, unit: '4 g' }
+      ], steps: [
+        'Opiecz tosty pełnoziarniste, ułóż na nich szynkę i mozzarellę light, podgrzej krótko do rozpuszczenia sera.',
+        'Podawaj z paskami papryki i oliwą.'
+      ]},
+      { id: 65, meal: 's', taste: 'sweet', min: 6, name: 'Skyr z jabłkiem, płatkami owsianymi i migdałami', note: 'Świeże jabłko pokrój w drobną kostkę, żeby łatwo mieszało się ze skyrem.', ing: [
+        { name: 'Skyr naturalny', g: 180, unit: '180 g' },
+        { name: 'Jabłko', g: 140, unit: '1 szt. (140 g)' },
+        { name: 'Płatki owsiane górskie', g: 35, unit: '35 g' },
+        { name: 'Migdały', g: 16, unit: '16 g' }
+      ], steps: [
+        'Przełóż skyr do miseczki.',
+        'Dodaj pokrojone jabłko, płatki owsiane i migdały.'
+      ]},
+      { id: 66, meal: 'o', taste: 'savory', min: 18, name: 'Kurczak z makaronem spaghetti, pomidorkami i bazylią', note: 'Pomidorki koktajlowe w sosie szybko miękną i tworzą naturalny sos.', ing: [
+        { name: 'Makaron spaghetti suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Pomidorki koktajlowe', g: 160, unit: '160 g' },
+        { name: 'Oliwa z oliwek', g: 15, unit: '15 g' }
+      ], steps: [
+        'Ugotuj makaron spaghetti al dente.',
+        'Obsmaż kostkę kurczaka na oliwie z czosnkiem przez 4 minuty, dodaj pomidorki i duś 3–4 minuty.',
+        'Wymieszaj z makaronem i świeżą bazylią.'
+      ]},
+      { id: 67, meal: 'o', taste: 'savory', min: 20, name: 'Indyk z ziemniakami pieczonymi i brokułem', note: 'Piecz w 200 °C i nie przeładowuj blachy, żeby ziemniaki się rumieniły.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 310, unit: '3,5 szt. (310 g)' },
+        { name: 'Pierś z indyka surowa', g: 195, unit: '195 g' },
+        { name: 'Brokuł', g: 160, unit: '160 g' },
+        { name: 'Olej z awokado rafinowany', g: 17, unit: '17 g' }
+      ], steps: [
+        'Wymieszaj cząstki ziemniaków i kawałki indyka z olejem z awokado rafinowanym oraz przyprawami, piecz ok. 22 minuty w 200 °C.',
+        'Ugotuj brokuł i podaj razem z pieczonym zestawem.'
+      ]},
+      { id: 68, meal: 'o', taste: 'savory', min: 18, name: 'Ryż jaśminowy z kurczakiem, cukinią i jogurtem', note: 'Dodaj do jogurtu odrobinę startego czosnku i koperku.', ing: [
+        { name: 'Ryż jaśminowy suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 195, unit: '195 g' },
+        { name: 'Cukinia', g: 160, unit: '160 g' },
+        { name: 'Jogurt naturalny 2%', g: 60, unit: '60 g' },
+        { name: 'Oliwa z oliwek', g: 13, unit: '13 g' }
+      ], steps: [
+        'Ugotuj ryż jaśminowy pod przykryciem przez 12 minut.',
+        'Obsmaż kurczaka i cukinię na oliwie z przyprawami przez 5–6 minut.',
+        'Podawaj z ryżem i jogurtem naturalnym.'
+      ]},
+      { id: 69, meal: 'o', taste: 'savory', min: 17, name: 'Gnocchi z indykiem i pieczarkami', note: 'Gnocchi możesz najpierw podsmażyć na złoto, a potem krótko poddusić z pieczarkami.', ing: [
+        { name: 'Gnocchi ziemniaczane (świeże)', g: 170, unit: '170 g' },
+        { name: 'Pierś z indyka surowa', g: 195, unit: '195 g' },
+        { name: 'Pieczarki', g: 180, unit: '180 g' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Podsmaż indyka w kostce na 6 g oliwy przez 4 minuty i przełóż.',
+        'Na reszcie oliwy zrumień pieczarki i gnocchi przez 5 minut, połącz z indykiem i dopraw.'
+      ]},
+      { id: 70, meal: 'o', taste: 'savory', min: 18, name: 'Makaron kolanka z kurczakiem, papryką i parmezanem', note: 'Parmezan najlepiej łączy się z makaronem, gdy na dnie zostaje odrobina gorącego sosu lub wody.', ing: [
+        { name: 'Makaron kolanka suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z kurczaka surowa', g: 185, unit: '185 g' },
+        { name: 'Papryka czerwona', g: 140, unit: '1 szt. (140 g)' },
+        { name: 'Parmezan', g: 15, unit: '15 g' },
+        { name: 'Oliwa z oliwek', g: 9, unit: '9 g' }
+      ], steps: [
+        'Ugotuj makaron kolanka al dente.',
+        'Usmaż kurczaka i paprykę na oliwie z przyprawami przez 5–6 minut.',
+        'Połącz z makaronem i posyp startym parmezanem.'
+      ]},
+      { id: 71, meal: 'k', taste: 'savory', min: 9, name: 'Grahamka z twarożkiem koperkowym i pomidorem', note: 'Świeży koperek i szczypta soli robią cały charakter twarożku.', ing: [
+        { name: 'Grahamka', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Twaróg chudy', g: 130, unit: '130 g' },
+        { name: 'Pomidor', g: 150, unit: '1,5 szt. (150 g)' },
+        { name: 'Oliwa z oliwek', g: 13, unit: '13 g' }
+      ], steps: [
+        'Wymieszaj twaróg z oliwą, posiekanym koperkiem, solą i pieprzem.',
+        'Podawaj z grahamką i pomidorem.'
+      ]},
+      { id: 72, meal: 'k', taste: 'savory', min: 16, name: 'Kurczak z marchewką i ryżem parboiled', note: 'Cienkie słupki marchewki zmiękną szybciej i ładnie połączą się z mięsem.', ing: [
+        { name: 'Ryż parboiled suchy', g: 56, unit: '56 g' },
+        { name: 'Pierś z kurczaka surowa', g: 160, unit: '160 g' },
+        { name: 'Marchewka', g: 120, unit: '1,5 szt. (120 g)' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Ugotuj ryż parboiled pod przykryciem.',
+        'Podsmaż kurczaka w kostce na oliwie przez 4 minuty, dodaj marchewkę i duś 4 minuty.',
+        'Podawaj razem z ryżem.'
+      ]},
+      { id: 73, meal: 'k', taste: 'savory', min: 10, name: 'Bajgiel z jajkiem na twardo, szynką z indyka i rukolą', note: 'Pokrój jajko w plastry i ułóż na rukoli.', ing: [
+        { name: 'Bajgiel pszenny', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Szynka z piersi indyka', g: 95, unit: '95 g' },
+        { name: 'Rukola', g: 45, unit: '45 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Ugotuj jajko na twardo (ok. 8 minut), ostudź i obierz.',
+        'Przekrój bajgiel, skrop oliwą i ułóż szynkę z indyka, jajko oraz rukolę.'
+      ]},
+      { id: 74, meal: 'k', taste: 'savory', min: 17, name: 'Ziemniaki z indykiem, burakiem i oliwą', note: 'Skrop buraka odrobiną oliwy i pieprzu.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 240, unit: '2,5 szt. (240 g)' },
+        { name: 'Pierś z indyka surowa', g: 160, unit: '160 g' },
+        { name: 'Burak gotowany', g: 120, unit: '120 g' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Ugotuj ziemniaki w osolonej wodzie.',
+        'Usmaż kawałki indyka na oliwie z ziołami przez 4–5 minut.',
+        'Podawaj z ziemniakami i burakiem.'
+      ]},
+      { id: 75, meal: 'k', taste: 'sweet', min: 7, name: 'Twaróg z gruszką, płatkami owsianymi i pestkami dyni', note: 'Dojrzała gruszka dobrze równoważy zwarty twaróg.', ing: [
+        { name: 'Twaróg chudy', g: 150, unit: '150 g' },
+        { name: 'Gruszka', g: 130, unit: '1 szt. (130 g)' },
+        { name: 'Płatki owsiane górskie', g: 30, unit: '30 g' },
+        { name: 'Pestki dyni', g: 15, unit: '15 g' }
+      ], steps: [
+        'Przełóż twaróg do miseczki.',
+        'Dodaj pokrojoną gruszkę, płatki owsiane i pestki dyni.'
+      ]},
+
+      { id: 76, meal: 's', taste: 'savory', min: 12, name: 'Grzanki żytnie z jajkiem w koszulce, szpinakiem i parmezanem', note: 'Jeśli nie chcesz bawić się w koszulki, zrób sadzone pod przykryciem — makro zostaje identyczne.', ing: [
+        { name: 'Chleb żytni na zakwasie', g: 90, unit: '2 kromki (90 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Szpinak świeży', g: 80, unit: '80 g' },
+        { name: 'Parmezan', g: 10, unit: '10 g' },
+        { name: 'Oliwa z oliwek', g: 4, unit: '4 g' }
+      ], steps: [
+        'Opiecz chleb w tosterze albo na suchej patelni po 2 minuty na stronę.',
+        'Zwiędnij szpinak na oliwie z czosnkiem i pieprzem przez 60 sekund.',
+        'Wbij każde jajo do małego sitka na 10 sekund (odcieknie rzadkie białko), potem zsuń do lekko mrugającej wody na 3 minuty.',
+        'Na grzanki połóż szpinak, jaja i starty parmezan.'
+      ]},
+      { id: 77, meal: 's', taste: 'sweet', min: 8, name: 'Skyr z pieczonym jabłkiem, płatkami owsianymi i orzechami włoskimi', note: 'Kontrast zimnego skyru i ciepłego jabłka robi robotę bez słodzików.', ing: [
+        { name: 'Skyr naturalny', g: 200, unit: '200 g' },
+        { name: 'Jabłko', g: 160, unit: '1 szt. (160 g)' },
+        { name: 'Płatki owsiane górskie', g: 42, unit: '42 g' },
+        { name: 'Orzechy włoskie', g: 13, unit: '13 g' }
+      ], steps: [
+        'Pokrój jabłko w ósemki, oprósz cynamonem i piecz 12 minut w air fryerze (180 °C) albo 16 minut w piekarniku (195 °C).',
+        'W połowie dorzuć płatki owsiane na małą tackę/papier, żeby lekko się podprażyli.',
+        'Wyłóż zimny skyr do miski, dorzuć ciepłe jabłka, płatki i posiekane orzechy.'
+      ]},
+      { id: 78, meal: 's', taste: 'savory', min: 7, name: 'Tortilla z twarożkiem koperkowym, szynką z indyka i rzodkiewką', note: 'Zero patelni do mycia — dobre śniadanie do auta albo pociągu.', ing: [
+        { name: 'Tortilla pszenna pełnoziarnista', g: 62, unit: '1 placek (62 g)' },
+        { name: 'Twaróg chudy', g: 105, unit: '105 g' },
+        { name: 'Szynka z piersi indyka', g: 75, unit: '75 g' },
+        { name: 'Rzodkiewka', g: 80, unit: '5,5 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 8, unit: '8 g' }
+      ], steps: [
+        'Rozgnieć twaróg widelcem z oliwą, 2 łyżkami wody, pieprzem i koperkiem.',
+        'Podgrzej tortillę 15 sekund na suchej patelni, żeby nie pękała.',
+        'Posmaruj placek, ułóż szynkę i cienkie plastry rzodkiewki; zwiń ciasno i przekrój na pół.'
+      ]},
+      { id: 79, meal: 's', taste: 'sweet', min: 14, name: 'Placuszki bananowo-ryżowe ze skyrem i borówkami', note: 'Im bardziej piegowaty banan, tym mniej pokusy, żeby czymkolwiek dosładzać.', ing: [
+        { name: 'Banan', g: 110, unit: '1 szt. (110 g)' },
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Mąka pszenna typ 500', g: 34, unit: '34 g' },
+        { name: 'Skyr naturalny', g: 155, unit: '155 g' },
+        { name: 'Borówki amerykańskie', g: 65, unit: '65 g' },
+        { name: 'Masło 82%', g: 3, unit: '3 g' }
+      ], steps: [
+        'Rozgnieć dojrzałego banana na gładko, wymieszaj z jajem, mąką i szczyptą proszku do pieczenia.',
+        'Smaż małe placuszki na maśle na małej mocy po 2 minuty na stronę — banan szybko łapie kolor.',
+        'Podaj ze skyrem i borówkami.'
+      ]},
+      { id: 80, meal: 's', taste: 'savory', min: 10, name: 'Bułka orkiszowa z jajkiem na twardo, serem żółtym i papryką', note: 'Ugotuj 4–6 jaj na zapas — rano zostaje 3 minuty składania.', ing: [
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Ser żółty', g: 18, unit: '18 g' },
+        { name: 'Papryka czerwona', g: 95, unit: '0,5 szt. (95 g)' }
+      ], steps: [
+        'Gotuj jaja 8 minut we wrzątku, przelej zimną wodą i obierz.',
+        'Przekrój bułkę, włóż plaster sera żółtego i plastry jajek; dopraw pieprzem i szczypiorkiem.',
+        'Paprykę pokrój w paski obok.'
+      ]},
+      { id: 81, meal: 'o', taste: 'savory', min: 18, name: 'Kurczak w sosie pomidorowo-jogurtowym z makaronem kolanka i szpinakiem', note: 'Kolanka trzymają sos w środku — do pudełka wygodniejsze niż długi makaron.', ing: [
+        { name: 'Makaron kolanka suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z kurczaka surowa', g: 190, unit: '190 g' },
+        { name: 'Passata pomidorowa', g: 150, unit: '150 g' },
+        { name: 'Jogurt naturalny 2%', g: 55, unit: '55 g' },
+        { name: 'Szpinak świeży', g: 80, unit: '80 g' },
+        { name: 'Oliwa z oliwek', g: 9, unit: '9 g' }
+      ], steps: [
+        'Ugotuj kolanka al dente w osolonej wodzie.',
+        'Pokrój kurczaka w kostkę 2 cm, posól i obsmaż na oliwie przez 4 minuty.',
+        'Wlej passatę z bazylią i czosnkiem, duś 3 minuty, wrzuć szpinak na minutę.',
+        'Zestaw patelnię z palnika na 30 sekund, wmieszaj jogurt i połącz z makaronem.'
+      ]},
+      { id: 82, meal: 'o', taste: 'savory', min: 15, name: 'Pieczone ziemniaki z indykiem w papryce wędzonej i surówką z rukoli i pomidora', note: 'Jedna blacha, zero stania przy kuchence.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 320, unit: '3,5 szt. (320 g)' },
+        { name: 'Pierś z indyka surowa', g: 200, unit: '200 g' },
+        { name: 'Pomidor', g: 160, unit: '1,5 szt. (160 g)' },
+        { name: 'Rukola', g: 45, unit: '45 g' },
+        { name: 'Olej z awokado rafinowany', g: 17, unit: '17 g' }
+      ], steps: [
+        'Ósemki ziemniaków wymieszaj z 8 g oleju z awokado rafinowanego i solą; piecz 28 minut w 210 °C (termoobieg).',
+        'Indyka natrzyj 5 g oleju, solą, czosnkiem i wędzoną papryką; dorzuć na blachę na ostatnie 16 minut.',
+        'Rukolę i pomidora skrop resztą oleju z awokado i sokiem z cytryny tuż przed podaniem.'
+      ]},
+      { id: 83, meal: 'o', taste: 'savory', min: 18, name: 'Ryż jaśminowy z indykiem, pieczarkami i natką pietruszki', note: 'Odgrzewaj z 2 łyżkami wody — ryż jaśminowy szybko wysycha w lodówce.', ing: [
+        { name: 'Ryż jaśminowy suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z indyka surowa', g: 195, unit: '195 g' },
+        { name: 'Pieczarki', g: 190, unit: '190 g' },
+        { name: 'Masło 82%', g: 6, unit: '6 g' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Wypłucz ryż i gotuj pod przykryciem na małej mocy 12 minut (woda 1:1,3 objętościowo).',
+        'Pokrój indyka w kostkę, posól i obsmaż na oliwie 4 minuty; przełóż na talerz.',
+        'Na maśle zrumień plastry pieczarek przez 5 minut; posól dopiero pod koniec.',
+        'Połącz ryż, mięso, pieczarki, pieprz i dużo natki.'
+      ]},
+      { id: 84, meal: 'o', taste: 'savory', min: 18, name: 'Spaghetti z kurczakiem, brokułem i mozzarellą light', note: 'Bez sosu pomidorowego smakuje czysto i lekko; skórka z cytryny mocno podbija aromat.', ing: [
+        { name: 'Makaron spaghetti suchy', g: 80, unit: '80 g' },
+        { name: 'Pierś z kurczaka surowa', g: 175, unit: '175 g' },
+        { name: 'Brokuł', g: 170, unit: '170 g' },
+        { name: 'Mozzarella light', g: 45, unit: '45 g' },
+        { name: 'Oliwa z oliwek', g: 7, unit: '7 g' }
+      ], steps: [
+        'Wrzuć różyczki brokuła do spaghetti na ostatnie 3 minuty gotowania; zachowaj 50 ml wody.',
+        'Pokrój kurczaka w paski, posól i obsmaż na oliwie z czosnkiem przez 4 minuty.',
+        'Zestaw patelnię z ognia, dorzuć makaron, brokuł, wodę z garnka i porwaną mozzarellę.'
+      ]},
+      { id: 85, meal: 'o', taste: 'savory', min: 18, name: 'Ryż parboiled z kurczakiem, kapustą pekińską z patelni i marchewką', note: 'Szybkie smażenie zostawia kapustę chrupiącą zamiast rozgotowanej.', ing: [
+        { name: 'Ryż parboiled suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Kapusta pekińska', g: 160, unit: '160 g' },
+        { name: 'Marchewka', g: 120, unit: '1,5 szt. (120 g)' },
+        { name: 'Olej z awokado rafinowany', g: 12, unit: '12 g' }
+      ], steps: [
+        'Gotuj ryż parboiled pod przykryciem przez 14 minut.',
+        'Pokrój kurczaka w paski i smaż na 6 g oleju z awokado rafinowanego na dużej mocy przez 4 minuty; zdejmij na talerz.',
+        'Na reszcie oleju podsmaż cienkie słupki marchewki 3 minuty, potem dorzuć grubo krojoną pekińską na 2 minuty.',
+        'Włóż kurczaka, dopraw czosnkiem, imbirem i pieprzem; podaj z ryżem.'
+      ]},
+      { id: 86, meal: 'k', taste: 'savory', min: 10, name: 'Grahamka z jajkiem sadzonym, szynką z indyka i rzodkiewką', note: 'Kolacja w 10 minut, gdy nie masz siły na krojenie kurczaka.', ing: [
+        { name: 'Grahamka', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Szynka z piersi indyka', g: 85, unit: '85 g' },
+        { name: 'Rzodkiewka', g: 80, unit: '5,5 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 5, unit: '5 g' }
+      ], steps: [
+        'Podpiecz przekrojoną grahamkę 2 minuty na suchej patelni.',
+        'Na oliwie usmaż jaja sadzone na małej mocy przez 3 minuty pod przykryciem.',
+        'Ułóż szynkę i jaja w bułce; rzodkiewki schrup obok.'
+      ]},
+      { id: 87, meal: 'k', taste: 'savory', min: 15, name: 'Makaron penne na zimno z kurczakiem, pomidorem i jogurtem ziołowym', note: 'Do pracy spakuj pomidora osobno, żeby sos nie stał się wodnisty.', ing: [
+        { name: 'Makaron penne suchy', g: 56, unit: '56 g' },
+        { name: 'Pierś z kurczaka surowa', g: 145, unit: '145 g' },
+        { name: 'Pomidor', g: 130, unit: '1 szt. (130 g)' },
+        { name: 'Jogurt naturalny 2%', g: 65, unit: '65 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Ugotuj penne al dente i przelej krótko zimną wodą.',
+        'Usmaż kostkę kurczaka na 4 g oliwy przez 4 minuty z oregano.',
+        'Jogurt wymieszaj z resztą oliwy, pieprzem i koperkiem; połącz z makaronem, mięsem i kostką pomidora.'
+      ]},
+      { id: 88, meal: 'k', taste: 'savory', min: 10, name: 'Twaróg z pieczoną papryką i bułką orkiszową', note: 'Pieczona papryka robi tu robotę sosu bez dokładania kalorii.', ing: [
+        { name: 'Twaróg chudy', g: 165, unit: '165 g' },
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Papryka czerwona', g: 150, unit: '1 szt. (150 g)' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Paski papryki wymieszaj z 4 g oliwy i piecz 14 minut w air fryerze (195 °C) albo 18 minut w piekarniku (210 °C).',
+        'Twaróg rozgnieć z resztą oliwy, 2 łyżkami wody, wędzoną papryką i solą.',
+        'Jedz z bułką orkiszową i ciepłą papryką.'
+      ]},
+      { id: 89, meal: 'k', taste: 'savory', min: 18, name: 'Indyk z cukinią, pomidorkami i ziemniakami z wody', note: 'Dobrze znosi odgrzewanie na drugi dzień — pomidorki puszczają akurat tyle soku, żeby ziemniaki nie były suche.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 230, unit: '2,5 szt. (230 g)' },
+        { name: 'Pierś z indyka surowa', g: 155, unit: '155 g' },
+        { name: 'Cukinia', g: 140, unit: '140 g' },
+        { name: 'Pomidorki koktajlowe', g: 120, unit: '120 g' },
+        { name: 'Oliwa z oliwek', g: 13, unit: '13 g' }
+      ], steps: [
+        'Gotuj pokrojone ziemniaki w osolonym wrzątku przez 15–17 minut.',
+        'Pokrój indyka w kostkę i smaż na oliwie przez 4 minuty.',
+        'Dorzuć półplastry cukinii na 3 minuty, a na ostatnie 90 sekund połówki pomidorków i tymianek.'
+      ]},
+      { id: 90, meal: 'k', taste: 'savory', min: 12, name: 'Skyr z pieczarkami z patelni, szczypiorkiem i chlebem żytnim', note: 'Dzień bez mięsa i bez jaj — ciepłe pieczarki robią wrażenie konkretnej kolacji.', ing: [
+        { name: 'Skyr naturalny', g: 200, unit: '200 g' },
+        { name: 'Chleb żytni na zakwasie', g: 90, unit: '2 kromki (90 g)' },
+        { name: 'Pieczarki', g: 180, unit: '180 g' },
+        { name: 'Masło 82%', g: 5, unit: '5 g' },
+        { name: 'Oliwa z oliwek', g: 11, unit: '11 g' }
+      ], steps: [
+        'Zrumień plastry pieczarek na maśle na dużej mocy przez 5 minut; posól i popieprz na końcu.',
+        'Opiecz chleb żytni w tosterze albo na suchej patelni.',
+        'Wymieszaj zimny skyr z oliwą, solą i szczypiorkiem; wyłóż na talerz, a ciepłe pieczarki połóż obok.'
+      ]},
+
+      { id: 91, meal: 's', taste: 'savory', min: 10, name: 'Muffiny jajeczne z cukinią, szynką z indyka i grahamką', note: 'Upiecz od razu 6 sztuk na 2 poranki — na zimno trzymają formę lepiej niż jajecznica.', ing: [
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Szynka z piersi indyka', g: 65, unit: '65 g' },
+        { name: 'Cukinia', g: 110, unit: '110 g' },
+        { name: 'Grahamka', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Oliwa z oliwek', g: 1, unit: '1 g' }
+      ], steps: [
+        'Zetrzyj cukinię na grubych oczkach, posól lekko i odciśnij w dłoniach.',
+        'Wymieszaj rozkłócone jaja z cukinią, kostką szynki, oregano i pieprzem; natłuść oliwą 3 foremki silikonowe.',
+        'Piecz 14 minut w air fryerze (175 °C) albo 18 minut w piekarniku (190 °C); zjedz z grahamką.'
+      ]},
+      { id: 92, meal: 's', taste: 'sweet', min: 8, name: 'Serniczki pieczone z twarogu z malinami i płatkami migdałowymi', note: 'Bez płatków owsianych i bez stania przy patelni — po wystudzeniu kroi się jak mini sernik.', ing: [
+        { name: 'Twaróg chudy', g: 180, unit: '180 g' },
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Mąka pszenna typ 500', g: 28, unit: '28 g' },
+        { name: 'Maliny', g: 90, unit: '90 g' },
+        { name: 'Migdały', g: 8, unit: '8 g' }
+      ], steps: [
+        'Zblenduj twaróg, jajo, mąkę, wanilię i szczyptę proszku do pieczenia na gęsty krem.',
+        'Przełóż do kokilki wyłożonej papierem, wciśnij maliny i posyp posiekanymi migdałami.',
+        'Piecz 16 minut w air fryerze (170 °C) albo 22 minuty w piekarniku (185 °C).'
+      ]},
+      { id: 93, meal: 's', taste: 'savory', min: 11, name: 'Bajgiel z indykiem z patelni, rukolą i sosem jogurtowo-musztardowym', note: 'Na ciepło działa jak kanapka z bistro, a bez jajek i wędliny.', ing: [
+        { name: 'Bajgiel pszenny', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Pierś z indyka surowa', g: 105, unit: '105 g' },
+        { name: 'Jogurt naturalny 2%', g: 45, unit: '45 g' },
+        { name: 'Musztarda stołowa', g: 10, unit: '10 g' },
+        { name: 'Rukola', g: 35, unit: '35 g' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Rozetnij indyka w cienki plaster, posól, popieprz i usmaż na 5 g oliwy po 2,5 minuty na stronę.',
+        'Podpiecz przekrojony bajgiel 2 minuty miąższem do dołu na suchej patelni.',
+        'Wymieszaj jogurt, musztardę i resztę oliwy; posmaruj bułkę, włóż indyka i rukolę.'
+      ]},
+      { id: 94, meal: 's', taste: 'sweet', min: 11, name: 'Grzanki francuskie z chleba tostowego ze skyrem i gruszką z patelni', note: 'Czerstwy chleb tostowy pije jajko równiej niż świeży i nie rwie się na łopatce.', ing: [
+        { name: 'Chleb tostowy pełnoziarnisty', g: 75, unit: '2,5 kromki (75 g)' },
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Mleko 1,5%', g: 45, unit: '45 g' },
+        { name: 'Skyr naturalny', g: 130, unit: '130 g' },
+        { name: 'Gruszka', g: 105, unit: '1 szt. (105 g)' },
+        { name: 'Masło 82%', g: 3, unit: '3 g' }
+      ], steps: [
+        'Roztrzep jajo z mlekiem i cynamonem; zamocz kromki krótko z obu stron, żeby nie rozmiękły.',
+        'Smaż na maśle po 2 minuty na stronę; na ostatnie 90 sekund dorzuć obok plastry gruszki.',
+        'Wyłóż zimny skyr i ciepłą gruszkę na grzanki.'
+      ]},
+      { id: 95, meal: 's', taste: 'savory', min: 13, name: 'Szakszuka pomidorowa z mozzarellą light i grahamką', note: 'Nie mieszaj passaty po wbiciu jaj — białka zetną się równo.', ing: [
+        { name: 'Grahamka', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Passata pomidorowa', g: 150, unit: '150 g' },
+        { name: 'Mozzarella light', g: 25, unit: '25 g' },
+        { name: 'Oliwa z oliwek', g: 1, unit: '1 g' }
+      ], steps: [
+        'Odparuj passatę na oliwie z czosnkiem, oregano i kminem przez 3 minuty.',
+        'Zrób dwa wgłębienia, wbij jaja i przykryj na 4–5 minut na małej mocy.',
+        'Na ostatnią minutę dorzuć porwaną mozzarellę; wyjadaj grahamką.'
+      ]},
+      { id: 96, meal: 'o', taste: 'savory', min: 19, name: 'Kurczak cytrynowo-tymiankowy z ziemniakami i kapustą pekińską z jogurtem', note: 'Jogurt z oliwą robi prosty dressing bez majonezu.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 325, unit: '3,5 szt. (325 g)' },
+        { name: 'Pierś z kurczaka surowa', g: 200, unit: '200 g' },
+        { name: 'Kapusta pekińska', g: 160, unit: '160 g' },
+        { name: 'Jogurt naturalny 2%', g: 65, unit: '65 g' },
+        { name: 'Oliwa z oliwek', g: 15, unit: '15 g' }
+      ], steps: [
+        'Gotuj pokrojone ziemniaki w osolonym wrzątku przez 16–18 minut.',
+        'Pokrój kurczaka w kostkę, posól i smaż na 10 g oliwy przez 4 minuty; na koniec dodaj tymianek i sok z cytryny.',
+        'Poszatkowaną pekińską wymieszaj z jogurtem, resztą oliwy i pieprzem tuż przed jedzeniem.'
+      ]},
+      { id: 97, meal: 'o', taste: 'savory', min: 20, name: 'Klopsiki z indyka w passacie z ryżem jaśminowym i marchewką', note: 'Starta marchewka trzyma wilgoć w chudym indyku bez bułki tartej i jajka.', ing: [
+        { name: 'Pierś z indyka surowa', g: 195, unit: '195 g' },
+        { name: 'Ryż jaśminowy suchy', g: 76, unit: '76 g' },
+        { name: 'Passata pomidorowa', g: 170, unit: '170 g' },
+        { name: 'Marchewka', g: 90, unit: '1 szt. (90 g)' },
+        { name: 'Oliwa z oliwek', g: 10, unit: '10 g' }
+      ], steps: [
+        'Posiekaj drobno albo zmiel indyka; wymieszaj z solą, majerankiem, startą marchewką i 2 łyżkami wody, uformuj 6 klopsików.',
+        'Obsmaż klopsiki na oliwie po 2 minuty z dwóch stron, wlej passatę z czosnkiem i duś pod przykryciem 8 minut.',
+        'W tym czasie ugotuj ryż pod przykryciem przez 12 minut.'
+      ]},
+      { id: 98, meal: 'o', taste: 'savory', min: 16, name: 'Zapiekanka z penne, kurczaka, brokuła i mozzarelli light', note: 'Kurczak dochodzi w piekarniku w parze z makaronu i nie wysycha jak przy podwójnym smażeniu.', ing: [
+        { name: 'Makaron penne suchy', g: 78, unit: '78 g' },
+        { name: 'Pierś z kurczaka surowa', g: 175, unit: '175 g' },
+        { name: 'Brokuł', g: 160, unit: '160 g' },
+        { name: 'Mozzarella light', g: 50, unit: '50 g' },
+        { name: 'Oliwa z oliwek', g: 7, unit: '7 g' }
+      ], steps: [
+        'Gotuj penne krótko (2 minuty przed al dente), dorzucając różyczki brokuła na ostatnie 2 minuty; zostaw 60 ml wody.',
+        'Wymieszaj w naczyniu żaroodpornym z surową drobną kostką kurczaka, oliwą, czosnkiem, solą i wodą z garnka.',
+        'Przykryj porwaną mozzarellą i zapiekaj 14 minut w 200 °C (termoobieg).'
+      ]},
+      { id: 99, meal: 'o', taste: 'savory', min: 16, name: 'Gnocchi z kurczakiem, szpinakiem i mozzarellą light', note: 'Jedna patelnia, zero gotowania wody.', ing: [
+        { name: 'Gnocchi ziemniaczane (świeże)', g: 175, unit: '175 g' },
+        { name: 'Pierś z kurczaka surowa', g: 180, unit: '180 g' },
+        { name: 'Szpinak świeży', g: 110, unit: '110 g' },
+        { name: 'Mozzarella light', g: 50, unit: '50 g' },
+        { name: 'Oliwa z oliwek', g: 8, unit: '8 g' }
+      ], steps: [
+        'Obsmaż kostkę kurczaka na 4 g oliwy przez 4 minuty i przełóż na talerz.',
+        'Wrzuć surowe gnocchi na resztę oliwy i smaż 5 minut do zrumienienia.',
+        'Dorzuć szpinak, czosnek i 2 łyżki wody na minutę; zdejmij z ognia, włóż kurczaka i porwaną mozzarellę.'
+      ]},
+      { id: 100, meal: 'o', taste: 'savory', min: 18, name: 'Ryż parboiled z indykiem, papryką i ogórkiem kiszonym', note: 'Ciepły ogórek kiszony robi kwaśny kontrapunkt bez sosu.', ing: [
+        { name: 'Ryż parboiled suchy', g: 76, unit: '76 g' },
+        { name: 'Pierś z indyka surowa', g: 200, unit: '200 g' },
+        { name: 'Papryka czerwona', g: 140, unit: '1 szt. (140 g)' },
+        { name: 'Ogórek kiszony', g: 120, unit: '2 szt. (120 g)' },
+        { name: 'Olej z awokado rafinowany', g: 14, unit: '14 g' }
+      ], steps: [
+        'Gotuj ryż parboiled pod przykryciem przez 14 minut.',
+        'Pokrój indyka w kostkę i paprykę w paski; smaż na oleju z awokado rafinowanym na dużej mocy przez 5 minut.',
+        'Pod koniec dorzuć kostkę ogórka kiszonego, majeranek i pieprz — tylko podgrzej 45 sekund.'
+      ]},
+      { id: 101, meal: 'k', taste: 'savory', min: 14, name: 'Cukinia faszerowana kurczakiem, passatą i parmezanem z bułką orkiszową', note: 'Wydrążenie zajmuje minutę, a cukinia nie oddaje tyle wody co w plackach.', ing: [
+        { name: 'Cukinia', g: 220, unit: '220 g' },
+        { name: 'Pierś z kurczaka surowa', g: 145, unit: '145 g' },
+        { name: 'Passata pomidorowa', g: 100, unit: '100 g' },
+        { name: 'Parmezan', g: 14, unit: '14 g' },
+        { name: 'Bułka orkiszowa', g: 70, unit: '1 szt. (70 g)' },
+        { name: 'Oliwa z oliwek', g: 6, unit: '6 g' }
+      ], steps: [
+        'Przekrój cukinię wzdłuż, wydrąż łyżeczką środek i posól lekko.',
+        'Posiekany miąższ i drobną kostkę kurczaka przesmaż na oliwie 4 minuty, wlej passatę z oregano na 2 minuty.',
+        'Nałóż farsz w łódki, posyp parmezanem i piecz 14 minut w air fryerze (185 °C) albo 18 minut w piekarniku (200 °C); bułką zbierz sos.'
+      ]},
+      { id: 102, meal: 'k', taste: 'savory', min: 18, name: 'Kapusta pekińska z patelni z indykiem, jabłkiem i ziemniakami', note: 'Ciepła pekińska z jabłkiem zachowuje się jak szybka, lekka wersja duszonej kapusty bez zasmażki.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 210, unit: '2,5 szt. (210 g)' },
+        { name: 'Pierś z indyka surowa', g: 150, unit: '150 g' },
+        { name: 'Kapusta pekińska', g: 160, unit: '160 g' },
+        { name: 'Jabłko', g: 90, unit: '0,5 szt. (90 g)' },
+        { name: 'Oliwa z oliwek', g: 12, unit: '12 g' }
+      ], steps: [
+        'Gotuj pokrojone ziemniaki w osolonym wrzątku przez 15–17 minut.',
+        'Usmaż kostkę indyka na 6 g oliwy przez 4 minuty z majerankiem.',
+        'Dorzuć grubo krojoną pekińską, kostkę kwaśnego jabłka i resztę oliwy na 3 minuty — ma zostać chrupiąca.'
+      ]},
+      { id: 103, meal: 'k', taste: 'savory', min: 10, name: 'Kopytka z gnocchi zapiekane z szynką z kurczaka i passatą', note: 'Bez krojenia surowego mięsa i bez brudnej patelni — wszystko robi się w jednym naczyniu.', ing: [
+        { name: 'Gnocchi ziemniaczane (świeże)', g: 145, unit: '145 g' },
+        { name: 'Szynka z piersi kurczaka', g: 110, unit: '110 g' },
+        { name: 'Passata pomidorowa', g: 130, unit: '130 g' },
+        { name: 'Mozzarella light', g: 45, unit: '45 g' },
+        { name: 'Oliwa z oliwek', g: 4, unit: '4 g' }
+      ], steps: [
+        'Wymieszaj w kokilce surowe gnocchi, paski szynki, passatę, oliwę, bazylię i 2 łyżki wody.',
+        'Porwij mozzarellę na wierzch.',
+        'Zapiekaj 13 minut w air fryerze (185 °C) albo 17 minut w piekarniku (200 °C).'
+      ]},
+      { id: 104, meal: 'k', taste: 'savory', min: 18, name: 'Ziemniaki z patelni z jajkiem sadzonym, pieczarkami i koperkiem', note: 'Dzień bez mięsa. Jeśli masz ugotowane ziemniaki z obiadu, całość zajmuje 8 minut.', ing: [
+        { name: 'Ziemniaki obrane surowe', g: 280, unit: '3 szt. (280 g)' },
+        { name: 'Jaja kurze', g: 110, unit: '2 szt. M (110 g)' },
+        { name: 'Pieczarki', g: 160, unit: '160 g' },
+        { name: 'Olej z awokado rafinowany', g: 11, unit: '11 g' }
+      ], steps: [
+        'Pokrój ziemniaki w kostkę 1,5 cm i smaż pod przykryciem na 7 g oleju z awokado rafinowanego przez 9 minut, mieszając dwa razy.',
+        'Dorzuć plastry pieczarek i resztę oleju na 5 minut bez pokrywki; posól na końcu.',
+        'Zrób dwa miejsca, wbij jaja i przykryj na 3,5 minuty; posyp koperkiem.'
+      ]},
+      { id: 105, meal: 'k', taste: 'savory', min: 10, name: 'Skyr z pieczoną cukinią, pomidorkami i bułką orkiszową', note: 'Bez mięsa i bez jaj — ciepłe warzywa z piekarnika przełamują chłodny dip.', ing: [
+        { name: 'Skyr naturalny', g: 195, unit: '195 g' },
+        { name: 'Bułka orkiszowa', g: 80, unit: '1 szt. (80 g)' },
+        { name: 'Cukinia', g: 160, unit: '160 g' },
+        { name: 'Pomidorki koktajlowe', g: 120, unit: '120 g' },
+        { name: 'Oliwa z oliwek', g: 14, unit: '14 g' }
+      ], steps: [
+        'Wymieszaj półplastry cukinii i pomidorki z 6 g oliwy, solą i oregano; piecz 12 minut w air fryerze (195 °C) albo 16 minut w piekarniku (210 °C).',
+        'Wymieszaj zimny skyr z resztą oliwy, czosnkiem i koperkiem.',
+        'Wyłóż skyr na talerz, obok ciepłe warzywa i bułkę orkiszową.'
+      ]},
+      { id: 106, meal: 'k', taste: 'sweet', min: 5, name: 'Kubkowe ciasto brownie z mikrofali + zimny skyr', note: 'Ciepłe ciasto + masło dają prawdziwy zapach wypieku. Przeciągniesz o 20 sekund i wyjdzie guma — lepiej niedopiec niż wysuszyć.', ing: [
+        { name: 'Mąka pszenna typ 500', g: 42, unit: '42 g' },
+        { name: 'Jaja kurze', g: 55, unit: '1 szt. M (55 g)' },
+        { name: 'Mleko 1,5%', g: 55, unit: '55 g' },
+        { name: 'Kakao naturalne', g: 12, unit: '12 g' },
+        { name: 'Masło 82%', g: 14, unit: '14 g' },
+        { name: 'Skyr naturalny', g: 190, unit: '190 g' }
+      ], steps: [
+        'Rozpuść masło w dużym kubku (15 sekund w mikrofali), wymieszaj z mlekiem, jajem, słodzikiem, wanilią i szczyptą soli.',
+        'Wsyp mąkę, kakao i 1/4 łyżeczki proszku do pieczenia; wymieszaj tylko do zniknięcia grudek.',
+        'Wstaw na 60–75 sekund (ok. 800 W) — środek ma zostać lekko wilgotny, nie gąbczasty. Jedz z zimnym skyrem obok, nie mieszając w papkę.'
+      ]},
+      { id: 107, meal: 'k', taste: 'sweet', min: 7, name: 'Ciepły banan w polewie kakaowej na chrupkim toście ze skyrem', note: 'Skyr robi tu tylko za chłodne tło jak bita śmietana — czekoladę czujesz z masła, kakao i ciepłego banana.', ing: [
+        { name: 'Chleb tostowy pełnoziarnisty', g: 65, unit: '65 g' },
+        { name: 'Banan', g: 115, unit: '115 g' },
+        { name: 'Skyr naturalny', g: 180, unit: '180 g' },
+        { name: 'Kakao naturalne', g: 10, unit: '10 g' },
+        { name: 'Masło 82%', g: 13, unit: '13 g' }
+      ], steps: [
+        'Opiecz tosty na bardzo chrupko.',
+        'Na małym ogniu rozpuść masło, zdejmij patelnię z palnika i wmieszaj kakao, słodzik, szczyptę soli oraz 2 łyżki wody — wyjdzie błyszcząca polewa. Nie smaż kakao, bo zgorzknieje.',
+        'Wrzuć plastry dojrzałego banana na 90 sekund, żeby się oblepiły; wyłóż na tosty posmarowane zimnym skyrem.'
+      ]},
+      { id: 108, meal: 'k', taste: 'sweet', min: 8, name: 'Gorąca owsianka „kakao z mlekiem” + prażone orzechy i maliny', note: 'Kakao gotuje się w mleku, więc smakuje jak kubek gorącej czekolady z dzieciństwa, a nie kwaśny jogurt z proszkiem.', ing: [
+        { name: 'Płatki owsiane górskie', g: 42, unit: '42 g' },
+        { name: 'Mleko 1,5%', g: 220, unit: '220 g' },
+        { name: 'Kakao naturalne', g: 11, unit: '11 g' },
+        { name: 'Orzechy włoskie', g: 14, unit: '14 g' },
+        { name: 'Maliny', g: 65, unit: '65 g' },
+        { name: 'Skyr naturalny', g: 145, unit: '145 g' }
+      ], steps: [
+        'Gotuj płatki w mleku z kakao, słodzikiem, wanilią i szczyptą soli przez 5 minut — ma wyjść jak gęste kakao, nie klej.',
+        'Na suchej patelni podpraż posiekane orzechy 2–3 minuty.',
+        'Przelej do miski, na wierzch wrzuć orzechy i maliny, a zimny skyr połóż z boku na jedną łyżkę, nie mieszaj w całość.'
+      ]}
+    ];
+
+    const SWAP_GROUPS = {
+      pasta: ['Makaron penne suchy', 'Makaron kolanka suchy', 'Makaron spaghetti suchy', 'Makaron tagliatelle suchy'],
+      rice: ['Ryż jaśminowy suchy', 'Ryż basmati suchy', 'Ryż parboiled suchy'],
+      riceCreamy: ['Ryż jaśminowy suchy', 'Ryż basmati suchy'],
+      fat: ['Oliwa z oliwek', 'Olej z awokado rafinowany'],
+      fatMild: ['Oliwa z oliwek łagodna', 'Olej z awokado rafinowany'],
+      poultry: ['Pierś z kurczaka surowa', 'Pierś z indyka surowa'],
+      ham: ['Szynka z piersi indyka', 'Szynka z piersi kurczaka'],
+      nuts: ['Orzechy włoskie', 'Migdały', 'Pestki dyni'],
+      nutsSoft: ['Orzechy włoskie', 'Migdały'],
+      breadFull: ['Bułka orkiszowa', 'Grahamka', 'Chleb żytni na zakwasie', 'Bajgiel pszenny'],
+      breadNoBagel: ['Chleb żytni na zakwasie', 'Bułka orkiszowa', 'Grahamka'],
+      breadNoRye: ['Bajgiel pszenny', 'Bułka orkiszowa', 'Grahamka'],
+      toastSwap: ['Chleb tostowy pełnoziarnisty', 'Chleb żytni na zakwasie'],
+      fruitCold: ['Jabłko', 'Gruszka', 'Borówki amerykańskie', 'Maliny'],
+      fruitWarm: ['Jabłko', 'Gruszka'],
+      fruitBerry: ['Maliny', 'Borówki amerykańskie'],
+      vegCold: ['Pomidor', 'Pomidorki koktajlowe', 'Ogórek zielony', 'Rzodkiewka', 'Papryka czerwona'],
+      vegColdNoTom: ['Ogórek zielony', 'Rzodkiewka', 'Papryka czerwona'],
+      vegWrap: ['Pomidor', 'Pomidorki koktajlowe', 'Papryka czerwona'],
+      vegWarmTom: ['Pomidorki koktajlowe', 'Pomidor'],
+      greensCold: ['Rukola', 'Szpinak świeży']
+    };
+
+    const COLD_FRUIT_IDS = new Set([5, 15, 16, 30, 45, 62, 65, 75]);
+    const BERRY_ONLY_FRUIT_IDS = new Set([47, 50, 79, 92, 108]);
+    const COLD_GREENS_IDS = new Set([23, 33, 59, 73, 82, 93]);
+    const WARM_TOMATO_IDS = new Set([13, 39, 66, 89, 105]);
+    const NO_BAGEL_BREAD_IDS = new Set([2, 60, 76, 101]);
+    const NO_RYE_BREAD_IDS = new Set([33, 49, 73, 93, 107, 108]);
+    const COLD_VEG_IDS = new Set([4, 11, 12, 17, 19, 26, 35, 41, 46, 49, 56, 61, 71, 78, 80, 82, 86, 87]);
+    const NO_CUCUMBER_VEG_IDS = new Set([64, 80, 82]);
+    const NO_TOMATO_VEG_IDS = new Set([57, 78]);
+    const WRAP_VEG_IDS = new Set([29]);
+
+    /**
+     * =========================================================================
+     * ZAMIENNIKI (±3 KCAL) DOPASOWANE KONTEKSTOWO DO DANEGO DANIA
+     * =========================================================================
+     */
+    function swapOptionsFor(rec, idx) {
+      const item = rec && Array.isArray(rec.ing) ? rec.ing[idx] : null;
+      if (!item || typeof item.name !== 'string') return [];
+      const baseName = item.name;
+      const baseNutr = SWAP_NUTR_PER_G[baseName];
+      if (!baseNutr) return [];
+
+      const baseG = Number(item.g || 0);
+      if (!(baseG > 0)) return [];
+
+      const recId = Number(rec.id);
+      let group = null;
+
+      if (SWAP_GROUPS.pasta.includes(baseName)) group = SWAP_GROUPS.pasta;
+      else if (SWAP_GROUPS.rice.includes(baseName)) {
+        group = recId === 31 ? SWAP_GROUPS.riceCreamy : SWAP_GROUPS.rice;
+      } else if (baseName === 'Oliwa z oliwek' || baseName === 'Olej z awokado rafinowany') {
+        if (baseG <= 1) return [];
+        group = SWAP_GROUPS.fat;
+      } else if (baseName === 'Oliwa z oliwek łagodna') {
+        if (baseG <= 1) return [];
+        group = SWAP_GROUPS.fatMild;
+      } else if (SWAP_GROUPS.poultry.includes(baseName)) {
+        group = SWAP_GROUPS.poultry;
+      } else if (SWAP_GROUPS.ham.includes(baseName)) {
+        group = SWAP_GROUPS.ham;
+      } else if (SWAP_GROUPS.nuts.includes(baseName)) {
+        group = BERRY_ONLY_FRUIT_IDS.has(recId) || recId === 92 || recId === 108 ? SWAP_GROUPS.nutsSoft : SWAP_GROUPS.nuts;
+      } else if (SWAP_GROUPS.breadFull.includes(baseName)) {
+        if (NO_BAGEL_BREAD_IDS.has(recId)) group = SWAP_GROUPS.breadNoBagel;
+        else if (NO_RYE_BREAD_IDS.has(recId)) group = SWAP_GROUPS.breadNoRye;
+        else group = SWAP_GROUPS.breadFull;
+      } else if (baseName === 'Chleb tostowy pełnoziarnisty') {
+        if (recId === 19 || recId === 46) group = SWAP_GROUPS.toastSwap;
+        else if (recId === 107) group = SWAP_GROUPS.breadNoRye;
+      } else if (SWAP_GROUPS.fruitCold.includes(baseName)) {
+        if (BERRY_ONLY_FRUIT_IDS.has(recId)) group = SWAP_GROUPS.fruitBerry;
+        else if (COLD_FRUIT_IDS.has(recId)) group = SWAP_GROUPS.fruitCold;
+        else if (recId === 1 || recId === 20 || recId === 77 || recId === 94 || recId === 102) group = SWAP_GROUPS.fruitWarm;
+      } else if (SWAP_GROUPS.vegCold.includes(baseName)) {
+        if (WARM_TOMATO_IDS.has(recId)) group = SWAP_GROUPS.vegWarmTom;
+        else if (WRAP_VEG_IDS.has(recId)) group = SWAP_GROUPS.vegWrap;
+        else if (COLD_VEG_IDS.has(recId)) {
+          if (NO_CUCUMBER_VEG_IDS.has(recId)) {
+            group = SWAP_GROUPS.vegCold.filter(x => x !== 'Ogórek zielony');
+          } else if (NO_TOMATO_VEG_IDS.has(recId)) {
+            group = SWAP_GROUPS.vegColdNoTom;
+          } else {
+            group = SWAP_GROUPS.vegCold;
+          }
+        }
+      } else if (SWAP_GROUPS.greensCold.includes(baseName) && COLD_GREENS_IDS.has(recId)) {
+        group = SWAP_GROUPS.greensCold;
+      }
+
+      if (!Array.isArray(group)) return [];
+
+      const targetKcal = baseG * Number(baseNutr[0] || 0);
+      const scale2200 = KCAL_MULT[rec.meal] || 1;
+      return group
+        .filter(cand => cand && cand !== baseName && SWAP_NUTR_PER_G[cand] && Number(SWAP_NUTR_PER_G[cand][0]) > 0)
+        .map(cand => {
+          const candNutr = SWAP_NUTR_PER_G[cand];
+          const rawG = targetKcal / Number(candNutr[0]);
+          const g1600 = Math.max(1, Math.round(rawG));
+          const g2200 = Math.max(1, Math.round(g1600 * scale2200));
+          const kcalDiff = Math.abs(g1600 * Number(candNutr[0]) - targetKcal);
+          return { name: cand, g1600, g2200, kcalDiff };
+        })
+        .filter(opt => opt.kcalDiff <= 3.5);
+    }
+
+    /**
+     * =========================================================================
      * SILNIK WSPÓLNEGO GOTOWANIA (SharedCookingEngine)
-     * Automatycznie klasyfikuje dowolną liczbę przepisów (np. wszystkie 105 dań)
-     * na podstawie nazwy potrawy, składników i zmiany masy po obróbce termicznej.
      * =========================================================================
      */
     const SharedCookingEngine = {
-      // Reguły zmiany masy surowy -> po obróbce (yieldFactor)
       INGREDIENT_RULES: [
-        // Zboża suche chłonące wodę (znaczny wzrost wagi)
         { pattern: /ryż\s*(basmati|jaśminowy|biały|brązowy|parboiled|arborio|suchy)?/i, yieldFactor: 2.7, trackPostCook: true, group: "carb_dry", note: "chłonie wodę (~×2.7)" },
-        { pattern: /makaron\s*(penne|spaghetti|tagliatelle|świderki|pełnoziarnisty|ryżowy|suchy)?/i, yieldFactor: 2.3, trackPostCook: true, group: "carb_dry", note: "chłonie wodę (~×2.3)" },
+        { pattern: /makaron\s*(penne|spaghetti|tagliatelle|kolanka|świderki|pełnoziarnisty|ryżowy|suchy)?/i, yieldFactor: 2.3, trackPostCook: true, group: "carb_dry", note: "chłonie wodę (~×2.3)" },
+        { pattern: /gnocchi/i, yieldFactor: 0.95, trackPostCook: true, group: "gnocchi", note: "lekko odparowują (~×0.95)" },
         { pattern: /płatki\s*owsiane/i, yieldFactor: 2.8, trackPostCook: true, group: "oats", note: "pęcznieją w płynie (~×2.8)" },
-
-        // Ziemniaki / bataty (lekka utrata wody przy gotowaniu, większa przy pieczeniu)
         { pattern: /ziemniak|batat|frytki/i, yieldFactor: 0.92, trackPostCook: true, group: "potato", note: "gotowane ~×0.95 / pieczone ~×0.75" },
-
-        // Drób i mięso (utrata wody i wytopienie podczas smażenia/pieczenia)
         { pattern: /pierś\s*z\s*kurczaka|polędwiczki\s*z\s*kurczaka|pierś\s*z\s*indyka|kurczak|indyk/i, yieldFactor: 0.75, trackPostCook: true, group: "meat", note: "traci wodę przy smażeniu (~×0.75)" },
         { pattern: /mięso\s*mielone/i, yieldFactor: 0.72, trackPostCook: true, group: "meat", note: "traci wodę (~×0.72)" },
-
-        // Jajka i nabiał
-        { pattern: /jajk/i, yieldFactor: 0.90, trackPostCook: false, group: "egg", note: "liczone na sztuki" },
+        { pattern: /jaja|białko\s*jaja|jajk/i, yieldFactor: 0.90, trackPostCook: false, group: "egg", note: "liczone na sztuki" },
         { pattern: /twaróg|skyr|jogurt|mozzarella|parmezan|ser\s*żółty|serek/i, yieldFactor: 1.0, trackPostCook: false, group: "dairy", note: "bez zmiany wagi" },
+        { pattern: /tortilla|wrap|chleb|bułka|grahamka|bajgiel|tost/i, yieldFactor: 1.0, trackPostCook: false, group: "bread", note: "dzielone na kromki/sztuki" },
+        { pattern: /brokuł|kalafior|marchew|cukinia|papryka|pieczark|szpinak|burak|pomidor|ogórek|sałata|rukola|kapusta|rzodkiewk/i, yieldFactor: 0.90, trackPostCook: false, group: "veg", note: "podział proporcjonalny / na oko" },
+        { pattern: /jabłk|banan|borówk|malin|gruszk/i, yieldFactor: 1.0, trackPostCook: false, group: "fruit", note: "bez obróbki lub na zimno" },
+        { pattern: /oliwa|masło|olej|passata|sos|mleko|bulion|śmietank|orzech|migdał|pestk|mąka|kakao|musztard/i, yieldFactor: 1.0, trackPostCook: false, group: "liquid_fat", note: "wchodzi w skład sosu/ciasta" }
+      ]],
 
-        // Pieczywo i tortille
-        { pattern: /tortilla|wrap|chleb|bułka|grahamka|pumpernikiel|tost/i, yieldFactor: 1.0, trackPostCook: false, group: "bread", note: "dzielone na kromki/sztuki" },
+      RECIPE_OVERRIDES: {
+        11: {
+          splitType: "separate",
+          splitHint: "Usmaż kurczaka razem na patelni i zważ po usmażeniu (rozdziel na 2 porcje). Tortille, warzywa i sos jogurtowy odważ bezpośrednio na dwa placki."
+        },
+        87: {
+          splitType: "separate",
+          splitHint: "Ugotuj makaron penne razem i usmaż kurczaka w całości. Zważ ugotowany makaron oraz mięso po obróbce i rozdziel do dwóch misek z jogurtem i pomidorem."
+        },
+        106: {
+          splitType: "countable",
+          splitHint: "Przygotuj ciasto w dwóch osobnych kubkach w mikrofali (każdy kubek odważony według kolumny 1600 oraz 2200) i podaj z zimnym skyrem."
+        }
+      },
 
-        // Warzywa i owoce
-        { pattern: /brokuł|kalafior|marchew|cukinia|papryka|pieczark|szpinak|burak|pomidor|ogórek|sałata|rukola|roszponka|kapusta|cebula|czosnek|kukurydza/i, yieldFactor: 0.90, trackPostCook: false, group: "veg", note: "podział proporcjonalny / na oko" },
-        { pattern: /jabłk|banan|borówk|malin|truskawk/i, yieldFactor: 1.0, trackPostCook: false, group: "fruit", note: "bez obróbki lub na zimno" },
-
-        // Tłuszcze, sosy, dodatki
-        { pattern: /oliwa|masło|olej|passata|sos|mleko|bulion|śmietank|miód|orzech|pestk|mąka|kakao/i, yieldFactor: 1.0, trackPostCook: false, group: "liquid_fat", note: "wchodzi w skład sosu/ciasta" }
-      ],
-
-      // Opcjonalne ręczne nadpisania dla konkretnych ID przepisów (jeśli chcesz wymusić konkretny tryb)
-      RECIPE_OVERRIDES: {},
-
-      classifyIngredient(ing) {
-        const name = (ing.name || "").trim();
+      classifyIngredient(ingName) {
+        const name = (ingName || "").trim();
         for (const rule of this.INGREDIENT_RULES) {
           if (rule.pattern.test(name)) {
             return {
-              yieldFactor: ing.yieldFactor ?? rule.yieldFactor,
-              trackPostCook: ing.trackPostCook ?? rule.trackPostCook,
+              yieldFactor: rule.yieldFactor,
+              trackPostCook: rule.trackPostCook,
               group: rule.group,
               note: rule.note
             };
           }
         }
         return {
-          yieldFactor: ing.yieldFactor ?? 1.0,
-          trackPostCook: ing.trackPostCook ?? false,
+          yieldFactor: 1.0,
+          trackPostCook: false,
           group: "other",
           note: "standardowo"
         };
       },
 
-      // Automatycznie określa indywidualny tryb podziału dla każdego ze 105 dań
       detectSplitType(recipe) {
         if (this.RECIPE_OVERRIDES[recipe.id]?.splitType) {
           return this.RECIPE_OVERRIDES[recipe.id].splitType;
         }
-        if (recipe.splitType) return recipe.splitType;
+        const title = (recipe.name || "").toLowerCase();
+        const names = (recipe.ing || []).map(i => i.name.toLowerCase()).join(" ");
 
-        const title = (recipe.title || "").toLowerCase();
-        const names = recipe.ingredients.map(i => i.name.toLowerCase()).join(" ");
-
-        // 1. Dania sztukowe / formowane
-        if (/wrap|tortill|jajecznic|sadzon|omlet|plack|kotlet|naleśnik|tost|kanapk|szakszuk/.test(title)) {
+        if (/nocna owsianka/.test(title)) return "cold_assemble";
+        if (/owsiank|ryżank/.test(title)) return "one_pot";
+        if (/omlet|placusz|muffin|serniczk|klopsik|faszerowan|szakszuk|jajecznic|jajko na miękko|jajka na miękko|jajkiem na twardo|jajkiem sadzonym|jajka sadzone|jajkiem w koszulce|grzanki francuskie|na chrupkim toście/.test(title)) {
           return "countable";
         }
-
-        // 2. Dania na zimno (owsianki nocne, skyr, sałatki bez gotowanego ryżu/makaronu)
-        if (/nocna|skyr|twarożek|caprese/.test(title)) {
+        if (/tortill|twarożek|twarożkiem|twaróg z|skyr z|chleb żytni z twarogiem|grahamka z szynką|tosty pełnoziarniste z twarożkiem|bajgiel z twarożkiem|bułka orkiszowa z twarożkiem|tosty z szynką/.test(title)) {
           return "cold_assemble";
         }
-        if (/sałatk/.test(title) && !/makaron|ryż|kurczak/.test(names)) {
-          return "cold_assemble";
-        }
-
-        // 3. Dania jednogarnkowe / wymieszane z sosem (tara garnka)
-        if (/risotto|curry|leczo|zapiekank|stir-fry|krem|zupa|w sosie|penne z|tagliatelle z|spaghetti|owsianka gotowana/.test(title)) {
+        if (/makaron|spaghetti|gnocchi|zapiekank|kopytka/.test(title)) {
           return "one_pot";
         }
-
-        // 4. Domyślnie dla obiadów z ryżem/ziemniakami/mięsem osobno -> separate
-        const hasDryCarb = /ryż|makaron|ziemniak|batat|frytki/.test(names);
-        const hasMeat = /kurczak|indyk|mięso/.test(names);
-        if (hasDryCarb || hasMeat) {
+        if (/ryż|ziemniak|kurczak|indyk/.test(names)) {
           return "separate";
         }
-
         return "cold_assemble";
       },
 
@@ -817,57 +2518,85 @@
         if (this.RECIPE_OVERRIDES[recipe.id]?.splitHint) {
           return this.RECIPE_OVERRIDES[recipe.id].splitHint;
         }
-        if (recipe.splitHint) return recipe.splitHint;
-
         const trackedNames = analyzedItems.filter(i => i.trackPostCook).map(i => i.name.split("(")[0].trim());
-
         switch (splitType) {
           case "separate":
             return trackedNames.length > 0
               ? `Ugotuj/usmaż składniki razem. Po obróbce zważ ${trackedNames.join(" oraz ")} i rozdziel według wyliczonych gramatur (warzywa i dodatki podziel proporcjonalnie).`
               : `Przygotuj razem i rozdziel składniki według wyliczonych proporcji.`;
           case "one_pot":
-            return `Przed gotowaniem zważ pusty garnek/naczynie (tara). Po ugotowaniu zważ całość i odłóż wyliczony % masy na talerz 1600 kcal.`;
+            return `Przed gotowaniem zważ pusty garnek/naczynie (tara). Po ugotowaniu zważ całość i odłóż wyliczony % masy na porcję 1600 kcal (zimne dodatki jak skyr/owoce dodaj już do misek).`;
           case "countable":
-            return `Smaż/formuj na jednej patelni lub blasze, a następnie podziel na wyliczoną liczbę sztuk (np. 2 szt. dla 1600 kcal vs 3 szt. dla 2200 kcal).`;
+            return `Smaż/piecz razem na jednej patelni lub blasze, a następnie podziel na wyliczone porcje/sztuki (dodatki jak pieczywo czy skyr odważ osobno na talerze).`;
           case "cold_assemble":
-            return `Składniki nie wymagają obróbki termicznej zmieniającej wagę — odważaj bezpośrednio do dwóch osobnych misek/talerzy.`;
+            return `Składniki nie wymagają wspólnego gotowania zmieniającego wagę — odważaj bezpośrednio do dwóch osobnych misek/kanapek według kolumn 1600 i 2200.`;
           default:
             return `Rozdziel porcje zgodnie z wyliczoną proporcją kaloryczną.`;
         }
       },
 
-      analyzeRecipe(recipe, state = {}) {
-        const splitType = this.detectSplitType(recipe);
+      analyzeRecipe(rec, calcState, swapsMap) {
+        const splitType = this.detectSplitType(rec);
+        const scale2200 = KCAL_MULT[rec.meal] || 1;
 
         let totalRaw1600 = 0;
         let totalRaw2200 = 0;
-        let totalKcal1600 = 0;
-        let totalKcal2200 = 0;
+        let sum1600 = { kcal: 0, b: 0, t: 0, w: 0 };
+        let sum2200 = { kcal: 0, b: 0, t: 0, w: 0 };
 
-        const items = recipe.ingredients.map(ing => {
-          const g1600 = Number(ing.grams1600 || 0);
-          const g2200 = Number(ing.grams2200 || 0);
+        const items = (rec.ing || []).map((item, idx) => {
+          const key = `${rec.id}:${idx}`;
+          const chosen = swapsMap.get(key);
+          const options = swapOptionsFor(rec, idx);
+          const matchedOpt = chosen ? options.find(o => o.name === chosen) : null;
+
+          const activeName = matchedOpt ? matchedOpt.name : item.name;
+          const g1600 = matchedOpt ? matchedOpt.g1600 : Number(item.g || 0);
+          const g2200 = matchedOpt ? matchedOpt.g2200 : Math.max(1, Math.round(g1600 * scale2200));
           const rawTotal = g1600 + g2200;
-          const share1600 = rawTotal > 0 ? g1600 / rawTotal : 0.42;
-          const share2200 = 1 - share1600;
+
+          const nutr = SWAP_NUTR_PER_G[activeName] || [0, 0, 0, 0];
+          const m16 = {
+            kcal: Math.round(g1600 * nutr[0]),
+            b: g1600 * nutr[1],
+            t: g1600 * nutr[2],
+            w: g1600 * nutr[3]
+          };
+          const m22 = {
+            kcal: Math.round(g2200 * nutr[0]),
+            b: g2200 * nutr[1],
+            t: g2200 * nutr[2],
+            w: g2200 * nutr[3]
+          };
+
+          sum1600.kcal += m16.kcal; sum1600.b += m16.b; sum1600.t += m16.t; sum1600.w += m16.w;
+          sum2200.kcal += m22.kcal; sum2200.b += m22.b; sum2200.t += m22.t; sum2200.w += m22.w;
 
           totalRaw1600 += g1600;
           totalRaw2200 += g2200;
-          totalKcal1600 += Number(ing.kcal1600 || 0);
-          totalKcal2200 += Number(ing.kcal2200 || 0);
 
-          const meta = this.classifyIngredient(ing);
+          const share1600 = rawTotal > 0 ? g1600 / rawTotal : 0.42;
+          const share2200 = 1 - share1600;
+
+          const meta = this.classifyIngredient(activeName);
           const estimatedCookedTotal = Math.round(rawTotal * meta.yieldFactor);
-          const customCooked = state.actualWeights?.[ing.name];
+          const customCooked = calcState.actualWeights?.[activeName];
           const activeCookedTotal = (customCooked && customCooked > 0) ? customCooked : estimatedCookedTotal;
 
           return {
-            name: ing.name,
-            unit: ing.unit || "g",
+            idx,
+            key,
+            baseName: item.name,
+            name: activeName,
+            isSwapped: Boolean(matchedOpt),
+            options,
+            unit1600: matchedOpt ? `${g1600} g` : item.unit,
+            unit2200: `${g2200} g`,
             grams1600: g1600,
             grams2200: g2200,
             rawTotal,
+            m16,
+            m22,
             share1600,
             share2200,
             pct1600: Math.round(share1600 * 100),
@@ -882,26 +2611,27 @@
           };
         });
 
-        // Proporcja całego dania (dla one_pot)
-        const mealShare1600 = (totalKcal1600 > 0 && totalKcal2200 > 0)
-          ? totalKcal1600 / (totalKcal1600 + totalKcal2200)
+        const mealShare1600 = (sum1600.kcal > 0 && sum2200.kcal > 0)
+          ? sum1600.kcal / (sum1600.kcal + sum2200.kcal)
           : totalRaw1600 / Math.max(1, totalRaw1600 + totalRaw2200);
         const mealShare2200 = 1 - mealShare1600;
 
-        // Szacowana łączna waga gotowego dania jednogarnkowego
-        const estimatedOnePotNet = Math.round(items.reduce((acc, it) => acc + it.estimatedCookedTotal, 0));
-        const potTare = Number(state.potTare || 0);
-        const potGross = Number(state.potGross || 0);
+        // W one_pot zimne dodatki (skyr, owoce, orzechy) nie trafiają do garnka — odejmujemy je z szacunku masy garnka
+        const potItems = items.filter(it => !/skyr|malin|borówk|banan|orzech|migdał/i.test(it.name));
+        const estimatedOnePotNet = Math.round((potItems.length ? potItems : items).reduce((acc, it) => acc + it.estimatedCookedTotal, 0));
+        const potTare = Number(calcState.potTare || 0);
+        const potGross = Number(calcState.potGross || 0);
         const activeOnePotNet = (potGross > potTare) ? (potGross - potTare) : estimatedOnePotNet;
 
-        // Podpowiedź sztukowa dla countable
         const countablePieces = this.suggestPiecesSplit(mealShare1600);
 
         return {
-          ...recipe,
+          ...rec,
           splitType,
-          splitHint: this.buildSplitHint(splitType, recipe, items),
+          splitHint: this.buildSplitHint(splitType, rec, items),
           items,
+          sum1600,
+          sum2200,
           mealPct1600: Math.round(mealShare1600 * 100),
           mealPct2200: Math.round(mealShare2200 * 100),
           estimatedOnePotNet,
@@ -913,12 +2643,11 @@
       },
 
       suggestPiecesSplit(share1600) {
-        // Dobiera najbliższy naturalny podział sztuk (np. 2 vs 3 dla ~40%/60%, 3 vs 4 dla ~43%/57%)
         const candidates = [
-          { p1600: 1, p2200: 2 }, // 33% / 67%
-          { p1600: 2, p2200: 3 }, // 40% / 60%
-          { p1600: 3, p2200: 4 }, // 43% / 57%
-          { p1600: 2, p2200: 2 }  // 50% / 50%
+          { p1600: 1, p2200: 2 },
+          { p1600: 2, p2200: 3 },
+          { p1600: 3, p2200: 4 },
+          { p1600: 2, p2200: 2 }
         ];
         let best = candidates[1];
         let minDiff = 99;
@@ -936,338 +2665,172 @@
 
     /**
      * =========================================================================
-     * PRZEKROJOWA BAZA DAŃ (Śniadania, Obiady, Kolacje — zgodna z preferencjami:
-     * drób, jajka, nabiał, ryż, makaron, ziemniaki, pieczywo/tortille, warzywa,
-     * owoce jagodowe/jabłka/banany, oliwa/masło klarowane; zero strączków, kasz,
-     * ryb, wieprzowiny/wołowiny, kokosa i mango).
+     * STAN APLIKACJI I PERSISTENCJA
      * =========================================================================
      */
-    const INITIAL_RECIPES = [
-      // --- ŚNIADANIA ---
-      {
-        id: "s-01",
-        title: "Jajecznica na maśle klarowanym z pieczywem żytnim i pomidorkami",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Jajka (szt.)", grams1600: 2, grams2200: 3, unit: "szt." },
-          { name: "Masło klarowane", grams1600: 6, grams2200: 10, unit: "g" },
-          { name: "Chleb żytni na zakwasie", grams1600: 70, grams2200: 105, unit: "g" },
-          { name: "Pomidorki koktajlowe", grams1600: 120, grams2200: 150, unit: "g" },
-          { name: "Szczypiorek", grams1600: 10, grams2200: 10, unit: "g" }
-        ]
-      },
-      {
-        id: "s-02",
-        title: "Owsianka gotowana z jabłkiem, cynamonem i orzechami włoskimi",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Płatki owsiane górskie (suche)", grams1600: 50, grams2200: 75, unit: "g" },
-          { name: "Mleko 1,5%", grams1600: 180, grams2200: 250, unit: "ml" },
-          { name: "Jabłko", grams1600: 120, grams2200: 150, unit: "g" },
-          { name: "Orzechy włoskie", grams1600: 12, grams2200: 20, unit: "g" }
-        ]
-      },
-      {
-        id: "s-03",
-        title: "Omlet na słodko z twarogiem chudym i borówkami",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Jajka (szt.)", grams1600: 2, grams2200: 3, unit: "szt." },
-          { name: "Mąka pszenna pełnoziarnista", grams1600: 30, grams2200: 45, unit: "g" },
-          { name: "Twaróg chudy", grams1600: 80, grams2200: 110, unit: "g" },
-          { name: "Skyr naturalny", grams1600: 50, grams2200: 70, unit: "g" },
-          { name: "Borówki amerykańskie", grams1600: 80, grams2200: 100, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 5, grams2200: 7, unit: "g" }
-        ]
-      },
-      {
-        id: "s-04",
-        title: "Szakszuka z jajkami, passatą pomidorową i bułką grahamką",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Jajka (szt.)", grams1600: 2, grams2200: 3, unit: "szt." },
-          { name: "Passata pomidorowa", grams1600: 200, grams2200: 250, unit: "g" },
-          { name: "Papryka czerwona", grams1600: 80, grams2200: 100, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 6, grams2200: 10, unit: "g" },
-          { name: "Bułka grahamka", grams1600: 65, grams2200: 95, unit: "g" }
-        ]
-      },
-      {
-        id: "s-05",
-        title: "Nocna owsianka ze skyrem naturalnym i malinami",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Płatki owsiane górskie", grams1600: 45, grams2200: 70, unit: "g" },
-          { name: "Skyr naturalny", grams1600: 150, grams2200: 200, unit: "g" },
-          { name: "Mleko 1,5%", grams1600: 80, grams2200: 110, unit: "ml" },
-          { name: "Maliny", grams1600: 100, grams2200: 130, unit: "g" },
-          { name: "Orzechy włoskie", grams1600: 10, grams2200: 18, unit: "g" }
-        ]
-      },
-      {
-        id: "s-06",
-        title: "Tosty francuskie z skyrem i truskawkami",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Chleb tostowy pełnoziarnisty", grams1600: 75, grams2200: 115, unit: "g" },
-          { name: "Jajka (szt.)", grams1600: 1, grams2200: 2, unit: "szt." },
-          { name: "Mleko 1,5%", grams1600: 40, grams2200: 60, unit: "ml" },
-          { name: "Skyr naturalny", grams1600: 100, grams2200: 130, unit: "g" },
-          { name: "Truskawki", grams1600: 100, grams2200: 130, unit: "g" },
-          { name: "Masło klarowane", grams1600: 5, grams2200: 7, unit: "g" }
-        ]
-      },
-      {
-        id: "s-07",
-        title: "Tortilla śniadaniowa z jajecznicą, szynką z kurczaka i rukolą",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Tortilla pełnoziarnista", grams1600: 62, grams2200: 93, unit: "g" },
-          { name: "Jajka (szt.)", grams1600: 2, grams2200: 2, unit: "szt." },
-          { name: "Szynka z piersi kurczaka", grams1600: 40, grams2200: 60, unit: "g" },
-          { name: "Ser mozzarella light", grams1600: 25, grams2200: 40, unit: "g" },
-          { name: "Rukola i pomidor", grams1600: 80, grams2200: 100, unit: "g" }
-        ]
-      },
-      {
-        id: "s-08",
-        title: "Twarożek ze szczypiorkiem, rzodkiewką i pieczywem pełnoziarnistym",
-        category: "sniadanie",
-        ingredients: [
-          { name: "Twaróg półtłusty", grams1600: 140, grams2200: 190, unit: "g" },
-          { name: "Jogurt naturalny 2%", grams1600: 40, grams2200: 60, unit: "g" },
-          { name: "Chleb żytni pełnoziarnisty", grams1600: 75, grams2200: 115, unit: "g" },
-          { name: "Rzodkiewka i ogórek", grams1600: 120, grams2200: 150, unit: "g" }
-        ]
-      },
-
-      // --- OBIADY ---
-      {
-        id: "o-01",
-        title: "Kurczak teriyaki z ryżem basmati i brokułem",
-        category: "obiad",
-        ingredients: [
-          { name: "Ryż basmati (suchy)", grams1600: 50, grams2200: 80, unit: "g" },
-          { name: "Pierś z kurczaka", grams1600: 120, grams2200: 180, unit: "g" },
-          { name: "Brokuł", grams1600: 150, grams2200: 150, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 7, grams2200: 11, unit: "g" },
-          { name: "Sos sojowy + miód", grams1600: 15, grams2200: 20, unit: "g" }
-        ]
-      },
-      {
-        id: "o-02",
-        title: "Makaron penne z mielonym indykiem w sosie pomidorowym",
-        category: "obiad",
-        ingredients: [
-          { name: "Makaron penne (suchy)", grams1600: 60, grams2200: 95, unit: "g" },
-          { name: "Mięso mielone z piersi indyka", grams1600: 120, grams2200: 170, unit: "g" },
-          { name: "Passata pomidorowa", grams1600: 180, grams2200: 220, unit: "g" },
-          { name: "Cukinia", grams1600: 100, grams2200: 120, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 6, grams2200: 10, unit: "g" },
-          { name: "Parmezan tarty", grams1600: 10, grams2200: 15, unit: "g" }
-        ]
-      },
-      {
-        id: "o-03",
-        title: "Pieczona pierś z kurczaka w ziołach z ziemniakami i mizerią",
-        category: "obiad",
-        ingredients: [
-          { name: "Ziemniaki obrane (surowe)", grams1600: 240, grams2200: 360, unit: "g" },
-          { name: "Pierś z kurczaka", grams1600: 130, grams2200: 185, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 8, grams2200: 12, unit: "g" },
-          { name: "Ogórek zielony", grams1600: 150, grams2200: 180, unit: "g" },
-          { name: "Jogurt naturalny 2%", grams1600: 40, grams2200: 50, unit: "g" }
-        ]
-      },
-      {
-        id: "o-04",
-        title: "Risotto z kurczakiem, pieczarkami i parmezanem",
-        category: "obiad",
-        ingredients: [
-          { name: "Ryż arborio / biały (suchy)", grams1600: 55, grams2200: 85, unit: "g" },
-          { name: "Pierś z kurczaka", grams1600: 115, grams2200: 165, unit: "g" },
-          { name: "Pieczarki", grams1600: 100, grams2200: 130, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 7, grams2200: 10, unit: "g" },
-          { name: "Parmezan tarty", grams1600: 15, grams2200: 22, unit: "g" }
-        ]
-      },
-      {
-        id: "o-05",
-        title: "Kotlety mielone z indyka z puree ziemniaczanym i buraczkami",
-        category: "obiad",
-        splitType: "countable",
-        splitHint: "Uformuj z masy 5 równych kotletów (2 szt. dla 1600 kcal, 3 szt. dla 2200 kcal). Ziemniaki na puree zważ po ugotowaniu.",
-        ingredients: [
-          { name: "Mięso mielone z indyka", grams1600: 120, grams2200: 180, unit: "g" },
-          { name: "Ziemniaki (surowe)", grams1600: 220, grams2200: 330, unit: "g" },
-          { name: "Buraczki tarty gotowane", grams1600: 120, grams2200: 150, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 7, grams2200: 11, unit: "g" }
-        ]
-      },
-      {
-        id: "o-06",
-        title: "Kurczak w sosie śmietanowo-musztardowym z makaronem tagliatelle i szpinakiem",
-        category: "obiad",
-        ingredients: [
-          { name: "Makaron tagliatelle (suchy)", grams1600: 60, grams2200: 95, unit: "g" },
-          { name: "Pierś z kurczaka", grams1600: 120, grams2200: 175, unit: "g" },
-          { name: "Szpinak świeży", grams1600: 80, grams2200: 100, unit: "g" },
-          { name: "Śmietanka 12%", grams1600: 50, grams2200: 75, unit: "ml" },
-          { name: "Oliwa z oliwek", grams1600: 5, grams2200: 8, unit: "g" }
-        ]
-      },
-      {
-        id: "o-07",
-        title: "Frytki z ziemniaków z piekarnika z polędwiczkami z kurczaka i surówką",
-        category: "obiad",
-        ingredients: [
-          { name: "Ziemniaki na frytki (surowe)", grams1600: 250, grams2200: 380, unit: "g", yieldFactor: 0.72 },
-          { name: "Polędwiczki z kurczaka", grams1600: 130, grams2200: 185, unit: "g", yieldFactor: 0.76 },
-          { name: "Oliwa z oliwek", grams1600: 9, grams2200: 14, unit: "g" },
-          { name: "Surówka z kapusty pekińskiej i marchewki", grams1600: 140, grams2200: 160, unit: "g" }
-        ]
-      },
-      {
-        id: "o-08",
-        title: "Zapiekanka makaronowa z kurczakiem, cukinią i mozzarellą",
-        category: "obiad",
-        ingredients: [
-          { name: "Makaron świderki (suchy)", grams1600: 55, grams2200: 85, unit: "g" },
-          { name: "Pierś z kurczaka", grams1600: 115, grams2200: 165, unit: "g" },
-          { name: "Passata pomidorowa", grams1600: 150, grams2200: 190, unit: "g" },
-          { name: "Cukinia", grams1600: 100, grams2200: 120, unit: "g" },
-          { name: "Ser mozzarella light", grams1600: 35, grams2200: 55, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 5, grams2200: 8, unit: "g" }
-        ]
-      },
-
-      // --- KOLACJE ---
-      {
-        id: "k-01",
-        title: "Wrap z kurczakiem grillowanym, warzywami i sosem czosnkowym",
-        category: "kolacja",
-        ingredients: [
-          { name: "Tortilla pszenna/pełnoziarnista", grams1600: 62, grams2200: 124, unit: "g" },
-          { name: "Pierś z kurczaka", grams1600: 100, grams2200: 140, unit: "g" },
-          { name: "Jogurt naturalny 2% (sos)", grams1600: 40, grams2200: 60, unit: "g" },
-          { name: "Sałata, pomidor, ogórek", grams1600: 120, grams2200: 150, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 5, grams2200: 7, unit: "g" }
-        ]
-      },
-      {
-        id: "k-02",
-        title: "Placki z cukinii i mąki pełnoziarnistej z sosem tzatziki",
-        category: "kolacja",
-        ingredients: [
-          { name: "Cukinia starta", grams1600: 180, grams2200: 250, unit: "g" },
-          { name: "Mąka pełnoziarnista", grams1600: 45, grams2200: 70, unit: "g" },
-          { name: "Jajka (szt.)", grams1600: 1, grams2200: 1, unit: "szt." },
-          { name: "Skyr / jogurt gęsty + ogórek", grams1600: 100, grams2200: 140, unit: "g" },
-          { name: "Oliwa do smażenia", grams1600: 6, grams2200: 10, unit: "g" }
-        ]
-      },
-      {
-        id: "k-03",
-        title: "Sałatka Cezar z grillowaną piersią z kurczaka i grzankami",
-        category: "kolacja",
-        splitType: "separate",
-        splitHint: "Usmaż kurczaka w całości i zważ po usmażeniu. Sałatę, sos i grzanki odważ osobno do dwóch misek.",
-        ingredients: [
-          { name: "Pierś z kurczaka", grams1600: 110, grams2200: 155, unit: "g" },
-          { name: "Chleb / bagietka na grzanki", grams1600: 45, grams2200: 75, unit: "g" },
-          { name: "Sałata rzymska i pomidorki", grams1600: 140, grams2200: 160, unit: "g" },
-          { name: "Jogurt naturalny + oliwa (sos)", grams1600: 45, grams2200: 60, unit: "g" },
-          { name: "Parmezan tarty", grams1600: 10, grams2200: 15, unit: "g" }
-        ]
-      },
-      {
-        id: "k-04",
-        title: "Leczo z piersią z kurczaka, papryką, cukinią i pieczywem",
-        category: "kolacja",
-        ingredients: [
-          { name: "Pierś z kurczaka", grams1600: 110, grams2200: 150, unit: "g" },
-          { name: "Papryka czerwona i żółta", grams1600: 140, grams2200: 170, unit: "g" },
-          { name: "Cukinia", grams1600: 120, grams2200: 150, unit: "g" },
-          { name: "Passata pomidorowa", grams1600: 150, grams2200: 180, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 6, grams2200: 9, unit: "g" },
-          { name: "Chleb żytni (kromki osobno)", grams1600: 50, grams2200: 85, unit: "g" }
-        ]
-      },
-      {
-        id: "k-05",
-        title: "Makaron ryżowy stir-fry z kurczakiem i warzywami po azjatycku",
-        category: "kolacja",
-        ingredients: [
-          { name: "Makaron ryżowy (suchy)", grams1600: 50, grams2200: 80, unit: "g" },
-          { name: "Pierś z kurczaka", grams1600: 105, grams2200: 145, unit: "g" },
-          { name: "Papryka, marchewka, cukinia", grams1600: 140, grams2200: 170, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 6, grams2200: 10, unit: "g" }
-        ]
-      },
-      {
-        id: "k-06",
-        title: "Kanapki na ciepło z piekarnika z szynką drobiową, pieczarkami i mozzarellą",
-        category: "kolacja",
-        ingredients: [
-          { name: "Chleb żytni / bułka", grams1600: 75, grams2200: 115, unit: "g" },
-          { name: "Szynka z piersi kurczaka", grams1600: 50, grams2200: 75, unit: "g" },
-          { name: "Ser mozzarella light", grams1600: 40, grams2200: 60, unit: "g" },
-          { name: "Pieczarki podsmażone", grams1600: 90, grams2200: 120, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 4, grams2200: 6, unit: "g" }
-        ]
-      },
-      {
-        id: "k-07",
-        title: "Zupa krem z pomidorów z grzankami i mozzarellą",
-        category: "kolacja",
-        ingredients: [
-          { name: "Passata pomidorowa + bulion", grams1600: 320, grams2200: 420, unit: "g" },
-          { name: "Ser mozzarella light", grams1600: 50, grams2200: 75, unit: "g" },
-          { name: "Chleb na grzanki (osobno)", grams1600: 55, grams2200: 90, unit: "g" },
-          { name: "Oliwa z oliwek", grams1600: 7, grams2200: 11, unit: "g" }
-        ]
-      },
-      {
-        id: "k-08",
-        title: "Sałatka makaronowa z kurczakiem, ogórkiem, kukurydzą i jogurtem",
-        category: "kolacja",
-        splitType: "separate",
-        splitHint: "Ugotuj makaron razem i zważ po odcedzeniu, a następnie rozdziel do dwóch misek wraz z resztą składników.",
-        ingredients: [
-          { name: "Makaron świderki (suchy)", grams1600: 50, grams2200: 80, unit: "g" },
-          { name: "Pierś z kurczaka wędzona/pieczona", grams1600: 95, grams2200: 135, unit: "g", yieldFactor: 1.0, trackPostCook: false },
-          { name: "Ogórek zielony i papryka", grams1600: 120, grams2200: 150, unit: "g" },
-          { name: "Kukurydza konserwowa", grams1600: 40, grams2200: 60, unit: "g" },
-          { name: "Jogurt naturalny + oliwa", grams1600: 50, grams2200: 70, unit: "g" }
-        ]
-      }
-    ];
-
-    /**
-     * =========================================================================
-     * STAN APLIKACJI I RENDEROWANIE UI
-     * =========================================================================
-     */
-    let recipes = [...INITIAL_RECIPES];
+    let recipes = [...RECIPES];
     let currentMode = "shared"; // "1600" | "2200" | "shared"
     let currentCat = "all";
+    let currentTaste = "all";
     let currentSplit = "all";
+    let onlyFav = false;
     let searchQuery = "";
-    let selectedForShopping = new Set(["o-01", "o-02"]);
-    // Przechowuje wpisane przez użytkownika faktyczne wagi po ugotowaniu oraz tarę garnka
+    let openSwapKey = null; // np. "11:1"
+    let selectedForShopping = new Set();
+    let boughtItems = new Set();
+    let favIds = new Set();
+    let doneSteps = new Set();
+    const swapsMap = new Map();
     const recipeCalcState = {};
+
+    let timerState = { label: '', remSec: 0, running: false, interval: null };
+
+    function loadPersisted() {
+      try {
+        const rawSwaps = localStorage.getItem('wg_swaps_v1');
+        if (rawSwaps) {
+          const obj = JSON.parse(rawSwaps);
+          Object.entries(obj).forEach(([k, v]) => swapsMap.set(k, v));
+        }
+        const rawShop = localStorage.getItem('wg_shop_v1');
+        if (rawShop) JSON.parse(rawShop).forEach(id => selectedForShopping.add(Number(id) || id));
+        const rawFav = localStorage.getItem('wg_fav_v1');
+        if (rawFav) JSON.parse(rawFav).forEach(id => favIds.add(Number(id) || id));
+        const rawMode = localStorage.getItem('wg_mode_v1');
+        if (rawMode && ['1600', '2200', 'shared'].includes(rawMode)) {
+          currentMode = rawMode;
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.mode === currentMode);
+          });
+        }
+        if (localStorage.getItem('wg_theme_v1') === 'light') {
+          document.body.classList.add('light');
+        }
+      } catch (_) {}
+    }
+
+    function savePersisted() {
+      try {
+        const swObj = {};
+        swapsMap.forEach((v, k) => { swObj[k] = v; });
+        localStorage.setItem('wg_swaps_v1', JSON.stringify(swObj));
+        localStorage.setItem('wg_shop_v1', JSON.stringify(Array.from(selectedForShopping)));
+        localStorage.setItem('wg_fav_v1', JSON.stringify(Array.from(favIds)));
+        localStorage.setItem('wg_mode_v1', currentMode);
+        localStorage.setItem('wg_theme_v1', document.body.classList.contains('light') ? 'light' : 'dark');
+      } catch (_) {}
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtNum(val, dec = 1) {
+      return Number(val || 0).toFixed(dec).replace('.', ',');
+    }
+
+    function fmtClock(sec) {
+      const s = Math.max(0, Math.round(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function extractStepSeconds(stepText) {
+      const txt = String(stepText || '');
+      const secMatch = txt.match(/(\d+(?:[.,]\d+)?)\s*(?:sekund[ayę]?|sek\.?)/i);
+      if (secMatch) {
+        const val = parseFloat(secMatch[1].replace(',', '.'));
+        if (val > 0) return Math.round(val);
+      }
+      const minMatch = txt.match(/(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*(?:minut[ayę]?|min\.?)/i);
+      if (minMatch) {
+        const a = parseFloat(minMatch[1].replace(',', '.'));
+        const b = minMatch[2] ? parseFloat(minMatch[2].replace(',', '.')) : a;
+        const val = b || a;
+        if (val > 0) return Math.round(val * 60);
+      }
+      return 0;
+    }
+
+    function playChime() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.09);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.09 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.09);
+          osc.stop(ctx.currentTime + idx * 0.09 + 0.36);
+        });
+      } catch (_) {}
+    }
+
+    function startTimer(sec, label) {
+      clearInterval(timerState.interval);
+      timerState.label = label || 'Minutnik';
+      timerState.remSec = sec;
+      timerState.running = true;
+      updateTimerUi();
+      timerState.interval = setInterval(() => {
+        if (!timerState.running) return;
+        timerState.remSec = Math.max(0, timerState.remSec - 1);
+        if (timerState.remSec === 0) {
+          timerState.running = false;
+          clearInterval(timerState.interval);
+          playChime();
+          showToast(`⏱ Koniec czasu: ${timerState.label}`);
+        }
+        updateTimerUi();
+      }, 1000);
+    }
+
+    function updateTimerUi() {
+      const banner = document.getElementById('timerBanner');
+      if (!timerState.label) {
+        banner.classList.remove('open');
+        return;
+      }
+      banner.classList.add('open');
+      document.getElementById('timerLabel').textContent = timerState.label;
+      document.getElementById('timerClock').textContent = timerState.remSec === 0 ? 'GOTOWE!' : fmtClock(timerState.remSec);
+      document.getElementById('timerToggleBtn').textContent = timerState.running ? '⏸ Pauza' : '▶ Wznów';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function homeDept(name) {
+      const key = String(name || '').toLowerCase();
+      if (key.includes('kurczak') || key.includes('indyk') || key.includes('szynk')) return 'Mięso i wędliny';
+      if (key.includes('skyr') || key.includes('twaróg') || key.includes('mleko') || key.includes('jogurt') || key.includes('jaj') || key.includes('ser') || key.includes('mozzarella') || key.includes('parmezan')) return 'Nabiał i jaja';
+      if (key.includes('makaron') || key.includes('ryż') || key.includes('chleb') || key.includes('bułk') || key.includes('grahamk') || key.includes('bajgiel') || key.includes('tortill') || key.includes('płatki') || key.includes('ziemniak') || key.includes('gnocchi') || key.includes('mąk')) return 'Zboża, pieczywo i ziemniaki';
+      if (key.includes('oliw') || key.includes('olej') || key.includes('masło') || key.includes('orzech') || key.includes('migdał') || key.includes('pestki') || key.includes('musztard') || key.includes('passat') || key.includes('kakao')) return 'Tłuszcze i dodatki';
+      return 'Warzywa i owoce';
+    }
 
     const SPLIT_LABELS = {
       separate: "⚖️ Składniki osobno",
       one_pot: "🍲 Jednogarnkowe (tara)",
       countable: "🥞 Sztukowe / formowane",
       cold_assemble: "🥗 Na zimno"
-    };
-
-    const CAT_LABELS = {
-      sniadanie: "Śniadanie",
-      obiad: "Obiad",
-      kolacja: "Kolacja"
     };
 
     function getCalcState(recipeId) {
@@ -1280,19 +2843,29 @@
     function renderRecipes() {
       const listEl = document.getElementById("recipeList");
       const subtitleEl = document.getElementById("subtitleCount");
-      subtitleEl.textContent = `Aktywna baza: ${recipes.length} dań • Automatyczny podział obróbki termicznej`;
+      document.getElementById("recipesCountBadge").textContent = recipes.length;
 
       const filtered = recipes
-        .map(r => SharedCookingEngine.analyzeRecipe(r, getCalcState(r.id)))
+        .map(r => SharedCookingEngine.analyzeRecipe(r, getCalcState(r.id), swapsMap))
         .filter(r => {
-          if (currentCat !== "all" && r.category !== currentCat) return false;
+          if (currentCat !== "all" && r.meal !== currentCat) return false;
+          if (currentTaste !== "all" && r.taste !== currentTaste) return false;
           if (currentSplit !== "all" && r.splitType !== currentSplit) return false;
+          if (onlyFav && !favIds.has(r.id)) return false;
           if (searchQuery) {
-            const hay = (r.title + " " + r.items.map(i => i.name).join(" ")).toLowerCase();
-            if (!hay.includes(searchQuery.toLowerCase())) return false;
+            const q = searchQuery.toLowerCase().trim();
+            if (q.startsWith('#')) {
+              const idNum = Number(q.slice(1));
+              if (idNum && r.id !== idNum) return false;
+            } else {
+              const hay = (`#${r.id} ${r.name} ${r.note || ''} ${r.items.map(i => i.name + ' ' + i.baseName).join(' ')}`).toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
           }
           return true;
         });
+
+      subtitleEl.textContent = `Wyświetlono: ${filtered.length} z ${recipes.length} dań • Podział po obróbce + zamienniki i kroki`;
 
       if (filtered.length === 0) {
         listEl.innerHTML = `<div class="empty-state">Brak dań pasujących do wybranych filtrów.</div>`;
@@ -1302,90 +2875,207 @@
       listEl.innerHTML = filtered.map(r => renderCard(r)).join("");
     }
 
+    function renderIngredientsTable(r) {
+      const isSingle = currentMode === "1600" || currentMode === "2200";
+      const is1600 = currentMode === "1600";
+
+      const headHtml = isSingle
+        ? `<tr>
+            <th>Składnik</th>
+            <th class="num">Ilość</th>
+            <th class="num">kcal</th>
+            <th class="num">B/T/W</th>
+          </tr>`
+        : `<tr>
+            <th>Składnik</th>
+            <th class="num">1600 + 2200</th>
+            <th class="num">Razem</th>
+            <th class="num">kcal (16/22)</th>
+          </tr>`;
+
+      const rowsHtml = r.items.map(it => {
+        const hasSwaps = it.options && it.options.length > 0;
+        const isDrawerOpen = openSwapKey === it.key;
+
+        const nameHtml = hasSwaps
+          ? `<button type="button" class="swap-trigger ${it.isSwapped ? 'is-swapped' : ''}" onclick="toggleSwapDrawer('${it.key}')">${esc(it.name)}</button><span class="swap-badge-hint">⇄</span>`
+          : `<span>${esc(it.name)}</span>`;
+
+        const swappedFromHtml = it.isSwapped
+          ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">zamiast: ${esc(it.baseName)}</div>`
+          : '';
+
+        let colsHtml = '';
+        if (isSingle) {
+          const unitStr = is1600 ? it.unit1600 : it.unit2200;
+          const m = is1600 ? it.m16 : it.m22;
+          colsHtml = `
+            <td class="num ${is1600 ? 'g-1600' : 'g-2200'}">${esc(unitStr)}</td>
+            <td class="num">${m.kcal}</td>
+            <td class="num" style="color:var(--text-muted);">${fmtNum(m.b)}/${fmtNum(m.t)}/${fmtNum(m.w)}</td>
+          `;
+        } else {
+          colsHtml = `
+            <td class="num" style="font-size:0.76rem;">
+              <span class="g-1600">${it.grams1600} g</span> + <span class="g-2200">${it.grams2200} g</span>
+            </td>
+            <td class="num g-shared">${it.rawTotal} g</td>
+            <td class="num" style="color:var(--text-muted);font-size:0.75rem;">${it.m16.kcal} / ${it.m22.kcal}</td>
+          `;
+        }
+
+        let drawerHtml = '';
+        if (isDrawerOpen && hasSwaps) {
+          drawerHtml = `
+            <tr>
+              <td colspan="4" style="padding:4px 0 8px;">
+                <div class="swap-drawer">
+                  <div class="swap-drawer-head">
+                    <span>Zamienniki (±3 kcal) dla: <strong style="color:var(--text);">${esc(it.baseName)}</strong></span>
+                    <div style="display:flex;gap:8px;">
+                      ${it.isSwapped ? `<button type="button" style="background:none;border:none;color:var(--accent-2200);font-weight:700;font-size:0.74rem;cursor:pointer;" onclick="applySwap('${it.key}', '')">Przywróć</button>` : ''}
+                      <button type="button" style="background:none;border:none;color:var(--text-muted);font-size:0.74rem;cursor:pointer;" onclick="toggleSwapDrawer('${it.key}')">Zamknij</button>
+                    </div>
+                  </div>
+                  <div class="swap-options">
+                    ${it.options.map(opt => {
+                      const active = opt.name === it.name;
+                      const labelG = currentMode === '1600'
+                        ? `${opt.g1600} g`
+                        : (currentMode === '2200' ? `${opt.g2200} g` : `${opt.g1600} + ${opt.g2200} g`);
+                      return `<button type="button" class="swap-opt-btn ${active ? 'active' : ''}" onclick="applySwap('${it.key}', '${opt.name.replace(/'/g, "\'")}')">${esc(opt.name)} · ${labelG}</button>`;
+                    }).join('')}
+                  </div>
+                </div>
+              </td>
+            </tr>
+          `;
+        }
+
+        return `
+          <tr>
+            <td>${nameHtml}${swappedFromHtml}</td>
+            ${colsHtml}
+          </tr>
+          ${drawerHtml}
+        `;
+      }).join('');
+
+      return `
+        <div class="ing-table-wrap">
+          <table class="ing-grid">
+            <thead>${headHtml}</thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderPrepAndNote(r) {
+      const stepsHtml = (r.steps || []).map((st, sIdx) => {
+        const sKey = `${r.id}:${sIdx}`;
+        const isDone = doneSteps.has(sKey);
+        const stepSec = extractStepSeconds(st);
+        const timerBtn = stepSec > 0
+          ? `<button type="button" class="step-timer-btn" onclick="event.stopPropagation(); startTimer(${stepSec}, '${esc(r.name)} · krok ${sIdx + 1}')">⏱ ${fmtClock(stepSec)}</button>`
+          : '';
+        return `<li class="${isDone ? 'step-done' : ''}" onclick="toggleStepDone('${sKey}')">${esc(st)}${timerBtn}</li>`;
+      }).join('');
+
+      const noteHtml = r.note
+        ? `<div class="note-box"><strong>W praktyce:</strong> ${esc(r.note)}</div>`
+        : '';
+
+      return `
+        <div class="prep-section">
+          <div class="prep-title">
+            <span>Sposób przygotowania</span>
+            <span style="font-weight:500;text-transform:none;letter-spacing:0;">kliknij krok, aby odhaczyć</span>
+          </div>
+          <ol class="prep-steps">${stepsHtml}</ol>
+        </div>
+        ${noteHtml}
+      `;
+    }
+
     function renderCard(r) {
       const isSelected = selectedForShopping.has(r.id);
-      const state = getCalcState(r.id);
+      const isFav = favIds.has(r.id);
+      const cState = getCalcState(r.id);
+      const tasteBadge = r.taste === 'sweet'
+        ? `<span class="badge badge-taste-sweet">🧁 Na słodko</span>`
+        : `<span class="badge badge-taste-savory">🧂 Na słono</span>`;
 
-      // Widok pojedynczej diety (1600 lub 2200)
-      if (currentMode === "1600" || currentMode === "2200") {
-        const is1600 = currentMode === "1600";
-        return `
-          <article class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">${r.title}</div>
-                <div class="badges">
-                  <span class="badge badge-cat">${CAT_LABELS[r.category] || r.category}</span>
-                  <span class="badge badge-${r.splitType}">${SPLIT_LABELS[r.splitType]}</span>
-                </div>
-              </div>
-              <button class="shop-toggle ${isSelected ? "selected" : ""}" onclick="toggleShop('${r.id}')">
-                ${isSelected ? "✓ Na liście" : "+ Zakupy"}
-              </button>
-            </div>
-            <div class="ing-table">
-              ${r.items.map(it => {
-                const g = is1600 ? it.grams1600 : it.grams2200;
-                return `
-                  <div class="ing-row">
-                    <span class="ing-name">${it.name}</span>
-                    <span class="ing-grams ${is1600 ? "g-1600" : "g-2200"}">${g} ${it.unit}</span>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </article>
-        `;
-      }
+      const macrosHtml = currentMode === 'shared'
+        ? `<div class="macros-shared-grid">
+            <span class="macro-chip macro-chip-1600">1600: ${r.sum1600.kcal} kcal · B ${fmtNum(r.sum1600.b)} · T ${fmtNum(r.sum1600.t)} · W ${fmtNum(r.sum1600.w)} g</span>
+            <span class="macro-chip macro-chip-2200">2200: ${r.sum2200.kcal} kcal · B ${fmtNum(r.sum2200.b)} · T ${fmtNum(r.sum2200.t)} · W ${fmtNum(r.sum2200.w)} g</span>
+           </div>`
+        : (() => {
+            const m = currentMode === '1600' ? r.sum1600 : r.sum2200;
+            return `<div class="macros-line">${m.kcal} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</div>`;
+          })();
 
-      // Widok WSPÓLNE GOTOWANIE (1600 + 2200)
+      const sharedBadges = currentMode === 'shared'
+        ? `<span class="badge badge-${r.splitType}">${SPLIT_LABELS[r.splitType]}</span>
+           <span class="badge badge-cat">Proporcja: ${r.mealPct1600}% / ${r.mealPct2200}%</span>`
+        : '';
+
+      const sharedBanner = currentMode === 'shared'
+        ? `<div class="split-hint"><strong>Jak podzielić:</strong> ${esc(r.splitHint)}</div>
+           <div class="step-label">
+             <span>1. Do garnka / na patelnię (surowe razem)</span>
+             <span>kliknij składnik = zamiennik</span>
+           </div>`
+        : `<div class="step-label">
+             <span>Składniki (${currentMode === '1600' ? '~1600 kcal' : '~2200 kcal'})</span>
+             <span>kliknij składnik = zamiennik</span>
+           </div>`;
+
       const trackedItems = r.items.filter(i => i.trackPostCook);
+      const postCookHtml = currentMode === 'shared'
+        ? renderPostCookSection(r, trackedItems, cState)
+        : '';
 
       return `
         <article class="card">
           <div class="card-header">
-            <div>
-              <div class="card-title">${r.title}</div>
+            <div style="min-width:0;">
               <div class="badges">
-                <span class="badge badge-cat">${CAT_LABELS[r.category] || r.category}</span>
-                <span class="badge badge-${r.splitType}">${SPLIT_LABELS[r.splitType]}</span>
-                <span class="badge badge-cat">Proporcja: ${r.mealPct1600}% / ${r.mealPct2200}%</span>
+                <span class="badge badge-meal-${r.meal}">${r.id}. ${MEAL_LABEL[r.meal]}</span>
+                ${tasteBadge}
+                <span class="meta-muted">⏱ ${r.min} min</span>
+                ${sharedBadges}
               </div>
+              <div class="card-title">${esc(r.name)}</div>
+              ${macrosHtml}
             </div>
-            <button class="shop-toggle ${isSelected ? "selected" : ""}" onclick="toggleShop('${r.id}')">
-              ${isSelected ? "✓ Na liście" : "+ Zakupy"}
-            </button>
+            <div class="card-actions">
+              <button type="button" class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFav(${r.id})" title="Ulubione">${isFav ? '★' : '☆'}</button>
+              <button type="button" class="shop-toggle ${isSelected ? 'selected' : ''}" onclick="toggleShop(${r.id})">
+                ${isSelected ? '✓ Na liście' : '+ Zakupy'}
+              </button>
+            </div>
           </div>
 
-          <div class="split-hint">
-            <strong>Jak podzielić:</strong> ${r.splitHint}
-          </div>
-
-          <div class="step-label">
-            <span>1. Do garnka / na patelnię (surowe razem)</span>
-            <span>1600 + 2200</span>
-          </div>
-
-          <div class="ing-table">
-            ${r.items.map(it => `
-              <div class="ing-row">
-                <div>
-                  <span class="ing-name">${it.name}</span>
-                  <span class="ing-sub">${it.grams1600} ${it.unit} (1600) + ${it.grams2200} ${it.unit} (2200)</span>
-                </div>
-                <span class="ing-grams g-shared">${it.rawTotal} ${it.unit}</span>
-              </div>
-            `).join("")}
-          </div>
-
-          ${renderPostCookSection(r, trackedItems, state)}
+          ${sharedBanner}
+          ${renderIngredientsTable(r)}
+          ${postCookHtml}
+          ${renderPrepAndNote(r)}
         </article>
       `;
     }
 
-    function renderPostCookSection(r, trackedItems, state) {
-      // Tryb 1: Składniki osobno (np. ryż + kurczak + warzywa)
+    function renderPostCookSection(r, trackedItems, cState) {
       if (r.splitType === "separate") {
+        if (!trackedItems.length) {
+          return `
+            <div class="step-label"><span>2. Na talerze</span><span>Proporcja ${r.mealPct1600}% / ${r.mealPct2200}%</span></div>
+            <div class="post-cook-box" style="font-size:0.8rem;color:var(--text-muted);">
+              Rozdziel składniki według kolumny <strong>1600</strong> oraz <strong>2200</strong> powyżej.
+            </div>
+          `;
+        }
         return `
           <div class="step-label">
             <span>2. Na talerze (po ugotowaniu / usmażeniu)</span>
@@ -1393,12 +3083,12 @@
           </div>
           <div class="post-cook-box">
             ${trackedItems.map(it => {
-              const customVal = state.actualWeights[it.name] || "";
+              const customVal = cState.actualWeights[it.name] || "";
               return `
                 <div class="post-cook-item">
                   <div class="pc-top">
-                    <span class="pc-title">${it.name.split("(")[0].trim()} po obróbce</span>
-                    <span class="pc-ratio">${it.pct1600}% / ${it.pct2200}% (${it.note})</span>
+                    <span class="pc-title">${esc(it.name.split("(")[0].trim())} po obróbce</span>
+                    <span class="pc-ratio">${it.pct1600}% / ${it.pct2200}% (${esc(it.note)})</span>
                   </div>
                   <div class="pc-calc-row">
                     <span>Szacunkowo: <strong>~${it.estimatedCookedTotal} g</strong></span>
@@ -1406,7 +3096,7 @@
                       <span>Waga z garnka:</span>
                       <input type="number" inputmode="numeric" placeholder="${it.estimatedCookedTotal}"
                         value="${customVal}"
-                        oninput="updateActualWeight('${r.id}', '${it.name.replace(/'/g, "\\'")}', this.value)" />
+                        oninput="updateActualWeight(${r.id}, '${it.name.replace(/'/g, "\'")}', this.value)" />
                       <span>g</span>
                     </label>
                   </div>
@@ -1423,14 +3113,13 @@
                 </div>
               `;
             }).join("")}
-            <div style="font-size:0.76rem;color:var(--text-muted);margin-top:8px;">
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">
               Pozostałe składniki (warzywa/dodatki) nałóż według proporcji surowej lub po połowie.
             </div>
           </div>
         `;
       }
 
-      // Tryb 2: Danie jednogarnkowe (tara garnka)
       if (r.splitType === "one_pot") {
         return `
           <div class="step-label">
@@ -1442,19 +3131,19 @@
               <div class="tare-field">
                 <label>Pusty garnek / naczynie (g)</label>
                 <input type="number" inputmode="numeric" placeholder="np. 850"
-                  value="${state.potTare || ""}"
-                  oninput="updatePotWeight('${r.id}', 'potTare', this.value)" />
+                  value="${cState.potTare || ""}"
+                  oninput="updatePotWeight(${r.id}, 'potTare', this.value)" />
               </div>
               <div class="tare-field">
                 <label>Garnek z gotowym daniem (g)</label>
                 <input type="number" inputmode="numeric" placeholder="np. ${850 + r.estimatedOnePotNet}"
-                  value="${state.potGross || ""}"
-                  oninput="updatePotWeight('${r.id}', 'potGross', this.value)" />
+                  value="${cState.potGross || ""}"
+                  oninput="updatePotWeight(${r.id}, 'potGross', this.value)" />
               </div>
             </div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:7px;">
               Masa samego dania (netto): <strong style="color:var(--text);" id="net-${r.id}">${r.activeOnePotNet} g</strong>
-              ${state.potGross > state.potTare ? "(z wagi)" : "(szacunek)"}
+              ${cState.potGross > cState.potTare ? "(z wagi)" : "(szacunek)"}
             </div>
             <div class="pc-portions">
               <div class="portion-pill portion-1600">
@@ -1470,7 +3159,6 @@
         `;
       }
 
-      // Tryb 3: Sztukowe / formowane
       if (r.splitType === "countable") {
         return `
           <div class="step-label">
@@ -1481,39 +3169,69 @@
             <div class="pc-portions">
               <div class="portion-pill portion-1600">
                 <span>1600 kcal</span>
-                <strong class="g-1600">${r.countablePieces.p1600} szt. / porcji</strong>
+                <strong class="g-1600">${r.countablePieces.p1600} szt. / porcji (${r.mealPct1600}%)</strong>
               </div>
               <div class="portion-pill portion-2200">
                 <span>2200 kcal</span>
-                <strong class="g-2200">${r.countablePieces.p2200} szt. / porcji</strong>
+                <strong class="g-2200">${r.countablePieces.p2200} szt. / porcji (${r.mealPct2200}%)</strong>
               </div>
             </div>
           </div>
         `;
       }
 
-      // Tryb 4: Na zimno
       return `
         <div class="step-label">
-          <span>2. Składanie porcji</span>
+          <span>2. Składanie porcji na zimno</span>
           <span>Bez zmiany wagi</span>
         </div>
-        <div class="post-cook-box" style="font-size:0.8rem;color:var(--text-muted);">
-          Odważaj składniki bezpośrednio do dwóch misek według kolumny <strong>1600</strong> oraz <strong>2200</strong> powyżej.
+        <div class="post-cook-box" style="font-size:0.79rem;color:var(--text-muted);">
+          Odważaj składniki bezpośrednio do dwóch misek/kanapek według kolumny <strong>1600</strong> oraz <strong>2200</strong> powyżej.
         </div>
       `;
     }
 
     function cssSafe(str) {
-      return str.replace(/[^a-zA-Z0-9]/g, "_");
+      return String(str).replace(/[^a-zA-Z0-9]/g, "_");
     }
 
-    // Aktualizacja na żywo bez utraty fokusu w polu input
+    function toggleSwapDrawer(key) {
+      openSwapKey = (openSwapKey === key) ? null : key;
+      renderRecipes();
+    }
+
+    function applySwap(key, targetName) {
+      if (!targetName) {
+        swapsMap.delete(key);
+        showToast('Przywrócono składnik bazowy');
+      } else {
+        swapsMap.set(key, targetName);
+        showToast(`Zamieniono na: ${targetName}`);
+      }
+      openSwapKey = null;
+      savePersisted();
+      renderRecipes();
+      renderShoppingList();
+    }
+
+    function toggleStepDone(sKey) {
+      if (doneSteps.has(sKey)) doneSteps.delete(sKey);
+      else doneSteps.add(sKey);
+      renderRecipes();
+    }
+
+    function toggleFav(recipeId) {
+      if (favIds.has(recipeId)) favIds.delete(recipeId);
+      else favIds.add(recipeId);
+      savePersisted();
+      renderRecipes();
+    }
+
     function updateActualWeight(recipeId, ingName, val) {
-      const state = getCalcState(recipeId);
-      state.actualWeights[ingName] = Number(val) || 0;
+      const cState = getCalcState(recipeId);
+      cState.actualWeights[ingName] = Number(val) || 0;
       const recipe = recipes.find(r => r.id === recipeId);
-      const analyzed = SharedCookingEngine.analyzeRecipe(recipe, state);
+      const analyzed = SharedCookingEngine.analyzeRecipe(recipe, cState, swapsMap);
       const item = analyzed.items.find(i => i.name === ingName);
       if (item) {
         const el1600 = document.getElementById(`p1600-${recipeId}-${cssSafe(ingName)}`);
@@ -1524,10 +3242,10 @@
     }
 
     function updatePotWeight(recipeId, field, val) {
-      const state = getCalcState(recipeId);
-      state[field] = Number(val) || 0;
+      const cState = getCalcState(recipeId);
+      cState[field] = Number(val) || 0;
       const recipe = recipes.find(r => r.id === recipeId);
-      const analyzed = SharedCookingEngine.analyzeRecipe(recipe, state);
+      const analyzed = SharedCookingEngine.analyzeRecipe(recipe, cState, swapsMap);
       const netEl = document.getElementById(`net-${recipeId}`);
       const el1600 = document.getElementById(`op1600-${recipeId}`);
       const el2200 = document.getElementById(`op2200-${recipeId}`);
@@ -1542,47 +3260,78 @@
       } else {
         selectedForShopping.add(recipeId);
       }
+      savePersisted();
       document.getElementById("shopBadge").textContent = selectedForShopping.size;
       renderRecipes();
       renderShoppingList();
     }
 
+    function toggleBoughtItem(shopKey) {
+      if (boughtItems.has(shopKey)) boughtItems.delete(shopKey);
+      else boughtItems.add(shopKey);
+      renderShoppingList();
+    }
+
+    function buildShoppingRows() {
+      const totals = new Map();
+      for (const id of selectedForShopping) {
+        const recipe = recipes.find(r => r.id === id);
+        if (!recipe) continue;
+        const analyzed = SharedCookingEngine.analyzeRecipe(recipe, getCalcState(id), swapsMap);
+        for (const it of analyzed.items) {
+          const key = it.name.toLowerCase().trim();
+          const prev = totals.get(key) || { key, name: it.name, g1600: 0, g2200: 0, refs: new Set() };
+          prev.g1600 += it.grams1600;
+          prev.g2200 += it.grams2200;
+          prev.refs.add(`#${recipe.id}`);
+          totals.set(key, prev);
+        }
+      }
+      return Array.from(totals.values()).sort((a, b) => a.name.localeCompare(b.name, "pl"));
+    }
+
     function renderShoppingList() {
       const container = document.getElementById("shoppingContent");
       document.getElementById("shopBadge").textContent = selectedForShopping.size;
+      const modeLabel = currentMode === 'shared' ? '1600 + 2200 kcal' : `~${currentMode} kcal`;
+      document.getElementById("shopViewTitle").textContent = `🛒 Lista zakupów (${modeLabel})`;
 
       if (selectedForShopping.size === 0) {
         container.innerHTML = `<div class="empty-state">Nie zaznaczono żadnych dań. Kliknij <strong>+ Zakupy</strong> przy wybranych przepisach.</div>`;
         return;
       }
 
-      const totals = new Map();
-      for (const id of selectedForShopping) {
-        const recipe = recipes.find(r => r.id === id);
-        if (!recipe) continue;
-        for (const ing of recipe.ingredients) {
-          const key = `${ing.name.toLowerCase().trim()}__${ing.unit || "g"}`;
-          const prev = totals.get(key) || { name: ing.name, unit: ing.unit || "g", g1600: 0, g2200: 0 };
-          prev.g1600 += Number(ing.grams1600 || 0);
-          prev.g2200 += Number(ing.grams2200 || 0);
-          totals.set(key, prev);
-        }
-      }
+      const rows = buildShoppingRows();
+      const grouped = DEPT_ORDER.map(dept => ({
+        dept,
+        items: rows.filter(r => homeDept(r.name) === dept)
+      })).filter(g => g.items.length > 0);
 
-      const rows = Array.from(totals.values()).sort((a, b) => a.name.localeCompare(b.name, "pl"));
-      container.innerHTML = `
-        <div class="ing-table">
-          ${rows.map(item => `
-            <div class="ing-row">
-              <div>
-                <span class="ing-name">${item.name}</span>
-                <span class="ing-sub">${item.g1600} + ${item.g2200} ${item.unit}</span>
+      container.innerHTML = grouped.map(g => `
+        <div class="shop-dept">
+          <div class="shop-dept-title">${esc(g.dept)}</div>
+          ${g.items.map(item => {
+            const isBought = boughtItems.has(item.key);
+            const qtyHtml = currentMode === '1600'
+              ? `<span class="g-1600">${item.g1600} g</span>`
+              : (currentMode === '2200'
+                ? `<span class="g-2200">${item.g2200} g</span>`
+                : `<span class="g-shared">${item.g1600 + item.g2200} g</span>`);
+            const subHtml = currentMode === 'shared'
+              ? `${item.g1600} g (1600) + ${item.g2200} g (2200) · dania: ${Array.from(item.refs).join(', ')}`
+              : `dania: ${Array.from(item.refs).join(', ')}`;
+            return `
+              <div class="shop-row ${isBought ? 'bought' : ''}" onclick="toggleBoughtItem('${item.key.replace(/'/g, "\'")}')">
+                <div>
+                  <div style="font-weight:600;font-size:0.86rem;">${isBought ? '☑' : '☐'} ${esc(item.name)}</div>
+                  <div style="font-size:0.73rem;color:var(--text-muted);padding-left:18px;">${subHtml}</div>
+                </div>
+                <div>${qtyHtml}</div>
               </div>
-              <span class="ing-grams g-shared">${item.g1600 + item.g2200} ${item.unit}</span>
-            </div>
-          `).join("")}
+            `;
+          }).join('')}
         </div>
-      `;
+      `).join('');
     }
 
     // Event Listeners
@@ -1591,7 +3340,9 @@
         document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         currentMode = btn.dataset.mode;
+        savePersisted();
         renderRecipes();
+        renderShoppingList();
       });
     });
 
@@ -1600,6 +3351,15 @@
         document.querySelectorAll("#categoryPills .pill").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         currentCat = btn.dataset.cat;
+        renderRecipes();
+      });
+    });
+
+    document.querySelectorAll("#tastePills .pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tastePills .pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTaste = btn.dataset.taste;
         renderRecipes();
       });
     });
@@ -1613,13 +3373,64 @@
       });
     });
 
+    document.querySelectorAll("#quickChips .pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.fav) {
+          onlyFav = !onlyFav;
+          btn.classList.toggle("fav-active", onlyFav);
+          renderRecipes();
+          return;
+        }
+        const chip = btn.dataset.chip || "";
+        const searchEl = document.getElementById("searchInput");
+        if (searchQuery.toLowerCase() === chip.toLowerCase()) {
+          searchQuery = "";
+          searchEl.value = "";
+          btn.classList.remove("active");
+        } else {
+          document.querySelectorAll("#quickChips .pill[data-chip]").forEach(b => b.classList.remove("active"));
+          searchQuery = chip;
+          searchEl.value = chip;
+          btn.classList.add("active");
+        }
+        document.getElementById("clearSearchBtn").style.display = searchQuery ? "block" : "none";
+        renderRecipes();
+      });
+    });
+
     document.getElementById("searchInput").addEventListener("input", e => {
       searchQuery = e.target.value;
+      document.getElementById("clearSearchBtn").style.display = searchQuery ? "block" : "none";
+      document.querySelectorAll("#quickChips .pill[data-chip]").forEach(b => {
+        b.classList.toggle("active", b.dataset.chip.toLowerCase() === searchQuery.toLowerCase().trim());
+      });
+      renderRecipes();
+    });
+
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      searchQuery = "";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("clearSearchBtn").style.display = "none";
+      document.querySelectorAll("#quickChips .pill[data-chip]").forEach(b => b.classList.remove("active"));
       renderRecipes();
     });
 
     document.getElementById("themeBtn").addEventListener("click", () => {
       document.body.classList.toggle("light");
+      savePersisted();
+    });
+
+    document.getElementById("timerToggleBtn").addEventListener("click", () => {
+      if (timerState.remSec > 0) {
+        timerState.running = !timerState.running;
+        updateTimerUi();
+      }
+    });
+
+    document.getElementById("timerStopBtn").addEventListener("click", () => {
+      clearInterval(timerState.interval);
+      timerState = { label: '', remSec: 0, running: false, interval: null };
+      updateTimerUi();
     });
 
     document.getElementById("navRecipes").addEventListener("click", () => {
@@ -1639,8 +3450,28 @@
 
     document.getElementById("clearShopBtn").addEventListener("click", () => {
       selectedForShopping.clear();
+      boughtItems.clear();
+      savePersisted();
       renderRecipes();
       renderShoppingList();
+    });
+
+    document.getElementById("copyShopBtn").addEventListener("click", async () => {
+      const rows = buildShoppingRows();
+      if (!rows.length) {
+        showToast("Lista zakupów jest pusta");
+        return;
+      }
+      const text = rows.map(r => {
+        const qty = currentMode === '1600' ? `${r.g1600} g` : (currentMode === '2200' ? `${r.g2200} g` : `${r.g1600 + r.g2200} g (${r.g1600} + ${r.g2200})`);
+        return `${boughtItems.has(r.key) ? '[x]' : '[ ]'} ${r.name} — ${qty}`;
+      }).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Skopiowano listę zakupów");
+      } catch (_) {
+        showToast("Nie udało się skopiować");
+      }
     });
 
     // Modal Importu
@@ -1656,59 +3487,33 @@
       const raw = document.getElementById("importTextarea").value.trim();
       const errEl = document.getElementById("importError");
       errEl.style.display = "none";
-
       try {
-        // Obsługuje czysty JSON lub tablicę obiektów JS
         const parsed = Function('"use strict"; return (' + raw + ')')();
         if (!Array.isArray(parsed) || parsed.length === 0) {
           throw new Error("Wklejone dane muszą być niepustą tablicą przepisów.");
         }
-
-        // Normalizacja pól z różnych konwencji nazewnictwa (jadlospis-mobile.html)
         recipes = parsed.map((item, idx) => ({
-          id: item.id || `imp-${idx + 1}`,
-          title: item.title || item.name || item.nazwa || `Danie #${idx + 1}`,
-          category: normalizeCategory(item.category || item.type || item.kategoria || "obiad"),
-          splitType: item.splitType,
-          splitHint: item.splitHint,
-          ingredients: (item.ingredients || item.skladniki || []).map(ing => {
-            const g1600 = Number(ing.grams1600 ?? ing.g1600 ?? ing.w1600 ?? ing.grams ?? 0);
-            const g2200 = Number(ing.grams2200 ?? ing.g2200 ?? ing.w2200 ?? Math.round(g1600 * 1.375));
-            return {
-              name: ing.name || ing.nazwa || ing.id || "Składnik",
-              grams1600: g1600,
-              grams2200: g2200,
-              unit: ing.unit || ing.jednostka || "g",
-              yieldFactor: ing.yieldFactor,
-              trackPostCook: ing.trackPostCook
-            };
-          })
+          id: Number(item.id) || (idx + 1),
+          meal: item.meal || 'o',
+          taste: item.taste || 'savory',
+          min: Number(item.min) || 15,
+          name: item.name || item.title || `Danie #${idx + 1}`,
+          note: item.note || '',
+          ing: item.ing || item.ingredients || [],
+          steps: item.steps || []
         }));
-
-        selectedForShopping.clear();
-        currentCat = "all";
-        currentSplit = "all";
-        document.querySelectorAll("#categoryPills .pill, #splitTypePills .pill").forEach(p => p.classList.remove("active"));
-        document.querySelector('#categoryPills .pill[data-cat="all"]').classList.add("active");
-        document.querySelector('#splitTypePills .pill[data-split="all"]').classList.add("active");
-
         importModal.classList.remove("open");
         renderRecipes();
         renderShoppingList();
+        showToast(`Załadowano ${recipes.length} dań`);
       } catch (e) {
         errEl.textContent = "Błąd parsowania: " + e.message;
         errEl.style.display = "block";
       }
     });
 
-    function normalizeCategory(cat) {
-      const c = String(cat).toLowerCase();
-      if (c.includes("sniad") || c.includes("śniad") || c === "breakfast") return "sniadanie";
-      if (c.includes("kolac") || c === "dinner" || c === "supper") return "kolacja";
-      return "obiad";
-    }
-
     // Start
+    loadPersisted();
     renderRecipes();
     renderShoppingList();
   </script>
