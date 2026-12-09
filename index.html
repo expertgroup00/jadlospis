@@ -1296,7 +1296,7 @@
         { name: 'Orzechy włoskie', g: 13, unit: '13 g' }
       ], steps: [
         'Pokrój jabłko w ósemki, oprósz cynamonem i piecz 12 minut w air fryerze (180 °C) albo 16 minut w piekarniku (195 °C).',
-        'W połowie dorzuć płatki owsiane na małą tackę/papier, żeby lekko się podprażyli.',
+        'W połowie dorzuć płatki owsiane na małą tackę/papier, żeby lekko się podprażyły.',
         'Wyłóż zimny skyr do miski, dorzuć ciepłe jabłka, płatki i posiekane orzechy.'
       ]},
       { id: 78, meal: 's', taste: 'savory', min: 7, name: 'Tortilla z twarożkiem koperkowym, szynką z indyka i rzodkiewką', note: 'Zero patelni do mycia — dobre śniadanie do auta albo pociągu.', ing: [
@@ -1803,21 +1803,26 @@
       return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
     }
 
-    function extractStepSeconds(stepText) {
+    function extractStepTimers(stepText) {
       const txt = String(stepText || '');
-      const secMatch = txt.match(/(\d+(?:[.,]\d+)?)\s*(?:sekund[ayę]?|sek\.?)/i);
-      if (secMatch) {
-        const val = parseFloat(secMatch[1].replace(',', '.'));
-        if (val > 0) return Math.round(val);
-      }
-      const minMatch = txt.match(/(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*(?:minut[ayę]?|min\.?)/i);
-      if (minMatch) {
-        const a = parseFloat(minMatch[1].replace(',', '.'));
-        const b = minMatch[2] ? parseFloat(minMatch[2].replace(',', '.')) : a;
+      const timers = [];
+      const seen = new Set();
+      const pattern = /(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*(sekund[ayę]?|sek\.?|minut[ayę]?|min\.?)/gi;
+      let match;
+
+      while ((match = pattern.exec(txt)) !== null) {
+        const a = parseFloat(match[1].replace(',', '.'));
+        const b = match[2] ? parseFloat(match[2].replace(',', '.')) : a;
         const val = b || a;
-        if (val > 0) return Math.round(val * 60);
+        if (!(val > 0)) continue;
+        const isSec = /^sek/i.test(match[3]);
+        const sec = Math.round(isSec ? val : val * 60);
+        if (sec > 0 && !seen.has(sec)) {
+          seen.add(sec);
+          timers.push(sec);
+        }
       }
-      return 0;
+      return timers;
     }
 
     function showToast(msg) {
@@ -2043,7 +2048,9 @@
         bought: Array.from(state.bought),
         separateHomeShop: state.separateHomeShop,
         favs: Array.from(state.favs),
-        hidden: Array.from(state.hidden)
+        hidden: Array.from(state.hidden),
+        doneSteps: Array.from(state.doneSteps),
+        cookingCheckedIngs: Array.from(state.cookingCheckedIngs)
       };
       setCookie('jadlospis_stan', JSON.stringify(payload));
       syncHashBackup();
@@ -2069,6 +2076,7 @@
 
     function saveHomeShopBought() {
       setCookie('jadlospis_lista_dom_kupione', JSON.stringify(Array.from(state.homeShopBought)));
+      syncHashBackup();
     }
 
     function encodeBackupCode() {
@@ -2091,6 +2099,7 @@
         c: Array.from(state.bought),
         sw: swapsObj,
         hs: homeShopObj,
+        hsb: Array.from(state.homeShopBought),
         fav: Array.from(state.favs),
         hid: Array.from(state.hidden)
       };
@@ -2147,8 +2156,8 @@
         state.favs = new Set(Array.isArray(parsed.fav) ? parsed.fav.filter(x => BY_ID.has(Number(x))).map(Number) : []);
         state.hidden = new Set(Array.isArray(parsed.hid) ? parsed.hid.filter(x => BY_ID.has(Number(x))).map(Number) : []);
 
+        state.swaps.clear();
         if (parsed.sw && typeof parsed.sw === 'object') {
-          state.swaps.clear();
           Object.entries(parsed.sw).forEach(([key, targetName]) => {
             if (typeof targetName !== 'string' || !targetName) return;
             const [idStr, idxStr] = key.split(':');
@@ -2159,19 +2168,27 @@
               state.swaps.set(key, targetName);
             }
           });
-          saveSwaps();
         }
+        saveSwaps();
 
+        state.homeShop.clear();
         if (parsed.hs && typeof parsed.hs === 'object') {
-          state.homeShop.clear();
           Object.entries(parsed.hs).forEach(([idStr, missingList]) => {
             const id = Number(idStr);
             if (!BY_ID.has(id) || !Array.isArray(missingList)) return;
             const clean = missingList.filter(x => typeof x === 'string' && x.trim());
             if (clean.length) state.homeShop.set(id, clean);
           });
-          saveHomeShop();
         }
+        saveHomeShop();
+
+        state.homeShopBought = new Set(
+          Array.isArray(parsed.hsb) ? parsed.hsb.filter(x => typeof x === 'string' && x) : []
+        );
+        saveHomeShopBought();
+
+        state.doneSteps.clear();
+        state.cookingCheckedIngs.clear();
 
         saveState();
         if (!silent) showToast('Wczytano kopię stanu');
@@ -2220,6 +2237,12 @@
         }
         if (Array.isArray(parsed.hidden)) {
           state.hidden = new Set(parsed.hidden.filter(x => BY_ID.has(Number(x))).map(Number));
+        }
+        if (Array.isArray(parsed.doneSteps)) {
+          state.doneSteps = new Set(parsed.doneSteps.filter(x => typeof x === 'string' && x));
+        }
+        if (Array.isArray(parsed.cookingCheckedIngs)) {
+          state.cookingCheckedIngs = new Set(parsed.cookingCheckedIngs.filter(x => typeof x === 'string' && x));
         }
         syncHashBackup();
       } catch (err) {
@@ -2560,17 +2583,22 @@
       state.roll.running = false;
       state.roll.useHome = true;
 
-      const getHomeCandidates = (meal) => {
+      const getHomeCandidates = (meal, lockKey) => {
+        const lockedId = state.roll[lockKey] ? state.roll.preview[meal] : null;
+        if (lockedId && BY_ID.has(lockedId)) {
+          const lockedRec = BY_ID.get(lockedId);
+          return [{ r: lockedRec, hm: recipeHomeMatch(lockedRec), locked: true }];
+        }
         const pool = candidatePool(meal);
         return pool
-          .map(r => ({ r, hm: recipeHomeMatch(r) }))
+          .map(r => ({ r, hm: recipeHomeMatch(r), locked: false }))
           .sort((a, b) => (b.hm.pct - a.hm.pct) || (a.hm.missing - b.hm.missing) || (a.r.id - b.r.id))
           .slice(0, 12);
       };
 
-      const candS = getHomeCandidates('s');
-      const candO = getHomeCandidates('o');
-      const candK = getHomeCandidates('k');
+      const candS = getHomeCandidates('s', 'lockS');
+      const candO = getHomeCandidates('o', 'lockO');
+      const candK = getHomeCandidates('k', 'lockK');
 
       const pickForSingleMeal = (cands) => {
         if (!cands.length) return null;
@@ -3187,11 +3215,10 @@
       state.homeShop.forEach((missingKeys, recId) => {
         const rec = BY_ID.get(recId);
         if (!rec || !Array.isArray(missingKeys) || !missingKeys.length) return;
-        const missingSet = new Set(missingKeys);
         const rows = resolvedIngredients(rec);
         rows.forEach(r => {
           const hk = r.homeKey;
-          if (!missingSet.has(hk)) return;
+          if (state.home.has(hk)) return;
           const key = `hs:${r.name.toLowerCase()}`;
           if (!map.has(key)) {
             map.set(key, {
@@ -3477,16 +3504,20 @@
       const stepsHtml = (rec.steps || []).map((st, idx) => {
         const stepKey = `${rec.id}:${idx}`;
         const isDone = state.doneSteps.has(stepKey);
-        const stepSec = extractStepSeconds(st);
+        const stepTimers = extractStepTimers(st);
         return `
           <li class="text-xs leading-relaxed flex items-start justify-between gap-2">
             <button type="button" data-action="toggle-step-done" data-step-key="${stepKey}" class="text-left flex-1 transition ${isDone ? 'line-through text-slate-500' : 'text-slate-300 hover:text-white'}">
               <span class="font-semibold ${isDone ? 'text-slate-500' : 'text-slate-200'} mr-1">${idx + 1}.</span>${esc(st)}
             </button>
-            ${stepSec > 0 ? `
-              <button type="button" data-action="start-step-timer" data-sec="${stepSec}" data-label="#${rec.id} krok ${idx + 1}" class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-amber-300 border border-slate-700 hover:bg-slate-700 shrink-0">
-                ⏱ ${fmtClock(stepSec)}
-              </button>
+            ${stepTimers.length > 0 ? `
+              <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                ${stepTimers.map(sec => `
+                  <button type="button" data-action="start-step-timer" data-sec="${sec}" data-label="#${rec.id} krok ${idx + 1}" class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-amber-300 border border-slate-700 hover:bg-slate-700">
+                    ⏱ ${fmtClock(sec)}
+                  </button>
+                `).join('')}
+              </div>
             ` : ''}
           </li>
         `;
@@ -4047,6 +4078,7 @@
           if (!sk) return;
           if (state.doneSteps.has(sk)) state.doneSteps.delete(sk);
           else state.doneSteps.add(sk);
+          saveState();
           renderMain();
           return;
         }
@@ -4085,8 +4117,11 @@
           const swapName = btn.dataset.swapName;
           if (key && swapName) {
             state.swaps.set(key, swapName);
+            state.cookingCheckedIngs.delete(key);
             state.openSwap = null;
             saveSwaps();
+            saveState();
+            renderTabs();
             renderMain();
             showToast(`Zamieniono na: ${swapName}`);
           }
@@ -4098,9 +4133,12 @@
           const key = btn.dataset.swapKey;
           const swapName = btn.dataset.swapName;
           if (key && swapName) {
+            state.cookingCheckedIngs.delete(key);
             if (state.swaps.get(key) === swapName) {
               state.swaps.delete(key);
               saveSwaps();
+              saveState();
+              renderTabs();
               renderMain();
               showToast('Cofnięto zamiennik');
               return;
@@ -4109,6 +4147,8 @@
             state.openSwap = key;
             if (Number.isFinite(recId)) state.homeExpanded.add(recId);
             saveSwaps();
+            saveState();
+            renderTabs();
             renderMain();
             showToast(`Wybrano zamiennik: ${swapName}`);
           }
@@ -4119,8 +4159,11 @@
           const key = btn.dataset.swapKey;
           if (key) {
             state.swaps.delete(key);
+            state.cookingCheckedIngs.delete(key);
             state.openSwap = null;
             saveSwaps();
+            saveState();
+            renderTabs();
             renderMain();
             showToast('Przywrócono oryginalny składnik');
           }
@@ -4216,6 +4259,7 @@
           if (!ik) return;
           if (state.cookingCheckedIngs.has(ik)) state.cookingCheckedIngs.delete(ik);
           else state.cookingCheckedIngs.add(ik);
+          saveState();
           renderCookingBar();
           return;
         }
@@ -4399,7 +4443,6 @@
           if (!hk) return;
           if (state.home.has(hk)) state.home.delete(hk);
           else state.home.add(hk);
-          state.homeLimit = 24;
           saveState();
           renderTabs();
           renderMain();
@@ -4427,7 +4470,6 @@
             });
             showToast(added ? `Dodano ${added} podstaw do „W domu”` : 'Podstawy już zaznaczone');
           }
-          state.homeLimit = 24;
           saveState();
           renderTabs();
           renderMain();
