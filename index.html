@@ -45,7 +45,7 @@
       background: none;
       color: inherit;
     }
-    input[type="text"], input[type="search"] {
+    input[type="text"], input[type="search"], input[type="number"] {
       font-size: 16px !important;
       line-height: 1.35;
       -webkit-appearance: none;
@@ -60,13 +60,13 @@
       max-width: 56rem;
       margin: 0 auto;
       padding-top: calc(1rem + var(--sat));
-      padding-bottom: calc(7.5rem + var(--sab));
+      padding-bottom: calc(9.25rem + var(--sab));
       padding-left: calc(0.75rem + var(--sal));
       padding-right: calc(0.75rem + var(--sar));
     }
     .floating-dock {
       position: fixed;
-      bottom: calc(0.75rem + var(--sab));
+      bottom: calc(4.4rem + var(--sab));
       left: 50%;
       transform: translateX(-50%);
       width: calc(100% - 1.5rem - var(--sal) - var(--sar));
@@ -111,6 +111,7 @@
     .grid { display: grid; }
     .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
     .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     @media (min-width: 640px) {
       .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -148,9 +149,12 @@
     .min-w-0 { min-width: 0; }
     .max-w-sm { max-width: 24rem; }
 
+    .p-2 { padding: 0.5rem; }
     .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
     .p-3\.5 { padding: 0.875rem; }
     .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
     .p-6 { padding: 1.5rem; }
     .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
     .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
@@ -165,6 +169,7 @@
     .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
     .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
     .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .pt-0\.5 { padding-top: 0.125rem; }
     .pt-1 { padding-top: 0.25rem; }
     .pt-2 { padding-top: 0.5rem; }
     .pt-3 { padding-top: 0.75rem; }
@@ -173,6 +178,7 @@
     .pr-2 { padding-right: 0.5rem; }
     .pl-2 { padding-left: 0.5rem; }
     .pl-5 { padding-left: 1.25rem; }
+    .mt-0\.5 { margin-top: 0.125rem; }
     .mt-2 { margin-top: 0.5rem; }
     .mb-3 { margin-bottom: 0.75rem; }
     .mr-1 { margin-right: 0.25rem; }
@@ -218,6 +224,8 @@
     .font-medium { font-weight: 500; }
     .font-semibold { font-weight: 600; }
     .font-bold { font-weight: 700; }
+    .uppercase { text-transform: uppercase; }
+    .tracking-wider { letter-spacing: 0.05em; }
     .leading-tight { line-height: 1.25; }
     .leading-snug { line-height: 1.35; }
     .leading-relaxed { line-height: 1.55; }
@@ -234,11 +242,12 @@
 
     .bg-slate-950 { background-color: #020617; }
     .bg-slate-950\/50 { background-color: rgba(2, 6, 23, 0.5); }
+    .bg-slate-950\/60 { background-color: rgba(2, 6, 23, 0.6); }
     .bg-slate-950\/70 { background-color: rgba(2, 6, 23, 0.7); }
-    .bg-slate-950\/75 { background-color: rgba(2, 6, 23, 0.75); }
     .bg-slate-950\/80 { background-color: rgba(2, 6, 23, 0.8); }
+    .bg-slate-950\/90 { background-color: rgba(2, 6, 23, 0.9); }
     .bg-slate-900 { background-color: #0f172a; }
-    .bg-slate-900\/90 { background-color: rgba(15, 23, 42, 0.9); }
+    .bg-slate-900\/70 { background-color: rgba(15, 23, 42, 0.7); }
     .bg-slate-900\/95 { background-color: rgba(15, 23, 42, 0.95); }
     .bg-slate-800 { background-color: #1e293b; }
     .bg-slate-800\/80 { background-color: rgba(30, 41, 59, 0.8); }
@@ -249,10 +258,8 @@
     .bg-amber-500\/20 { background-color: rgba(245, 158, 11, 0.2); }
     .bg-emerald-500 { background-color: #10b981; }
     .bg-emerald-400 { background-color: #34d399; }
-    .bg-emerald-500\/15 { background-color: rgba(16, 185, 129, 0.15); }
     .bg-emerald-500\/20 { background-color: rgba(16, 185, 129, 0.2); }
-    .bg-emerald-950\/35 { background-color: rgba(2, 44, 34, 0.35); }
-    .bg-emerald-950\/50 { background-color: rgba(2, 44, 34, 0.5); }
+    .bg-emerald-950\/30 { background-color: rgba(2, 44, 34, 0.3); }
     .bg-emerald-950\/70 { background-color: rgba(2, 44, 34, 0.7); }
     .bg-emerald-950\/80 { background-color: rgba(2, 44, 34, 0.8); }
     .bg-sky-500\/20 { background-color: rgba(14, 165, 233, 0.2); }
@@ -281,6 +288,7 @@
     .border-slate-800 { border-color: #1e293b; }
     .border-slate-800\/60 { border-color: rgba(30, 41, 59, 0.6); }
     .border-slate-800\/80 { border-color: rgba(30, 41, 59, 0.8); }
+    .border-slate-800\/90 { border-color: rgba(30, 41, 59, 0.9); }
     .border-slate-700 { border-color: #334155; }
     .border-slate-700\/80 { border-color: rgba(51, 65, 85, 0.8); }
     .border-slate-500 { border-color: #64748b; }
@@ -292,9 +300,10 @@
     .border-emerald-500\/30 { border-color: rgba(16, 185, 129, 0.3); }
     .border-emerald-500\/40 { border-color: rgba(16, 185, 129, 0.4); }
     .border-emerald-600\/50 { border-color: rgba(5, 150, 105, 0.5); }
-    .border-emerald-700\/40 { border-color: rgba(4, 120, 87, 0.4); }
     .border-emerald-700\/50 { border-color: rgba(4, 120, 87, 0.5); }
+    .border-sky-400 { border-color: #38bdf8; }
     .border-sky-500\/30 { border-color: rgba(14, 165, 233, 0.3); }
+    .border-sky-500\/40 { border-color: rgba(14, 165, 233, 0.4); }
     .border-pink-500\/30 { border-color: rgba(236, 72, 153, 0.3); }
     .border-rose-500\/40 { border-color: rgba(244, 63, 94, 0.4); }
     .border-rose-900\/60 { border-color: rgba(136, 19, 55, 0.6); }
@@ -303,19 +312,20 @@
     .placeholder-slate-500::placeholder { color: #64748b; opacity: 1; }
     .focus\:outline-none:focus { outline: none; }
     .focus\:border-amber-500\/60:focus { border-color: rgba(245, 158, 11, 0.6); }
+    .focus\:border-emerald-500:focus { border-color: #10b981; }
     .focus\:border-emerald-500\/60:focus { border-color: rgba(16, 185, 129, 0.6); }
 
     @media (hover: hover) {
       .hover\:bg-amber-400:hover { background-color: #fbbf24; }
       .hover\:bg-amber-500\/30:hover { background-color: rgba(245, 158, 11, 0.3); }
       .hover\:bg-emerald-400:hover { background-color: #34d399; }
-      .hover\:bg-emerald-500\/30:hover { background-color: rgba(16, 185, 129, 0.3); }
       .hover\:bg-emerald-900\/70:hover { background-color: rgba(6, 78, 59, 0.7); }
       .hover\:bg-slate-700:hover { background-color: #334155; }
       .hover\:bg-slate-800:hover { background-color: #1e293b; }
       .hover\:bg-slate-800\/80:hover { background-color: rgba(30, 41, 59, 0.8); }
       .hover\:bg-slate-900\/70:hover { background-color: rgba(15, 23, 42, 0.7); }
       .hover\:bg-slate-200:hover { background-color: #e2e8f0; }
+      .hover\:border-slate-500:hover { border-color: #64748b; }
       .hover\:border-slate-700:hover { border-color: #334155; }
       .hover\:border-amber-500\/60:hover { border-color: rgba(245, 158, 11, 0.6); }
       .hover\:text-white:hover { color: #ffffff; }
@@ -334,11 +344,7 @@
     .reel-spin {
       animation: reelTick 0.14s linear infinite;
     }
-  
-    /* --- Dolna nawigacja mobilna (pod kciuk) + zakładka Wspólnie --- */
-    .app-shell {
-      padding-bottom: calc(9.25rem + var(--sab)) !important;
-    }
+
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -404,9 +410,6 @@
       align-items: center;
       justify-content: center;
     }
-    .floating-dock {
-      bottom: calc(4.4rem + var(--sab)) !important;
-    }
     .shared-input {
       width: 100%;
       background: #020617;
@@ -431,7 +434,6 @@
     .meal-pills-bar::-webkit-scrollbar {
       display: none;
     }
-
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100">
@@ -2247,11 +2249,18 @@
         return false;
       }
       try {
-        const bin = atob(body);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const json = new TextDecoder().decode(bytes);
-        const parsed = JSON.parse(json);
+        let parsed = null;
+        try {
+          parsed = JSON.parse(body);
+        } catch (_) {
+          const norm = body.replace(/-/g, '+').replace(/_/g, '/');
+          const pad = norm + '='.repeat((4 - (norm.length % 4)) % 4);
+          const bin = atob(pad);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const json = new TextDecoder().decode(bytes);
+          parsed = JSON.parse(json);
+        }
         if (!parsed || typeof parsed !== 'object') return false;
 
         state.kcal = parsed.kcal === 2200 ? 2200 : 1600;
@@ -3422,7 +3431,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-base font-bold text-white">Lista zakupów (brakujące z „W domu”)</h2>
-              <p class="text-xs text-slate-400">Gramatury dla trybu ~${state.kcal} kcal · porcje: <span class="text-amber-300 font-semibold">×${portionMult()}</span> · ${state.homeShop.size} ${state.homeShop.size === 1 ? 'danie' : 'dania'}</p>
+              <p class="text-xs text-slate-400">Gramatury dla trybu ~${state.kcal} kcal · porcje: <span class="text-amber-300 font-semibold">×${portionMult()}</span></p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <div class="inline-flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
@@ -3432,8 +3441,8 @@
                   </button>
                 `).join('')}
               </div>
-              <button type="button" data-action="copy-homeshop" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">Kopiuj</button>
-              <button type="button" data-action="clear-homeshop" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-rose-300 hover:bg-slate-700">Wyczyść listę</button>
+              <button type="button" data-action="copy-homeshop" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">Kopiuj</button>
+              <button type="button" data-action="clear-homeshop" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-rose-300 hover:bg-slate-700">Wyczyść listę</button>
             </div>
           </div>
 
@@ -3441,17 +3450,17 @@
             ${grouped.map(g => `
               <div class="space-y-1.5">
                 <p class="text-xs font-semibold text-slate-300">${esc(g.dept)}</p>
-                ${g.rows.map(row => {
-                  const checked = state.homeShopBought.has(row.key);
+                ${g.rows.map(it => {
+                  const checked = state.homeShopBought.has(it.key);
                   return `
-                    <button type="button" data-action="toggle-homeshop-bought" data-key="${esc(row.key)}" class="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition ${checked ? 'bg-slate-950/50 border-slate-800/60 opacity-60' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
+                    <button type="button" data-action="toggle-homeshop-bought" data-shop-key="${esc(it.key)}" class="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition ${checked ? 'bg-slate-950/50 border-slate-800/60 opacity-60' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
                       <div class="min-w-0">
                         <p class="text-xs font-medium text-slate-200 ${checked ? 'line-through' : ''}">
-                          <span class="mr-1.5">${checked ? '☑' : '☐'}</span>${esc(row.name)}
+                          <span class="mr-1.5">${checked ? '☑' : '☐'}</span>${esc(it.name)}
                         </p>
-                        <p class="text-[11px] text-slate-400 pl-5">${esc(row.sources.join(', '))}</p>
+                        <p class="text-[11px] text-slate-400 pl-5">Przepis ${it.sources.join(', ')}</p>
                       </div>
-                      <span class="text-xs font-semibold text-amber-300 shrink-0">${Math.round(row.totalG)} g</span>
+                      <span class="text-xs font-semibold text-amber-300 shrink-0">${Math.round(it.totalG)} g</span>
                     </button>
                   `;
                 }).join('')}
@@ -3462,532 +3471,81 @@
       `;
     }
 
-    async function requestWakeLock() {
-      try {
-        if ('wakeLock' in navigator && navigator.wakeLock && !wakeLockSentinel) {
-          wakeLockSentinel = await navigator.wakeLock.request('screen');
-          wakeLockSentinel.addEventListener('release', () => {
-            wakeLockSentinel = null;
-            if (state.cookingId !== null) renderCookingBar();
-          });
-        }
-      } catch (_) {
-        wakeLockSentinel = null;
-      }
-      renderCookingBar();
-    }
-
-    async function releaseWakeLock() {
-      try {
-        if (wakeLockSentinel) {
-          await wakeLockSentinel.release();
-          wakeLockSentinel = null;
-        }
-      } catch (_) {
-        wakeLockSentinel = null;
-      }
-    }
-
-    function toggleCookingMode(recId) {
-      if (state.cookingId === recId) {
-        state.cookingId = null;
-        releaseWakeLock();
-        renderCookingBar();
-        renderMain();
-        showToast('Zakończono tryb gotowania');
-        return;
-      }
-      state.cookingId = recId;
-      requestWakeLock();
-      renderCookingBar();
-      renderMain();
-      showToast('👨‍🍳 Tryb gotowania: gramatury przypięte na górze');
-    }
-
-    function renderCookingBar() {
-      const el = document.getElementById('cooking-bar');
-      if (!el) return;
-      const rec = state.cookingId ? BY_ID.get(state.cookingId) : null;
-      if (!rec) {
-        el.innerHTML = '';
-        return;
-      }
-      const mult = portionMult();
-      const rows = resolvedIngredients(rec);
-      const sum = recipeMacros(rec);
-      const wakeBadge = wakeLockSentinel
-        ? '<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">🔆 Ekran nie gaśnie</span>'
-        : '<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">📌 Przypięte wagi</span>';
-
-      el.innerHTML = `
-        <div class="bg-slate-900/95 backdrop-blur border border-amber-500/60 rounded-2xl p-3.5 shadow-xl space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="min-w-0 flex flex-wrap items-center gap-1.5">
-              <span class="text-xs font-bold text-white truncate">👨‍🍳 #${rec.id} ${esc(rec.name)}</span>
-              ${wakeBadge}
-              <span class="text-[11px] text-amber-300 font-semibold">${Math.round(sum.kcal * mult)} kcal${mult > 1 ? ` (×${mult})` : ''}</span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <div class="inline-flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
-                ${[1, 2].map(p => `
-                  <button type="button" data-action="set-portions" data-portions="${p}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition ${mult === p ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}">
-                    ×${p}
-                  </button>
-                `).join('')}
-              </div>
-              <button type="button" data-action="jump-to-cooking-recipe" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">Przepis</button>
-              <button type="button" data-action="stop-cooking" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-rose-300 hover:bg-slate-700">✕ Zakończ</button>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            ${rows.map(r => {
-              const checked = state.cookingCheckedIngs.has(r.key);
-              const weightLabel = mult === 1 ? r.unitLabel : `${r.g * mult} g`;
-              return `
-                <button type="button" data-action="toggle-cooking-ing" data-ing-key="${esc(r.key)}" class="px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition ${checked ? 'bg-emerald-950/70 text-emerald-300 border-emerald-600/50 line-through opacity-75' : 'bg-slate-950 text-slate-200 border-slate-700 hover:border-amber-500/60'}">
-                  ${checked ? '✓ ' : ''}${esc(r.name)} · <span class="text-amber-300">${esc(weightLabel)}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderHeader() {
-      const el = document.getElementById('app-header');
-      if (!el) return;
-      currentDayPlan();
-      const dayPills = [0, 1, 2].map(i => {
-        const d = state.days[i] || {};
-        const cnt = ['s', 'o', 'k'].filter(m => Boolean(d[m])).length;
-        const active = state.activeDay === i;
-        return `
-          <button type="button" data-action="set-active-day" data-day="${i}" title="Aktywny dzień planowania" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : (cnt > 0 ? 'bg-slate-800 text-emerald-300 border-slate-700 hover:border-slate-500' : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200')}">
-            D${i + 1}: ${cnt}/3
-          </button>
-        `;
-      }).join('');
-
-      el.innerHTML = `
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="space-y-1">
-            <h1 class="text-base font-bold text-white leading-tight">Jadłospis 1+1+1</h1>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-xs text-slate-400">108 przepisów ·</span>
-              ${dayPills}
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${[1600, 2200].map(k => `
-              <button type="button" data-action="set-kcal" data-kcal="${k}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${state.kcal === k ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                ~${k} kcal
-              </button>
-            `).join('')}
-            ${[
-              { id: 'all', label: 'Wszystkie smaki' },
-              { id: 'sweet', label: 'Na słodko' },
-              { id: 'savory', label: 'Na słono' }
-            ].map(f => `
-              <button type="button" data-action="set-filter" data-filter="${f.id}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${state.filter === f.id ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                ${f.label}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderBottomNav() {
-      const nav = document.getElementById('bottom-nav');
-      if (!nav) return;
-      const dayPlan = currentDayPlan();
-      const pickedCount = ['s', 'o', 'k'].filter(m => Boolean(dayPlan[m])).length;
-      const homeShopCount = countHomeShoppingItems();
-      const isRecipesTab = ['all', 'breakfast', 'lunch', 'dinner'].includes(state.tab);
-
-      const items = [
-        { id: 'all', active: isRecipesTab, icon: '🍽️', label: 'Przepisy', badge: '' },
-        { id: 'roll', active: state.tab === 'roll', icon: '🎲', label: 'Losuj', badge: '' },
-        { id: 'picked', active: state.tab === 'picked', icon: '📋', label: 'Wybrane', badge: pickedCount > 0 ? `${pickedCount}/3` : '' },
-        { id: 'shared', active: state.tab === 'shared', icon: '👫', label: 'Wspólnie', badge: '' },
-        { id: 'home', active: state.tab === 'home', icon: '🏠', label: 'W domu', badge: state.home.size > 0 ? String(state.home.size) : '' },
-        { id: 'homeshop', active: state.tab === 'homeshop', icon: '🛒', label: 'Zakupy', badge: homeShopCount > 0 ? String(homeShopCount) : '' }
-      ];
-
-      nav.innerHTML = `<div class="bottom-nav-inner">${items.map(it => {
-        const activeCls = it.active ? (it.id === 'shared' ? 'is-active-shared' : 'is-active') : '';
-        return `
-          <button type="button" data-action="set-tab" data-tab="${it.id}" class="bnav-btn ${activeCls}">
-            ${it.badge ? `<span class="bnav-badge">${esc(it.badge)}</span>` : ''}
-            <span class="bnav-icon">${it.icon}</span>
-            <span>${esc(it.label)}</span>
-          </button>
-        `;
-      }).join('')}</div>`;
-    }
-
-    function renderTabs() {
-      renderBottomNav();
-      const el = document.getElementById('tabs-bar');
-      if (!el) return;
-      const isRecipesTab = ['all', 'breakfast', 'lunch', 'dinner'].includes(state.tab);
-      if (!isRecipesTab) {
-        el.innerHTML = '';
-        return;
-      }
-      const countS = RECIPES.filter(r => r.meal === 's').length;
-      const countO = RECIPES.filter(r => r.meal === 'o').length;
-      const countK = RECIPES.filter(r => r.meal === 'k').length;
-      const subTabs = [
-        { id: 'all', label: `Wszystkie (${RECIPES.length})` },
-        { id: 'breakfast', label: `Śniadania (${countS})` },
-        { id: 'lunch', label: `Obiady (${countO})` },
-        { id: 'dinner', label: `Kolacje (${countK})` }
-      ];
-      el.innerHTML = `<div class="meal-pills-bar">${subTabs.map(t => {
-        const active = state.tab === t.id;
-        return `
-          <button type="button" data-action="set-tab" data-tab="${t.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400 shadow' : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800/80'}">
-            ${esc(t.label)}
-          </button>
-        `;
-      }).join('')}</div>`;
-    }
-
-    function renderRecipeBreakdown(rec, { showPickBtn = true } = {}) {
-      const rows = resolvedIngredients(rec);
-      const sum = recipeMacros(rec);
-      const dayPlan = currentDayPlan();
-      const isPicked = dayPlan[rec.meal] === rec.id;
-      const isFav = state.favs.has(rec.id);
-      const isHidden = state.hidden.has(rec.id);
-      const isCooking = state.cookingId === rec.id;
-      const homeSwappableCount = state.home.size > 0
-        ? rows.filter(r => r.availableSwapInHome).length
-        : 0;
-      const tasteBadge = rec.taste === 'sweet'
-        ? '<span class="px-2 py-0.5 rounded-lg text-[11px] bg-pink-500/15 text-pink-300 border border-pink-500/30">🧁 Na słodko</span>'
-        : '<span class="px-2 py-0.5 rounded-lg text-[11px] bg-slate-800 text-slate-300 border border-slate-700">🧂 Na słono</span>';
-
-      const rowsHtml = rows.map(r => {
-        const hasSwaps = r.options.length > 0;
-        const isOpen = state.openSwap === r.key;
-        const nameClasses = [
-          'font-medium',
-          r.availableSwapInHome ? 'text-emerald-300 font-semibold' : (r.isSwapped ? 'text-amber-200' : 'text-slate-200'),
-          hasSwaps ? 'underline decoration-dotted decoration-slate-500 underline-offset-4 cursor-pointer hover:text-white' : ''
-        ].join(' ');
-
-        const swapHint = r.availableSwapInHome
-          ? ' <span class="text-[10px] text-emerald-400">(zamiennik w domu)</span>'
-          : (r.isSwapped ? ` <span class="text-[10px] text-slate-400">(zamiast: ${esc(r.baseName)})</span>` : '');
-
-        const pickerHtml = (hasSwaps && isOpen) ? `
-          <div class="mt-2 p-2.5 rounded-xl bg-slate-900 border border-slate-700/80 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-semibold text-slate-300">Zamienniki (±3 kcal) dla: ${esc(r.baseName)}</span>
-              ${r.isSwapped ? `<button type="button" data-action="reset-swap" data-swap-key="${esc(r.key)}" class="text-[11px] text-amber-300 hover:underline">Przywróć</button>` : ''}
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${r.options.map(opt => {
-                const optScaledG = Math.max(1, Math.round(opt.g * mealScale(rec)));
-                const inHome = state.home.has(normalizeHomeKey(opt.name));
-                const active = r.name === opt.name;
-                return `
-                  <button type="button" data-action="apply-swap" data-swap-key="${esc(r.key)}" data-swap-name="${esc(opt.name)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : (inHome ? 'bg-emerald-950/70 text-emerald-300 border-emerald-600/50 hover:bg-emerald-900/70' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700')}">
-                    ${inHome ? '✓ ' : ''}${esc(opt.name)} · ${optScaledG} g
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        ` : '';
-
-        return `
-          <tr class="border-t border-slate-800/80 align-top">
-            <td class="py-2 pr-2 text-xs">
-              ${hasSwaps
-                ? `<button type="button" data-action="toggle-swap" data-swap-key="${esc(r.key)}" class="text-left ${nameClasses}">${esc(r.name)}</button>${swapHint}`
-                : `<span class="${nameClasses}">${esc(r.name)}</span>${swapHint}`}
-              ${pickerHtml}
-            </td>
-            <td class="py-2 px-2 text-xs font-semibold text-slate-200 text-right whitespace-nowrap">${esc(r.unitLabel)}</td>
-            <td class="py-2 px-2 text-xs text-slate-300 text-right whitespace-nowrap">${r.kcal}</td>
-            <td class="py-2 pl-2 text-[11px] text-slate-400 text-right whitespace-nowrap">${fmtNum(r.b)}/${fmtNum(r.t)}/${fmtNum(r.w)}</td>
-          </tr>
-        `;
-      }).join('');
-
-      const stepsHtml = (rec.steps || []).map((st, idx) => {
-        const stepKey = `${rec.id}:${idx}`;
-        const isDone = state.doneSteps.has(stepKey);
-        const stepTimers = extractStepTimers(st);
-        return `
-          <li class="text-xs leading-relaxed flex items-start justify-between gap-2">
-            <button type="button" data-action="toggle-step-done" data-step-key="${stepKey}" class="text-left flex-1 transition ${isDone ? 'line-through text-slate-500' : 'text-slate-300 hover:text-white'}">
-              <span class="font-semibold ${isDone ? 'text-slate-500' : 'text-slate-200'} mr-1">${idx + 1}.</span>${esc(st)}
-            </button>
-            ${stepTimers.length > 0 ? `
-              <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
-                ${stepTimers.map(sec => `
-                  <button type="button" data-action="start-step-timer" data-sec="${sec}" data-label="#${rec.id} krok ${idx + 1}" class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-amber-300 border border-slate-700 hover:bg-slate-700">
-                    ⏱ ${fmtClock(sec)}
-                  </button>
-                `).join('')}
-              </div>
-            ` : ''}
-          </li>
-        `;
-      }).join('');
-
-      return `
-        <article data-recipe-card="${rec.id}" class="bg-slate-900 border ${isCooking ? 'border-amber-400' : (isHidden ? 'border-rose-900/60 opacity-75' : 'border-slate-800')} rounded-2xl p-4 space-y-3">
-          <div class="flex items-start justify-between gap-2">
-            <div class="space-y-1.5 min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${rec.id}. ${MEAL_LABEL[rec.meal]}</span>
-                <span class="text-[11px] font-mono text-slate-400">id #${rec.id}</span>
-                ${tasteBadge}
-                <span class="text-[11px] text-slate-400">${rec.min} min</span>
-              </div>
-              <h2 class="text-base font-bold text-white leading-snug">${esc(rec.name)}</h2>
-              <p class="text-xs font-semibold text-amber-300">${Math.round(sum.kcal)} kcal · B ${fmtNum(sum.b)} g · T ${fmtNum(sum.t)} g · W ${fmtNum(sum.w)} g</p>
-            </div>
-            <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
-              ${homeSwappableCount > 0 ? `
-                <button type="button" data-action="apply-all-home-swaps" data-id="${rec.id}" title="Automatycznie zamień brakujące składniki na te, które masz w domu" class="h-9 px-2.5 rounded-xl border flex items-center justify-center text-xs font-semibold transition bg-emerald-950/80 text-emerald-300 border-emerald-600/50 hover:bg-emerald-900/70">
-                  🔁 Z domu (${homeSwappableCount})
-                </button>
-              ` : ''}
-              <button type="button" data-action="toggle-cooking" data-id="${rec.id}" title="Tryb gotowania (ekran nie gaśnie + przypięte gramatury)" aria-label="Tryb gotowania" class="h-9 px-2.5 rounded-xl border flex items-center justify-center text-xs font-semibold transition ${isCooking ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:text-amber-300'}">
-                ${isCooking ? '👨‍🍳 Gotujesz' : '👨‍🍳 Gotuję'}
-              </button>
-              <button type="button" data-action="toggle-fav" data-id="${rec.id}" title="Ulubione" aria-label="Ulubione" class="w-8 h-9 rounded-xl border flex items-center justify-center text-sm transition ${isFav ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-800/80 text-slate-400 border-slate-700 hover:text-amber-300'}">
-                ${isFav ? '★' : '☆'}
-              </button>
-              <button type="button" data-action="toggle-hide" data-id="${rec.id}" title="Pomiń w losowaniu" aria-label="Pomiń w losowaniu" class="w-8 h-9 rounded-xl border flex items-center justify-center text-xs font-bold transition ${isHidden ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' : 'bg-slate-800/80 text-slate-400 border-slate-700 hover:text-rose-300'}">
-                ✕
-              </button>
-              ${showPickBtn ? `
-                <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz danie" class="w-9 h-9 rounded-xl border flex items-center justify-center text-sm font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'}">
-                  ${isPicked ? '✓' : '+'}
-                </button>
-              ` : ''}
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full border-collapse">
-              <thead>
-                <tr class="text-[11px] text-slate-400 border-b border-slate-800">
-                  <th class="pb-1.5 pr-2 text-left font-medium">Składnik</th>
-                  <th class="pb-1.5 px-2 text-right font-medium">Ilość</th>
-                  <th class="pb-1.5 px-2 text-right font-medium">kcal</th>
-                  <th class="pb-1.5 pl-2 text-right font-medium">B/T/W</th>
-                </tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-          </div>
-
-          <ol class="space-y-1.5 pt-1">${stepsHtml}</ol>
-
-          ${rec.note ? `
-            <div class="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
-              <span class="font-semibold text-amber-300">W praktyce:</span> ${esc(rec.note)}
-            </div>
-          ` : ''}
-        </article>
-      `;
-    }
-
-    function filteredRecipesForList() {
-      const mealByTab = { breakfast: 's', lunch: 'o', dinner: 'k' };
-      const targetMeal = mealByTab[state.tab] || null;
-      const q = state.search.trim().toLowerCase();
-
-      return RECIPES.filter(rec => {
-        if (targetMeal && rec.meal !== targetMeal) return false;
-        if (state.filter !== 'all' && rec.taste !== state.filter) return false;
-        if (state.prefFilter === 'fav' && !state.favs.has(rec.id)) return false;
-        if (state.prefFilter === 'hidden' && !state.hidden.has(rec.id)) return false;
-        if (state.prefFilter === 'all' && state.hidden.has(rec.id) && !q) return false;
-        if (q) {
-          const inName = String(rec.name || '').toLowerCase().includes(q);
-          const inIng = (rec.ing || []).some(i => String(i.name || '').toLowerCase().includes(q));
-          const inId = `#${rec.id}` === q || String(rec.id) === q;
-          if (!inName && !inIng && !inId) return false;
-        }
-        return true;
-      });
-    }
-
-    function renderListView() {
-      const list = filteredRecipesForList();
-      const mealByTab = { breakfast: 's', lunch: 'o', dinner: 'k' };
-      const targetMeal = mealByTab[state.tab] || null;
-      const scopeRecipes = targetMeal ? RECIPES.filter(r => r.meal === targetMeal) : RECIPES;
-      const favCount = scopeRecipes.filter(r => state.favs.has(r.id)).length;
-      const hiddenCount = scopeRecipes.filter(r => state.hidden.has(r.id)).length;
-
-      const searchBox = `
-        <div class="mb-3 space-y-2">
-          <div class="relative">
-            <input type="search" id="search-input" value="${esc(state.search)}" placeholder="Szukaj po nazwie, składniku lub #id..." class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500/60">
-            ${state.search ? `<button type="button" data-action="clear-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <div class="flex flex-wrap items-center gap-1">
-              ${QUICK_SEARCH_CHIPS.map(chip => {
-                const active = state.search.trim().toLowerCase() === chip;
-                return `<button type="button" data-action="quick-search-chip" data-chip="${chip}" class="px-2 py-1 rounded-lg text-[11px] border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400 font-semibold' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${chip}</button>`;
-              }).join('')}
-            </div>
-            <div class="flex items-center gap-1">
-              ${[
-                { id: 'all', label: 'Widoczne' },
-                { id: 'fav', label: `★ (${favCount})` },
-                { id: 'hidden', label: `Ukryte (${hiddenCount})` }
-              ].map(pf => `
-                <button type="button" data-action="set-pref-filter" data-pref="${pf.id}" class="px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${state.prefFilter === pf.id ? 'bg-slate-700 text-white border-slate-500' : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'}">
-                  ${pf.label}
-                </button>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-
-      const resultsHtml = !list.length
-        ? `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Brak przepisów spełniających kryteria.</div>`
-        : `<div class="space-y-3">${list.map(rec => renderRecipeBreakdown(rec, { showPickBtn: true })).join('')}</div>`;
-
-      return `${searchBox}<div id="list-results">${resultsHtml}</div>`;
-    }
-
-    function updateListResultsOnly() {
-      const box = document.getElementById('list-results');
-      if (!box) {
-        renderMain();
-        return;
-      }
-      const list = filteredRecipesForList();
-      box.innerHTML = !list.length
-        ? `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Brak przepisów spełniających kryteria.</div>`
-        : `<div class="space-y-3">${list.map(rec => renderRecipeBreakdown(rec, { showPickBtn: true })).join('')}</div>`;
-    }
-
-    function updateHomeDeptsOnly() {
-      const box = document.getElementById('home-depts-results');
-      if (!box) {
-        renderMain();
-        return;
-      }
-      const keys = allHomeKeys();
-      const q = state.homeQuery.trim().toLowerCase();
-      const filteredKeys = q
-        ? keys.filter(k => prettyHomeLabel(k).toLowerCase().includes(q) || k.toLowerCase().includes(q))
-        : keys;
-
-      const byDept = DEPT_ORDER.map(dept => ({
-        dept,
-        keys: filteredKeys.filter(k => homeDept(k) === dept)
-      })).filter(g => g.keys.length > 0);
-
-      box.innerHTML = byDept.map(g => {
-        const selectedInDept = g.keys.filter(k => state.home.has(k)).length;
-        return `
-          <div class="space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold text-slate-200">${esc(g.dept)}</span>
-              <span class="text-slate-400">${selectedInDept}/${g.keys.length}</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${g.keys.map(k => {
-                const active = state.home.has(k);
-                return `
-                  <button type="button" data-action="toggle-home-key" data-home-key="${esc(k)}" class="px-2.5 py-1.5 rounded-xl text-xs border transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-semibold' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">
-                    ${active ? '✓ ' : ''}${esc(prettyHomeLabel(k))}
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
     function renderRollView() {
       ensureRollPreview();
-      const useHomeActive = state.roll.useHome && state.home.size > 0;
-      const poolCounts = useHomeActive
-        ? {
-            s: candidatePool('s').length,
-            o: candidatePool('o').length,
-            k: candidatePool('k').length
-          }
-        : null;
+      const dayPlan = currentDayPlan();
+      const tasteOptions = [
+        { id: 'any', label: 'Dowolny' },
+        { id: 'sweet', label: 'Słodkie' },
+        { id: 'savory', label: 'Wytrawne' }
+      ];
+      const timeOptions = [
+        { val: 0, label: 'Każdy czas' },
+        { val: 10, label: '≤ 10 min' },
+        { val: 15, label: '≤ 15 min' },
+        { val: 20, label: '≤ 20 min' }
+      ];
 
       const slotsHtml = ROLL_SLOTS.map(slot => {
-        const previewId = state.roll.preview[slot.meal];
-        const rec = previewId
-          ? (BY_ID.get(previewId) || null)
-          : (useHomeActive ? null : RECIPES.find(r => r.meal === slot.meal));
-        const isLocked = Boolean(state.roll[slot.lockKey]);
-        const spinning = state.roll.running && !isLocked;
-        const m = rec ? recipeMacros(rec) : { kcal: 0, b: 0, t: 0, w: 0 };
-        const hm = (rec && state.home.size > 0) ? recipeHomeMatch(rec) : null;
-        const autoSwaps = (rec && useHomeActive) ? activeHomeSwapsForRecipe(rec) : [];
-        const collapseKey = `roll:${slot.meal}`;
-        const isOpen = state.homeOpenIds.has(collapseKey);
+        const meal = slot.meal;
+        const locked = Boolean(state.roll[slot.lockKey]);
+        const spinning = state.roll.running && !locked;
+        const recId = state.roll.preview[meal];
+        const rec = recId ? BY_ID.get(recId) : null;
+        const isPicked = rec && dayPlan[meal] === rec.id;
+
+        if (!rec) {
+          return `
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-lg text-xs font-semibold ${MEAL_BADGE_CLASS[meal]}">${MEAL_LABEL[meal]}</span>
+                <button type="button" data-action="toggle-roll-lock" data-lock-key="${slot.lockKey}" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${locked ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-400 border-slate-800'}">
+                  ${locked ? '🔒 Zablokowane' : '🔓 Wolne'}
+                </button>
+              </div>
+              <p class="text-xs text-slate-400 py-3">Brak pasującego przepisu dla bieżących filtrów.</p>
+            </div>
+          `;
+        }
+
+        const m = recipeMacros(rec);
+        const hm = recipeHomeMatch(rec);
+        const homeSwaps = activeHomeSwapsForRecipe(rec);
 
         return `
-          <div class="space-y-2">
-            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-              <div class="min-w-0 space-y-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[slot.meal]}">${MEAL_LABEL[slot.meal]}</span>
-                  ${rec ? `<span class="px-2 py-0.5 rounded-lg text-[11px] bg-slate-800 text-slate-300 border border-slate-700">${rec.taste === 'sweet' ? '🧁 Na słodko' : '🧂 Na słono'}</span>` : ''}
-                  ${rec ? `<span class="text-[11px] text-slate-400">${rec.min} min</span>` : ''}
-                  ${hm ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold ${hm.pct === 100 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : (hm.pct >= 60 ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700')}">🏠 ${hm.effectiveHave}/${hm.total} (${hm.pct}%)</span>` : ''}
-                  ${autoSwaps.length > 0 ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-600/50">🔁 Z domu: ${autoSwaps.map(s => esc(s.targetName)).join(', ')}</span>` : ''}
-                </div>
-                ${rec ? `
-                  <p class="text-sm font-bold text-white truncate ${spinning ? 'reel-spin' : ''}">#${rec.id} · ${esc(rec.name)}</p>
-                  <p class="text-xs text-slate-400">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
-                ` : `
-                  <p class="text-xs font-semibold text-amber-300">Brak przepisu ${state.roll.homeMaxMissing === 0 ? 'ze 100% składników w domu' : 'z max 1 brakiem'} dla wybranych filtrów</p>
-                  ${state.roll.homeMaxMissing === 0 ? `
-                    <div class="pt-0.5">
-                      <button type="button" data-action="enable-roll-home-missing" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30">
-                        Włącz „+ max 1 brak”
-                      </button>
-                    </div>
-                  ` : ''}
-                `}
+          <div class="bg-slate-950 border ${locked ? 'border-amber-500/60' : 'border-slate-800'} rounded-2xl p-3.5 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-lg text-xs font-semibold ${MEAL_BADGE_CLASS[meal]}">${MEAL_LABEL[meal]}</span>
+                <button type="button" data-action="toggle-roll-lock" data-lock-key="${slot.lockKey}" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${locked ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-400 border-slate-800'}">
+                  ${locked ? '🔒 Zablokowane' : '🔓 Wolne'}
+                </button>
               </div>
-              <button type="button" data-action="toggle-lock" data-lock="${slot.lockKey}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border shrink-0 transition ${isLocked ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'}">
-                ${isLocked ? '🔒 Zablokuj' : '🔓 Zablokuj'}
-              </button>
+              <div class="${spinning ? 'reel-spin' : ''}">
+                <p class="text-[11px] text-slate-400">#${rec.id} · ${rec.min} min · ${rec.taste === 'sweet' ? 'Słodkie' : 'Wytrawne'}</p>
+                <h3 class="text-sm font-bold text-white leading-snug mt-0.5">${esc(rec.name)}</h3>
+                <p class="text-xs text-amber-300 font-semibold mt-1">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+                ${state.home.size > 0 ? `<p class="text-[11px] ${hm.missing === 0 ? 'text-emerald-300' : 'text-slate-400'} mt-0.5">${hm.missing === 0 ? '✓ W domu (w tym zamienniki)' : `W domu: ${hm.effectiveHave}/${hm.total} (${hm.pct}%)`}</p>` : ''}
+                ${homeSwaps.length > 0 ? `<p class="text-[11px] text-emerald-300 mt-0.5">🔁 Zamiennik w domu: ${homeSwaps.map(x => `${esc(x.baseName)} → ${esc(x.targetName)}`).join(', ')}</p>` : ''}
+              </div>
             </div>
 
-            ${rec ? `
-              <div class="bg-slate-950/50 border border-slate-800/80 rounded-xl overflow-hidden">
-                <button type="button" data-action="toggle-collapse" data-collapse-key="${collapseKey}" class="w-full px-3 py-2 text-left text-xs font-semibold text-slate-300 hover:bg-slate-900/70 flex items-center justify-between">
-                  <span>${isOpen ? '▾' : '▸'} Podgląd składników i kroków: #${rec.id} ${esc(rec.name)}</span>
-                </button>
-                ${isOpen ? `<div class="p-2.5 border-t border-slate-800/80">${renderRecipeBreakdown(rec, { showPickBtn: true })}</div>` : ''}
-              </div>
-            ` : ''}
+            <div class="flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+              <button type="button" data-action="roll-single-slot" data-meal="${meal}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">🎲 Ten posiłek</button>
+              <button type="button" data-action="open-recipe-modal" data-id="${rec.id}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Przepis</button>
+              <button type="button" data-action="pick-roll-slot" data-meal="${meal}" data-id="${rec.id}" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold transition ${isPicked ? 'bg-emerald-500 text-slate-950' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'}">
+                ${isPicked ? '✓ Wybrane' : 'Wybierz'}
+              </button>
+            </div>
           </div>
         `;
       }).join('');
 
-      const daySum = ROLL_SLOTS.reduce((acc, slot) => {
-        const rec = BY_ID.get(state.roll.preview[slot.meal]);
-        if (!rec) return acc;
-        const m = recipeMacros(rec);
+      const pS = state.roll.preview.s ? BY_ID.get(state.roll.preview.s) : null;
+      const pO = state.roll.preview.o ? BY_ID.get(state.roll.preview.o) : null;
+      const pK = state.roll.preview.k ? BY_ID.get(state.roll.preview.k) : null;
+      const previewMacros = [pS, pO, pK].filter(Boolean).reduce((acc, r) => {
+        const m = recipeMacros(r);
         acc.kcal += m.kcal;
         acc.b += m.b;
         acc.t += m.t;
@@ -3996,423 +3554,387 @@
       }, { kcal: 0, b: 0, t: 0, w: 0 });
 
       return `
-        <div class="space-y-3.5">
+        <div class="space-y-4">
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3.5">
-            <div class="flex items-start justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-base font-bold text-white">Losuj zestaw · Dzień ${state.activeDay + 1}</h2>
-                <p class="text-xs text-slate-400">3 bębny · kaskadowe zatrzymanie · tryb ~${state.kcal} kcal</p>
+                <h2 class="text-base font-bold text-white">Losowator 1+1+1 (Dzień ${state.activeDay + 1})</h2>
+                <p class="text-xs text-slate-400">Wylosuj cały zestaw śniadanie + obiad + kolacja lub zablokuj wybrane posiłki.</p>
               </div>
-              <button type="button" data-action="toggle-sound" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-950 hover:bg-slate-200 transition">
-                Dźwięk: ${state.roll.sound ? 'wł.' : 'wył.'}
-              </button>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <span class="text-slate-400 mr-1">Śniadanie:</span>
-              ${[
-                { id: 'any', label: 'Dowolne' },
-                { id: 'sweet', label: 'Na słodko' },
-                { id: 'savory', label: 'Na słono' }
-              ].map(t => `
-                <button type="button" data-action="roll-taste" data-taste="${t.id}" class="px-3 py-1 rounded-xl font-semibold transition ${state.roll.tasteS === t.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                  ${t.label}
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-action="toggle-roll-sound" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border ${state.roll.sound ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                  ${state.roll.sound ? '🔊 Dźwięk' : '🔇 Cisza'}
                 </button>
-              `).join('')}
-              ${state.filter !== 'all' ? `<span class="text-[11px] text-emerald-300 ml-1">· Filtr smaku: ${state.filter === 'sweet' ? 'Na słodko' : 'Na słono'}</span>` : ''}
+                <button type="button" data-action="start-roll" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow">
+                  ${state.roll.running ? 'Losuję...' : '🎲 Losuj zestaw'}
+                </button>
+                <button type="button" data-action="accept-roll-day" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">
+                  ✓ Zapisz do Dnia ${state.activeDay + 1}
+                </button>
+              </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <span class="text-slate-400 mr-1">Filtry losowania:</span>
-              <button type="button" data-action="toggle-roll-home" class="px-2.5 py-1 rounded-xl font-semibold border transition ${useHomeActive ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
-                🏠 Z „W domu” (${state.home.size})
-              </button>
-              <button type="button" data-action="toggle-roll-home-missing" class="px-2.5 py-1 rounded-xl font-semibold border transition ${(useHomeActive && state.roll.homeMaxMissing === 1) ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
-                ${state.roll.homeMaxMissing === 1 ? '✓ + max 1 brak' : '+ max 1 brak'}
-              </button>
-              <button type="button" data-action="toggle-roll-maxmin" class="px-2.5 py-1 rounded-xl font-semibold border transition ${state.roll.maxMin === 12 ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
-                ⏱ Max 12 min
-              </button>
-              <button type="button" data-action="toggle-roll-nomeat" class="px-2.5 py-1 rounded-xl font-semibold border transition ${state.roll.noRawMeat ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
-                🥚 Bez surowego mięsa
-              </button>
-              ${state.favs.size > 0 ? `
-                <button type="button" data-action="toggle-roll-fav" class="px-2.5 py-1 rounded-xl font-semibold border transition ${state.roll.onlyFav ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
-                  ★ Tylko ulubione (${state.favs.size})
+            <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              <span class="text-slate-400">Śniadanie:</span>
+              ${tasteOptions.map(t => `
+                <button type="button" data-action="set-roll-taste-s" data-taste="${t.id}" class="px-2.5 py-1 rounded-lg font-semibold border ${state.roll.tasteS === t.id ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${t.label}</button>
+              `).join('')}
+
+              <span class="text-slate-500 mx-1">|</span>
+              ${timeOptions.map(o => `
+                <button type="button" data-action="set-roll-maxmin" data-min="${o.val}" class="px-2.5 py-1 rounded-lg font-semibold border ${state.roll.maxMin === o.val ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${o.label}</button>
+              `).join('')}
+
+              <button type="button" data-action="toggle-roll-nomeat" class="px-2.5 py-1 rounded-lg font-semibold border ${state.roll.noRawMeat ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">Bez surowego mięsa</button>
+              <button type="button" data-action="toggle-roll-fav" class="px-2.5 py-1 rounded-lg font-semibold border ${state.roll.onlyFav ? 'bg-pink-500/20 text-pink-300 border-pink-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">Tylko ulubione (${state.favs.size})</button>
+              <button type="button" data-action="toggle-roll-home" class="px-2.5 py-1 rounded-lg font-semibold border ${state.roll.useHome ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">Z domu (${state.home.size})</button>
+              ${state.roll.useHome ? `
+                <button type="button" data-action="toggle-roll-home-maxmissing" class="px-2.5 py-1 rounded-lg font-semibold border ${state.roll.homeMaxMissing === 1 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'}">
+                  ${state.roll.homeMaxMissing === 1 ? 'Tryb: + max 1 brak' : 'Tryb: tylko 100%'}
                 </button>
               ` : ''}
             </div>
 
-            ${poolCounts ? `
-              <div class="text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-1.5">
-                <span>Pula z domu (${state.roll.homeMaxMissing === 1 ? '100%, próg max 1 brak' : 'wyłącznie 100%'}):</span>
-                <span class="font-semibold text-emerald-300">Ś ${poolCounts.s} · O ${poolCounts.o} · K ${poolCounts.k}</span>
-              </div>
-            ` : ''}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${slotsHtml}</div>
 
-            <div class="space-y-2.5">${slotsHtml}</div>
-
-            <div class="bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="font-semibold text-slate-300">Razem (~${state.kcal} kcal)</span>
-              <span class="font-bold text-white">${Math.round(daySum.kcal)} kcal <span class="font-normal text-slate-400">· B ${fmtNum(daySum.b)} g · T ${fmtNum(daySum.t)} g · W ${fmtNum(daySum.w)} g</span></span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button type="button" data-action="spin-roll" class="sm:col-span-2 py-3 px-4 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
-                🎲 Losuj dzień
-              </button>
-              <button type="button" data-action="apply-roll-picked" class="py-3 px-4 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">
-                Wrzuć do Dnia ${state.activeDay + 1}
-              </button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs">
+              <span class="text-slate-400">Suma wylosowanego zestawu (~${state.kcal} kcal):</span>
+              <span class="font-bold text-amber-300">${Math.round(previewMacros.kcal)} kcal · B ${fmtNum(previewMacros.b)} g · T ${fmtNum(previewMacros.t)} g · W ${fmtNum(previewMacros.w)} g</span>
             </div>
           </div>
         </div>
       `;
     }
 
-    function renderFloatingBar() {
-      const el = document.getElementById('floating-bar');
-      if (!el) return;
-      const parts = [];
-
-      if (state.timer.totalSec > 0) {
-        parts.push(`
-          <div class="pointer-events-auto bg-slate-900/95 backdrop-blur border ${state.timer.done ? 'border-emerald-400' : 'border-amber-500/60'} rounded-2xl px-3.5 py-2 shadow-xl flex items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="font-mono font-bold text-sm ${state.timer.done ? 'text-emerald-300' : 'text-amber-300'}">⏱ ${fmtClock(state.timer.remSec)}</span>
-              <span class="text-slate-300 truncate">${esc(state.timer.label)}</span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${!state.timer.done ? `
-                <button type="button" data-action="toggle-timer-pause" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">
-                  ${state.timer.running ? 'Pauza' : 'Wznów'}
-                </button>
-              ` : ''}
-              <button type="button" data-action="stop-timer" class="px-2 py-1 rounded-lg font-semibold bg-slate-800 text-rose-300 hover:bg-slate-700">✕</button>
-            </div>
-          </div>
-        `);
-      }
-
+    function renderRecipeBreakdown(rec, { showPickBtn = true } = {}) {
       const dayPlan = currentDayPlan();
-      const pickedMeals = ['s', 'o', 'k'].map(m => dayPlan[m] ? BY_ID.get(dayPlan[m]) : null);
-      const anyDayPlanned = plannedDaysCount() > 0;
-      if (anyDayPlanned && state.tab !== 'picked') {
-        const sumKcal = pickedMeals.reduce((acc, r) => acc + (r ? recipeMacros(r).kcal : 0), 0);
-        const dayChips = [0, 1, 2].map(i => {
-          const d = state.days[i] || {};
-          const cnt = ['s', 'o', 'k'].filter(m => Boolean(d[m])).length;
-          const active = state.activeDay === i;
-          return `
-            <button type="button" data-action="set-active-day" data-day="${i}" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
-              D${i + 1} (${cnt}/3)
-            </button>
-          `;
-        }).join('');
+      const isPicked = dayPlan[rec.meal] === rec.id;
+      const isFav = state.favs.has(rec.id);
+      const isHidden = state.hidden.has(rec.id);
+      const isCooking = state.cookingId === rec.id;
+      const rows = resolvedIngredients(rec);
+      const m = recipeMacros(rec);
 
-        parts.push(`
-          <div class="pointer-events-auto bg-slate-900/95 backdrop-blur border border-slate-700 rounded-2xl px-3.5 py-2 shadow-xl flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-1.5">
-              ${dayChips}
-              <span class="text-slate-600">|</span>
-              <span class="${dayPlan.s ? 'text-emerald-300 font-semibold' : 'text-slate-500'}">S ${dayPlan.s ? '✓' : '—'}</span>
-              <span class="${dayPlan.o ? 'text-emerald-300 font-semibold' : 'text-slate-500'}">O ${dayPlan.o ? '✓' : '—'}</span>
-              <span class="${dayPlan.k ? 'text-emerald-300 font-semibold' : 'text-slate-500'}">K ${dayPlan.k ? '✓' : '—'}</span>
-              <span class="text-amber-300 font-semibold">· ${Math.round(sumKcal)} kcal</span>
+      const ingHtml = rows.map(r => {
+        const isOpen = state.openSwap === r.key;
+        const swapBtn = r.options.length > 0 ? `
+          <button type="button" data-action="toggle-swap" data-swap-key="${esc(r.key)}" class="ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-semibold ${r.isSwapped ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
+            ${r.isSwapped ? '↺ Zamieniono' : '⇄ Zamień'}
+          </button>
+        ` : '';
+
+        const homeBadge = r.hasBaseInHome
+          ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-300">W domu</span>'
+          : (r.availableSwapInHome ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-300">Zamiennik w domu</span>' : '');
+
+        const drawerHtml = isOpen ? `
+          <div class="mt-1.5 p-2 rounded-xl bg-slate-900 border border-slate-700/80 space-y-1">
+            <p class="text-[11px] text-slate-400">Wybierz zamiennik o podobnej kaloryczności:</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-action="select-swap" data-swap-key="${esc(r.key)}" data-swap-name="" class="px-2 py-1 rounded-lg text-[11px] font-semibold ${!r.isSwapped ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
+                Domyślny: ${esc(r.baseName)}
+              </button>
+              ${r.options.map(opt => {
+                const active = r.name === opt.name && r.isSwapped;
+                const optInHome = state.home.has(normalizeHomeKey(opt.name));
+                return `
+                  <button type="button" data-action="select-swap" data-swap-key="${esc(r.key)}" data-swap-name="${esc(opt.name)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold ${active ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
+                    ${optInHome ? '✓ ' : ''}${esc(opt.name)} (${opt.g} g)
+                  </button>
+                `;
+              }).join('')}
             </div>
-            <button type="button" data-action="set-tab" data-tab="picked" class="px-2.5 py-1 rounded-lg font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400 shrink-0">
-              Pokaż dzień
-            </button>
           </div>
-        `);
-      }
-
-      el.innerHTML = parts.join('');
-    }
-
-
-    // === MODUŁ „WSPÓLNIE” (1600 kcal + 2200 kcal jednocześnie, odizolowany od reszty widoku) ===
-    const SHARED_RAW_SEPARATE_INGS = new Set([
-      'Pierś z kurczaka surowa',
-      'Pierś z indyka surowa',
-      'Szynka z piersi indyka',
-      'Szynka z piersi kurczaka',
-      'Jaja kurze',
-      'Białko jaja kurzego',
-      'Chleb żytni na zakwasie',
-      'Chleb tostowy pełnoziarnisty',
-      'Bułka orkiszowa',
-      'Grahamka',
-      'Bajgiel pszenny',
-      'Tortilla pszenna pełnoziarnista',
-      'Skyr naturalny',
-      'Twaróg chudy',
-      'Jogurt naturalny 2%',
-      'Mozzarella light',
-      'Ser żółty',
-      'Parmezan',
-      'Banan',
-      'Jabłko',
-      'Gruszka',
-      'Borówki amerykańskie',
-      'Maliny',
-      'Pomidor',
-      'Pomidorki koktajlowe',
-      'Ogórek zielony',
-      'Ogórek kiszony',
-      'Rzodkiewka',
-      'Rukola',
-      'Orzechy włoskie',
-      'Migdały',
-      'Pestki dyni'
-    ]);
-
-    const SHARED_COOKED_POT_INGS = new Set([
-      'Ryż basmati suchy',
-      'Ryż jaśminowy suchy',
-      'Ryż parboiled suchy',
-      'Makaron penne suchy',
-      'Makaron spaghetti suchy',
-      'Makaron tagliatelle suchy',
-      'Makaron kolanka suchy',
-      'Płatki owsiane górskie',
-      'Ziemniaki obrane surowe',
-      'Gnocchi ziemniaczane (świeże)'
-    ]);
-
-    const SHARED_CUSTOM_OVERRIDES = {
-      1: {
-        prepNote: 'Ugotuj razem wszystkie płatki w mleku i wodzie w jednym rondelku, a po ugotowaniu rozłóż z wagi na dwie miski. Skyr, starte jabłko i oliwę dołóż bezpośrednio do misek.',
-        potLabel: 'Waga ugotowanej owsianki w rondelku [g]'
-      },
-      2: {
-        prepNote: 'Roztrzep razem wszystkie jaja i białka w jednej misce, usmaż na jednej dużej patelni ze szpinakiem na odmierzonej oliwie, a gotowy omlet przekrój według wagi z kalkulatora. Pieczywo odważ osobno.',
-        potLabel: 'Waga usmażonego omletu z patelni [g]'
-      },
-      6: {
-        prepNote: 'Kurczaka pokrój i usmaż razem (lub usmaż dwa odważone filety obok siebie). Ryż jaśminowy oraz brokuł ugotuj w jednym garnku i rozdziel na talerze z kalkulatora.',
-        potLabel: 'Waga ugotowanego ryżu (lub całości z garnka) [g]'
-      },
-      7: {
-        prepNote: 'Odważ przed smażeniem dwa osobne kawałki indyka (1600 i 2200) i usmaż na jednej patelni. Ziemniaki ugotuj w jednym garnku, a po odcedzeniu zważ całość i wpisz poniżej.',
-        potLabel: 'Waga ugotowanych ziemniaków po odcedzeniu [g]'
-      },
-      8: {
-        prepNote: 'Usmaż razem całego pokrojonego kurczaka z passatą i przyprawami na jednej patelni, a makaron penne ugotuj w jednym garnku — możesz wymieszać wszystko razem i zważyć cały garnek.',
-        potLabel: 'Waga gotowego makaronu z sosem z garnka [g]'
-      },
-      11: {
-        prepNote: 'Usmaż razem całą porcję kurczaka, a potem rozdziel z kalkulatora na dwa placki tortilli (mniejszy dla 1600 kcal, większy dla 2200 kcal). Warzywa i sos jogurtowy nałóż osobno.',
-        potLabel: 'Waga usmażonego kurczaka z patelni [g]'
-      },
-      95: {
-        prepNote: 'Duś razem passatę i warzywa na jednej patelni, ale jajka wbij po przeciwległych stronach patelni (odliczona liczba sztuk dla 1600 i 2200), żeby łatwo podebrać łopatką odpowiednią porcję.',
-        potLabel: 'Waga sosu pomidorowego (opcjonalnie) [g]'
-      },
-      98: {
-        prepNote: 'Ugotuj razem makaron i podduś kurczaka z brokułem, następnie wymieszaj w jednym naczyniu żaroodpornym i zapiecz. Po wyjęciu zważ całość i podziel według kalkulatora.',
-        potLabel: 'Waga zapiekanki z naczynia [g]'
-      }
-    };
-
-    function getSharedDishRule(rec) {
-      const scale2200 = KCAL_MULT[rec.meal] || 1;
-      const share1600 = 1 / (1 + scale2200);
-      const custom = SHARED_CUSTOM_OVERRIDES[rec.id] || {};
-
-      let kcal1600 = 0;
-      let kcal2200 = 0;
-      const cookedItems = [];
-      const weighingSteps = [];
-
-      (rec.ing || []).forEach((item, idx) => {
-        const key = `${rec.id}:${idx}`;
-        const chosen = state.swaps.get(key);
-        const options = swapOptionsFor(rec, idx);
-        const matchedOpt = chosen ? options.find(o => o.name === chosen) : null;
-        const activeName = matchedOpt ? matchedOpt.name : item.name;
-        const g1600 = Math.max(1, Math.round(matchedOpt ? matchedOpt.g : Number(item.g || 0)));
-        const g2200 = Math.max(1, Math.round(g1600 * scale2200));
-        const totalG = g1600 + g2200;
-        const nutr = SWAP_NUTR_PER_G[activeName] || [0, 0, 0, 0];
-
-        kcal1600 += Math.round(g1600 * nutr[0]);
-        kcal2200 += Math.round(g2200 * nutr[0]);
-
-        let mode = 'pot_split';
-        let tip = 'Przygotuj razem, po obróbce rozdziel z kalkulatora.';
-
-        if (SHARED_COOKED_POT_INGS.has(activeName)) {
-          mode = 'cooked_pot';
-          cookedItems.push(activeName);
-          tip = `Wsyp razem ${totalG} g (surowe/suche) → zważ po ugotowaniu`;
-        } else if (activeName === 'Pierś z kurczaka surowa' || activeName === 'Pierś z indyka surowa') {
-          mode = 'meat_choice';
-          cookedItems.push(activeName);
-          tip = `Odważ dwa kawałki (${g1600} g i ${g2200} g) przed smażeniem LUB usmaż ${totalG} g razem i zważ po usmażeniu`;
-        } else if (activeName === 'Oliwa z oliwek' || activeName === 'Oliwa z oliwek łagodna' || activeName === 'Olej z awokado rafinowany' || activeName === 'Masło 82%') {
-          mode = 'fat_split';
-          tip = `Na patelnię wlej razem ${totalG} g (albo polej osobno na talerze: ${g1600} g / ${g2200} g)`;
-        } else if (SHARED_RAW_SEPARATE_INGS.has(activeName)) {
-          mode = 'raw_separate';
-          tip = `Odważ osobno na talerze bez przeliczania`;
-        } else {
-          cookedItems.push(activeName);
-          tip = `Wrzuć razem ${totalG} g na patelnię / do garnka i podziel po zrobieniu`;
-        }
-
-        weighingSteps.push({
-          name: activeName,
-          g1600,
-          g2200,
-          totalG,
-          mode,
-          tip
-        });
-      });
-
-      const hasCookedCalculator = cookedItems.length > 0;
-      const defaultPrep = hasCookedCalculator
-        ? `Wrzuć razem składniki poddawane obróbce termicznej (${cookedItems.slice(0, 3).join(', ')}), a po ugotowaniu/usmażeniu zważ całość i nałóż z kalkulatora (${Math.round(share1600 * 100)}% na 1600 kcal, ${Math.round((1 - share1600) * 100)}% na 2200 kcal). Dodatki na zimno odważ prosto na talerze.`
-        : `Danie bez gotowania — wszystkie składniki odważ bezpośrednio do dwóch misek lub na dwa talerze według kolumn 1600 kcal i 2200 kcal.`;
-
-      return {
-        recId: rec.id,
-        share1600,
-        kcal1600,
-        kcal2200,
-        kcalTotal: kcal1600 + kcal2200,
-        weighingSteps,
-        hasCookedCalculator,
-        prepNote: custom.prepNote || defaultPrep,
-        potLabel: custom.potLabel || (cookedItems.length ? `Waga po ugotowaniu/usmażeniu (${cookedItems[0]}) [g]` : 'Waga gotowego dania z wagi [g]')
-      };
-    }
-
-    function updateSharedCalcOutputs(recId) {
-      const rec = BY_ID.get(Number(recId));
-      if (!rec) return;
-      const rule = getSharedDishRule(rec);
-      const gross = Math.max(0, Number(state.sharedScales[rec.id] || 0));
-      const tare = Math.max(0, Number(state.sharedTares[rec.id] || 0));
-      const net = Math.max(0, gross - tare);
-      const w1600 = net > 0 ? Math.round(net * rule.share1600) : 0;
-      const w2200 = net > 0 ? Math.max(0, net - w1600) : 0;
-
-      const out1600 = document.getElementById(`shared-out-1600-${rec.id}`);
-      const out2200 = document.getElementById(`shared-out-2200-${rec.id}`);
-      const outNet = document.getElementById(`shared-out-net-${rec.id}`);
-      if (out1600) out1600.textContent = `${w1600} g`;
-      if (out2200) out2200.textContent = `${w2200} g`;
-      if (outNet) outNet.textContent = tare > 0 ? `Netto jedzenia: ${net} g` : '';
-    }
-
-    function renderSharedDishCard(rec) {
-      const rule = getSharedDishRule(rec);
-      const pct1600 = Math.round(rule.share1600 * 100);
-      const pct2200 = 100 - pct1600;
-      const grossVal = state.sharedScales[rec.id] || '';
-      const tareVal = state.sharedTares[rec.id] || '';
-      const grossNum = Math.max(0, Number(grossVal || 0));
-      const tareNum = Math.max(0, Number(tareVal || 0));
-      const netNum = Math.max(0, grossNum - tareNum);
-      const w1600 = netNum > 0 ? Math.round(netNum * rule.share1600) : 0;
-      const w2200 = netNum > 0 ? Math.max(0, netNum - w1600) : 0;
-
-      const stepsHtml = rule.weighingSteps.map(s => {
-        const badge = s.mode === 'cooked_pot'
-          ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold">ważone po ugotowaniu</span>'
-          : (s.mode === 'meat_choice'
-            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">razem lub 2 kawałki</span>'
-            : (s.mode === 'raw_separate'
-              ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold">na talerze</span>'
-              : '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-semibold">razem</span>'));
+        ` : '';
 
         return `
-          <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800/90 space-y-1">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-              <span class="text-xs font-bold text-white">${esc(s.name)}</span>
-              ${badge}
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 text-[11px] pt-0.5">
-              <div class="bg-slate-900 rounded-lg px-2 py-1 border border-slate-800">
-                <div class="text-[10px] text-slate-400">Razem</div>
-                <div class="font-bold text-emerald-300">${s.totalG} g</div>
+          <tr class="border-b border-slate-800/60 last:border-b-0">
+            <td class="py-1.5 pr-2 text-xs text-slate-200 align-top">
+              <div class="flex flex-wrap items-center gap-1">
+                <span>${esc(r.name)}</span>
+                ${homeBadge}
+                ${swapBtn}
               </div>
-              <div class="bg-slate-900 rounded-lg px-2 py-1 border border-slate-800">
-                <div class="text-[10px] text-slate-400">1600 kcal</div>
-                <div class="font-bold text-amber-300">${s.g1600} g</div>
-              </div>
-              <div class="bg-slate-900 rounded-lg px-2 py-1 border border-slate-800">
-                <div class="text-[10px] text-slate-400">2200 kcal</div>
-                <div class="font-bold text-sky-300">${s.g2200} g</div>
-              </div>
-            </div>
-            <p class="text-[11px] text-slate-400 leading-snug">${esc(s.tip)}</p>
-          </div>
+              ${drawerHtml}
+            </td>
+            <td class="py-1.5 px-1.5 text-xs text-slate-300 whitespace-nowrap text-right align-top">${esc(r.unitLabel)}</td>
+            <td class="py-1.5 pl-2 text-xs text-amber-300 font-semibold whitespace-nowrap text-right align-top">${r.kcal} kcal</td>
+          </tr>
         `;
       }).join('');
 
-      const calcHtml = rule.hasCookedCalculator ? `
-        <div class="p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/30 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-emerald-300">⚖️ Kalkulator nakładania z garnka / patelni</span>
-            <span class="text-[11px] font-semibold text-slate-300">Proporcja ${pct1600}% / ${pct2200}%</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[11px] text-slate-300 mb-1">${esc(rule.potLabel)}</label>
-              <input type="number" inputmode="decimal" data-shared-scale="${rec.id}" value="${esc(String(grossVal))}" placeholder="np. 390" class="shared-input">
+      const stepsHtml = (rec.steps || []).map((st, idx) => {
+        const stepKey = `${rec.id}:${idx}`;
+        const done = state.doneSteps.has(stepKey);
+        const timers = extractStepTimers(st);
+        const timerBtns = timers.map(sec => {
+          const mins = Math.round(sec / 60);
+          const lbl = sec < 60 ? `${sec} s` : `${mins} min`;
+          return `<button type="button" data-action="start-timer" data-sec="${sec}" data-label="${esc(rec.name)} (${lbl})" class="ml-1.5 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25">⏱ ${lbl}</button>`;
+        }).join('');
+
+        return `
+          <li class="flex items-start gap-2 text-xs leading-relaxed ${done ? 'opacity-60' : ''}">
+            <button type="button" data-action="toggle-step" data-step-key="${esc(stepKey)}" class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 text-[11px] font-bold ${done ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-400 border-slate-700 hover:border-slate-500'}">
+              ${done ? '✓' : (idx + 1)}
+            </button>
+            <div class="flex-1 text-slate-200 ${done ? 'line-through' : ''}">
+              <span>${esc(st)}</span>
+              ${timerBtns}
             </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Tara garnka (opcjonalnie) [g]</label>
-              <input type="number" inputmode="decimal" data-shared-tare="${rec.id}" value="${esc(String(tareVal))}" placeholder="0" class="shared-input">
-            </div>
-          </div>
-          <div id="shared-out-net-${rec.id}" class="text-[11px] text-slate-400">${tareNum > 0 ? `Netto jedzenia: ${netNum} g` : ''}</div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="bg-slate-950 border border-amber-500/40 rounded-xl p-2.5 text-center">
-              <div class="text-[11px] text-amber-300 font-semibold">Talerz ~1600 kcal (${pct1600}%)</div>
-              <div id="shared-out-1600-${rec.id}" class="text-base font-bold text-white mt-0.5">${w1600} g</div>
-            </div>
-            <div class="bg-slate-950 border border-sky-500/40 rounded-xl p-2.5 text-center">
-              <div class="text-[11px] text-sky-300 font-semibold">Talerz ~2200 kcal (${pct2200}%)</div>
-              <div id="shared-out-2200-${rec.id}" class="text-base font-bold text-white mt-0.5">${w2200} g</div>
-            </div>
-          </div>
-        </div>
-      ` : '';
+          </li>
+        `;
+      }).join('');
 
       return `
-        <article class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="space-y-1">
+        <div class="bg-slate-900 border ${isPicked ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${MEAL_LABEL[rec.meal]}</span>
-                <span class="text-xs text-slate-400">#${rec.id} · ⏱ ${rec.min} min</span>
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">#${rec.id} · ${MEAL_LABEL[rec.meal]}</span>
+                <span class="text-[11px] text-slate-400">${rec.min} min · ${rec.taste === 'sweet' ? 'Słodkie' : 'Wytrawne'}</span>
+                ${isPicked ? '<span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">Wybrane</span>' : ''}
               </div>
-              <h3 class="text-sm font-bold text-white leading-snug">${esc(rec.name)}</h3>
-              <p class="text-xs text-slate-300">
-                Razem: <strong class="text-emerald-300">${rule.kcalTotal} kcal</strong>
-                <span class="text-slate-500">·</span>
-                <span class="text-amber-300">1600: ${rule.kcal1600} kcal</span>
-                <span class="text-slate-500">|</span>
-                <span class="text-sky-300">2200: ${rule.kcal2200} kcal</span>
-              </p>
+              <h3 class="text-base font-bold text-white leading-snug">${esc(rec.name)}</h3>
+              <p class="text-xs font-semibold text-amber-300">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="toggle-fav" data-id="${rec.id}" aria-label="Ulubione" class="w-9 h-9 rounded-xl border flex items-center justify-center text-sm ${isFav ? 'bg-pink-500/15 text-pink-300 border-pink-500/30' : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'}">
+                ${isFav ? '♥' : '♡'}
+              </button>
+              <button type="button" data-action="toggle-cooking" data-id="${rec.id}" class="px-2.5 h-9 rounded-xl border text-xs font-semibold transition ${isCooking ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'}">
+                ${isCooking ? '🍳 Gotuję' : '🍳 Gotuj'}
+              </button>
+              ${showPickBtn ? `
+                <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz" class="w-9 h-9 rounded-xl border flex items-center justify-center text-sm font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'}">
+                  ${isPicked ? '✓' : '+'}
+                </button>
+              ` : ''}
             </div>
           </div>
 
-          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed">
-            <strong class="text-emerald-300">Jak zrobić wspólnie:</strong> ${esc(rule.prepNote)}
+          ${rec.note ? `<p class="text-xs text-slate-400 bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2">💡 ${esc(rec.note)}</p>` : ''}
+
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+              <tbody>${ingHtml}</tbody>
+            </table>
           </div>
 
+          <div class="space-y-2 pt-2 border-t border-slate-800/80">
+            <p class="text-xs font-semibold text-slate-300">Przygotowanie</p>
+            <ol class="space-y-2">${stepsHtml}</ol>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800/60 text-[11px]">
+            <button type="button" data-action="copy-recipe" data-id="${rec.id}" class="text-slate-400 hover:text-slate-200">Kopiuj przepis</button>
+            <button type="button" data-action="toggle-hide" data-id="${rec.id}" class="${isHidden ? 'text-emerald-300 hover:text-emerald-200' : 'text-slate-500 hover:text-rose-300'}">
+              ${isHidden ? 'Przywróć przepis' : 'Ukryj przepis'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCompactRecipeCard(rec) {
+      const dayPlan = currentDayPlan();
+      const isPicked = dayPlan[rec.meal] === rec.id;
+      const isFav = state.favs.has(rec.id);
+      const m = recipeMacros(rec);
+
+      return `
+        <div class="bg-slate-900 border ${isPicked ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-3.5 flex flex-col justify-between gap-3">
           <div class="space-y-1.5">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Ważenie składników (1600 + 2200)</div>
-            ${stepsHtml}
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">#${rec.id} · ${MEAL_LABEL[rec.meal]}</span>
+              <span class="text-[11px] text-slate-400">${rec.min} min · ${rec.taste === 'sweet' ? 'Słodkie' : 'Wytrawne'}</span>
+            </div>
+            <h3 class="text-sm font-bold text-white leading-snug">${esc(rec.name)}</h3>
+            <p class="text-xs font-semibold text-amber-300">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
           </div>
 
-          ${calcHtml}
-        </article>
+          <div class="flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+            <button type="button" data-action="toggle-fav" data-id="${rec.id}" aria-label="Ulubione" class="w-8 h-8 rounded-xl border flex items-center justify-center text-xs ${isFav ? 'bg-pink-500/15 text-pink-300 border-pink-500/30' : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'}">
+              ${isFav ? '♥' : '♡'}
+            </button>
+            <button type="button" data-action="open-recipe-modal" data-id="${rec.id}" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">
+              Przepis
+            </button>
+            <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz" class="w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'}">
+              ${isPicked ? '✓' : '+'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRecipesCatalogView() {
+      const q = state.search.trim().toLowerCase();
+      const showHidden = state.prefFilter === 'hidden';
+
+      const list = RECIPES.filter(rec => {
+        if (state.tab === 's' || state.tab === 'o' || state.tab === 'k') {
+          if (rec.meal !== state.tab) return false;
+        }
+        if (showHidden) {
+          if (!state.hidden.has(rec.id)) return false;
+        } else {
+          if (state.hidden.has(rec.id)) return false;
+        }
+        if (state.filter !== 'all' && rec.taste !== state.filter) return false;
+        if (state.prefFilter === 'fav' && !state.favs.has(rec.id)) return false;
+        if (state.prefFilter === 'fast' && Number(rec.min) > 10) return false;
+        if (state.prefFilter === 'noRawMeat' && hasRawMeat(rec)) return false;
+
+        if (q) {
+          const inName = rec.name.toLowerCase().includes(q);
+          const inId = `#${rec.id}` === q || String(rec.id) === q;
+          const inIng = (rec.ing || []).some(i => i.name.toLowerCase().includes(q));
+          if (!inName && !inId && !inIng) return false;
+        }
+        return true;
+      });
+
+      const tasteChips = [
+        { id: 'all', label: 'Wszystkie' },
+        { id: 'sweet', label: 'Słodkie' },
+        { id: 'savory', label: 'Wytrawne' }
+      ];
+
+      const prefChips = [
+        { id: 'all', label: 'Bez dodatkowych filtrów' },
+        { id: 'fav', label: `Ulubione (${state.favs.size})` },
+        { id: 'fast', label: '≤ 10 min' },
+        { id: 'noRawMeat', label: 'Bez surowego mięsa' },
+        { id: 'hidden', label: `Ukryte (${state.hidden.size})` }
+      ];
+
+      const cardsHtml = list.length
+        ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${list.map(renderCompactRecipeCard).join('')}</div>`
+        : `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
+            <p class="text-sm font-semibold text-slate-200">Brak przepisów dla wybranych filtrów</p>
+            <button type="button" data-action="reset-filters" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-amber-300 hover:bg-slate-700">Wyczyść filtry</button>
+          </div>
+        `;
+
+      return `
+        <div class="space-y-3">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+            <div class="relative">
+              <input type="search" id="recipe-search-input" value="${esc(state.search)}" placeholder="Szukaj po nazwie, #ID lub składniku..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500/60">
+              ${state.search ? `<button type="button" data-action="clear-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${QUICK_SEARCH_CHIPS.map(ch => {
+                const active = q === ch.toLowerCase();
+                return `<button type="button" data-action="quick-search" data-q="${esc(ch)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${esc(ch)}</button>`;
+              }).join('')}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${tasteChips.map(tc => `
+                  <button type="button" data-action="set-taste-filter" data-taste="${tc.id}" class="px-2.5 py-1 rounded-lg font-semibold border ${state.filter === tc.id ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${tc.label}</button>
+                `).join('')}
+              </div>
+              <span class="text-slate-400">Wyników: <strong class="text-slate-200">${list.length}</strong></span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              ${prefChips.map(pc => `
+                <button type="button" data-action="set-pref-filter" data-pref="${pc.id}" class="px-2.5 py-1 rounded-lg font-semibold border ${state.prefFilter === pc.id ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'}">${pc.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          ${cardsHtml}
+        </div>
+      `;
+    }
+
+    function renderSharedDishCard(r) {
+      const mult = Number(state.sharedScales[r.id] ?? 1);
+      const tare = Number(state.sharedTares[r.id] ?? 0);
+      const mealTag = r.meal === 's' ? 'Śniadanie' : (r.meal === 'o' ? 'Obiad' : 'Kolacja');
+      const badgeCls = r.meal === 's'
+        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+        : (r.meal === 'o'
+          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+          : 'bg-sky-500/15 text-sky-300 border border-sky-500/30');
+
+      const ings = (r.ing || []).map(item => {
+        const g1600 = Number(item.g || 0) * mult;
+        const g2200 = g1600 * (KCAL_MULT[r.meal] || 1);
+        const sumG = g1600 + g2200;
+        const withTare = sumG + tare;
+        return {
+          name: item.name,
+          g1600,
+          g2200,
+          sumG,
+          withTare
+        };
+      });
+
+      const ingsHtml = ings.map(it => `
+        <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-800/80 last:border-0 text-xs">
+          <span class="text-slate-200 font-medium min-w-0 truncate">${esc(it.name)}</span>
+          <div class="flex items-center gap-2 shrink-0 font-mono">
+            <span class="text-amber-300" title="1600 kcal">${Math.round(it.g1600)}g</span>
+            <span class="text-slate-500">+</span>
+            <span class="text-sky-300" title="2200 kcal">${Math.round(it.g2200)}g</span>
+            <span class="text-slate-500">=</span>
+            <span class="text-emerald-300 font-bold">${Math.round(it.sumG)}g</span>
+            ${tare > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-bold" title="Razem z tarą naczynia">z tarą: ${Math.round(it.withTare)}g</span>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      const stepsHtml = (r.steps || []).map((st, i) => `
+        <li class="text-xs text-slate-300 leading-relaxed flex gap-2">
+          <span class="font-mono text-emerald-400 font-bold shrink-0">${i + 1}.</span>
+          <span>${esc(st)}</span>
+        </li>
+      `).join('');
+
+      const scaleBtns = [1, 2, 3].map(sc => {
+        const active = mult === sc;
+        return `<button type="button" data-action="shared-scale" data-id="${r.id}" data-scale="${sc}" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'}">${sc}×</button>`;
+      }).join('');
+
+      return `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3 shadow">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${badgeCls}">#${r.id} · ${mealTag}</span>
+                <span class="text-[11px] text-slate-400">⏱ ${r.min} min</span>
+              </div>
+              <h3 class="text-sm font-bold text-white leading-snug">${esc(r.name)}</h3>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">${scaleBtns}</div>
+          </div>
+
+          <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-slate-400">Tara naczynia / miski (g):</span>
+              <div class="flex items-center gap-1.5">
+                <input type="number" inputmode="decimal" min="0" max="5000" step="1" data-action="shared-tare" data-id="${r.id}" value="${tare > 0 ? tare : ''}" placeholder="0" class="w-20 bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg px-2 py-1 text-xs font-mono text-white text-right outline-none">
+                ${tare > 0 ? `<button type="button" data-action="shared-tare-clear" data-id="${r.id}" class="text-[11px] text-slate-400 hover:text-white px-1.5 py-1 rounded bg-slate-800">✕</button>` : ''}
+              </div>
+            </div>
+            <div class="divide-y divide-slate-800/60">${ingsHtml}</div>
+          </div>
+
+          ${r.note ? `<p class="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">💡 ${esc(r.note)}</p>` : ''}
+
+          <div class="space-y-1.5 pt-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Przygotowanie krok po kroku</div>
+            <ol class="space-y-1.5">${stepsHtml}</ol>
+          </div>
+        </div>
       `;
     }
 
@@ -4421,14 +3943,9 @@
       const pickedIds = ['s', 'o', 'k'].map(m => dayPlan[m]).filter(Boolean);
       const q = (state.sharedSearch || '').trim().toLowerCase();
 
-      let recipesToShow = [];
-      if (state.sharedMealFilter === 'picked') {
-        recipesToShow = pickedIds.map(id => BY_ID.get(id)).filter(Boolean);
-      } else if (state.sharedMealFilter === 'all') {
-        recipesToShow = RECIPES;
-      } else {
-        recipesToShow = RECIPES.filter(r => r.meal === state.sharedMealFilter);
-      }
+      let recipesToShow = state.sharedMealFilter === 'picked'
+        ? pickedIds.map(id => BY_ID.get(id)).filter(Boolean)
+        : (state.sharedMealFilter === 'all' ? RECIPES : RECIPES.filter(r => r.meal === state.sharedMealFilter));
 
       if (q) {
         recipesToShow = recipesToShow.filter(r =>
@@ -4439,110 +3956,279 @@
         );
       }
 
-      const filterBtns = [
-        { id: 'picked', label: `Wybrane na D${state.activeDay + 1} (${pickedIds.length}/3)` },
+      const pills = [
+        { id: 'picked', label: `Wybrane (${pickedIds.length})` },
+        { id: 'all', label: `Wszystkie (${RECIPES.length})` },
         { id: 's', label: 'Śniadania' },
         { id: 'o', label: 'Obiady' },
-        { id: 'k', label: 'Kolacje' },
-        { id: 'all', label: 'Wszystkie (108)' }
-      ].map(f => {
-        const active = state.sharedMealFilter === f.id;
+        { id: 'k', label: 'Kolacje' }
+      ];
+
+      const pillsHtml = pills.map(p => {
+        const active = state.sharedMealFilter === p.id;
+        return `<button type="button" data-action="shared-filter" data-filter="${p.id}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${p.label}</button>`;
+      }).join('');
+
+      const cardsHtml = recipesToShow.length
+        ? recipesToShow.slice(0, 30).map(r => renderSharedDishCard(r)).join('')
+        : `<div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
+             <p class="text-sm font-semibold text-slate-300">Brak dań dla tego filtra</p>
+             <p class="text-xs text-slate-400">Wybierz dania w zakładce „Wybrane” lub „🎲 Losuj”, albo przełącz na „Wszystkie”.</p>
+           </div>`;
+
+      return `
+        <div class="space-y-3">
+          <div class="bg-gradient-to-br from-emerald-950/70 via-slate-900 to-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-1">
+                  <span>👥</span>
+                  <span>WSPÓLNE GOTOWANIE · 1600 + 2200 KCAL</span>
+                </div>
+                <h2 class="text-base font-bold text-white">Suma gramatur dla dwóch osób</h2>
+                <p class="text-xs text-slate-300 mt-0.5">Każdy składnik pokazuje porcję <span class="text-amber-300 font-semibold">1600 kcal</span> + <span class="text-sky-300 font-semibold">2200 kcal</span> = <span class="text-emerald-300 font-semibold">razem</span> oraz opcjonalną tarę naczynia.</p>
+              </div>
+            </div>
+
+            <div class="meal-pills-bar">${pillsHtml}</div>
+
+            <input id="shared-search-input" type="search" value="${esc(state.sharedSearch || '')}" placeholder="Szukaj dania lub składnika (np. kurczak, ryż, skyr)..." class="shared-input">
+          </div>
+
+          <div id="shared-cards-container" class="space-y-3">${cardsHtml}</div>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      const el = document.getElementById('app-header');
+      if (!el) return;
+      const kcalButtons = [1600, 2200].map(k => {
+        const active = state.kcal === k;
         return `
-          <button type="button" data-action="set-shared-filter" data-shared-filter="${f.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'}">
-            ${esc(f.label)}
+          <button type="button" data-action="set-kcal" data-kcal="${k}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">
+            ~${k} kcal
           </button>
         `;
       }).join('');
 
-      const emptyPickedHtml = (state.sharedMealFilter === 'picked' && !q && !recipesToShow.length)
-        ? `
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 text-center space-y-3">
-            <h3 class="text-sm font-bold text-white">Brak wybranych dań na Dzień ${state.activeDay + 1}</h3>
-            <p class="text-xs text-slate-400">Wybierz lub wylosuj posiłki na Dzień ${state.activeDay + 1} albo przełącz filtr powyżej na Śniadania / Obiady / Kolacje, żeby podejrzeć dowolne danie we wspólnym gotowaniu.</p>
-            <div class="flex flex-wrap justify-center gap-2">
-              <button type="button" data-action="set-tab" data-tab="roll" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950">🎲 Wylosuj dzień</button>
-              <button type="button" data-action="set-shared-filter" data-shared-filter="o" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200">Pokaż wszystkie obiady</button>
-            </div>
+      el.innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-lg font-extrabold text-white tracking-tight">Jadłospis 1+1+1</h1>
+            <p class="text-xs text-slate-400">Śniadanie + obiad + kolacja · 108 przepisów · tryb ~${state.kcal} kcal</p>
           </div>
-        `
-        : '';
+          <div class="flex items-center gap-1.5">${kcalButtons}</div>
+        </div>
+      `;
+    }
 
-      const cardsHtml = recipesToShow.slice(0, 30).map(r => renderSharedDishCard(r)).join('');
-      const moreNote = recipesToShow.length > 30
-        ? `<p class="text-center text-xs text-slate-400 py-2">Wyświetlono pierwsze 30 z ${recipesToShow.length} dań — użyj wyszukiwarki, aby zawęzić.</p>`
-        : '';
+    function renderTabs() {
+      const el = document.getElementById('tabs-bar');
+      if (!el) return;
+      const dayPlan = currentDayPlan();
+      const pickedCount = ['s', 'o', 'k'].filter(m => Boolean(dayPlan[m])).length;
+      const homeShopCount = countHomeShoppingItems();
 
-      return `
-        <div class="space-y-3">
-          <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base font-bold text-white">👫 Gotowanie wspólnie (1600 + 2200 kcal)</h2>
-                <p class="text-xs text-slate-400">Osobny moduł do wspólnego gotowania — bez zmiany Twoich zakładek 1600 i 2200 kcal.</p>
-              </div>
+      const tabs = [
+        { id: 'all', label: `Wszystkie (${RECIPES.length})` },
+        { id: 's', label: 'Śniadania' },
+        { id: 'o', label: 'Obiady' },
+        { id: 'k', label: 'Kolacje' },
+        { id: 'roll', label: '🎲 Losuj' },
+        { id: 'home', label: `W domu (${state.home.size})` },
+        { id: 'homeshop', label: `Zakupy z domu${homeShopCount > 0 ? ` (${homeShopCount})` : ''}` },
+        { id: 'picked', label: `Wybrane (${pickedCount}/3)` },
+        { id: 'shared', label: '👥 Wspólnie' }
+      ];
+
+      el.innerHTML = `
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          ${tabs.map(t => {
+            const active = state.tab === t.id;
+            return `
+              <button type="button" data-action="set-tab" data-tab="${t.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">
+                ${esc(t.label)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderBottomNav() {
+      const nav = document.getElementById('bottom-nav');
+      if (!nav) return;
+      const dayPlan = currentDayPlan();
+      const pickedCount = ['s', 'o', 'k'].filter(m => Boolean(dayPlan[m])).length;
+      const homeShopCount = countHomeShoppingItems();
+      const shopBadge = pickedCount + homeShopCount;
+
+      const items = [
+        { id: 'all', icon: '📖', label: 'Dania', badge: 0 },
+        { id: 'roll', icon: '🎲', label: 'Losuj', badge: 0 },
+        { id: 'home', icon: '🏠', label: 'W domu', badge: state.home.size > 0 ? state.home.size : 0 },
+        { id: 'picked', icon: '🛒', label: 'Wybrane', badge: shopBadge > 0 ? shopBadge : 0 },
+        { id: 'shared', icon: '👥', label: 'Wspólnie', badge: 0 },
+        { id: 'o', icon: '🍽️', label: 'Obiady', badge: 0 }
+      ];
+
+      nav.innerHTML = `<div class="bottom-nav-inner">${items.map(it => {
+        const isActive = state.tab === it.id;
+        const activeCls = isActive ? (it.id === 'shared' ? 'is-active-shared' : 'is-active') : '';
+        const badgeHtml = it.badge > 0 ? `<span class="bnav-badge">${it.badge}</span>` : '';
+        return `
+          <button type="button" data-action="set-tab" data-tab="${it.id}" class="bnav-btn ${activeCls}" aria-label="${it.label}">
+            ${badgeHtml}
+            <span class="bnav-icon">${it.icon}</span>
+            <span>${it.label}</span>
+          </button>
+        `;
+      }).join('')}</div>`;
+    }
+
+    function renderCookingBar() {
+      const el = document.getElementById('cooking-bar');
+      if (!el) return;
+      if (!state.cookingId || !BY_ID.has(state.cookingId)) {
+        el.innerHTML = '';
+        return;
+      }
+      const rec = BY_ID.get(state.cookingId);
+      const rows = resolvedIngredients(rec);
+      const steps = rec.steps || [];
+      const doneCount = steps.filter((_, i) => state.doneSteps.has(`${rec.id}:${i}`)).length;
+
+      el.innerHTML = `
+        <div class="bg-slate-900/95 backdrop-blur border border-emerald-500/40 rounded-2xl p-3.5 shadow-xl space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-[11px] font-bold text-emerald-300">🍳 TRYB GOTOWANIA · KROKI ${doneCount}/${steps.length}</p>
+              <p class="text-xs font-bold text-white truncate">${esc(rec.name)}</p>
             </div>
-            <div class="meal-pills-bar">${filterBtns}</div>
-            <div class="relative">
-              <input type="search" id="shared-search-input" value="${esc(state.sharedSearch)}" placeholder="Szukaj dania do wspólnego gotowania (np. kurczak, owsianka, #8)..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-              ${state.sharedSearch ? `<button type="button" data-action="clear-shared-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}
-            </div>
+            <button type="button" data-action="close-cooking" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Zamknij</button>
           </div>
 
-          ${emptyPickedHtml}
-          <div id="shared-cards-container" class="space-y-3">${cardsHtml}</div>
-          ${moreNote}
+          <div class="flex flex-wrap gap-1.5">
+            ${rows.map(r => {
+              const ckKey = `cook:${rec.id}:${r.idx}`;
+              const checked = state.cookingCheckedIngs.has(ckKey);
+              return `
+                <button type="button" data-action="toggle-cook-ing" data-cook-key="${esc(ckKey)}" class="px-2 py-1 rounded-lg text-[11px] border transition ${checked ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/50 line-through opacity-75' : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-slate-700'}">
+                  ${checked ? '☑' : '☐'} ${esc(r.name)} (${esc(r.unitLabel)})
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <ol class="space-y-1.5 pt-1 border-t border-slate-800/80">
+            ${steps.map((st, idx) => {
+              const stepKey = `${rec.id}:${idx}`;
+              const done = state.doneSteps.has(stepKey);
+              const timers = extractStepTimers(st);
+              return `
+                <li class="flex items-start gap-2 text-xs ${done ? 'opacity-60' : ''}">
+                  <button type="button" data-action="toggle-step" data-step-key="${esc(stepKey)}" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 text-[11px] font-bold ${done ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-950 text-slate-300 border-slate-700'}">
+                    ${done ? '✓' : (idx + 1)}
+                  </button>
+                  <div class="flex-1 text-slate-200 ${done ? 'line-through' : ''}">
+                    <span>${esc(st)}</span>
+                    ${timers.map(sec => {
+                      const lbl = sec < 60 ? `${sec} s` : `${Math.round(sec / 60)} min`;
+                      return `<button type="button" data-action="start-timer" data-sec="${sec}" data-label="${esc(rec.name)} (${lbl})" class="ml-1.5 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">⏱ ${lbl}</button>`;
+                    }).join('')}
+                  </div>
+                </li>
+              `;
+            }).join('')}
+          </ol>
+        </div>
+      `;
+    }
+
+    function renderFloatingBar() {
+      const el = document.getElementById('floating-bar');
+      if (!el) return;
+      const t = state.timer;
+      if (!t || (!t.running && t.remSec <= 0 && !t.done)) {
+        el.innerHTML = '';
+        return;
+      }
+
+      el.innerHTML = `
+        <div class="pointer-events-auto bg-slate-900/95 backdrop-blur border ${t.done ? 'border-emerald-400' : 'border-amber-500/50'} rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold ${t.done ? 'text-emerald-300' : 'text-amber-300'} truncate">${t.done ? '✓ Czas minął' : '⏱ Minutnik'} · ${esc(t.label)}</p>
+            <p class="text-base font-mono font-extrabold text-white">${fmtClock(t.remSec)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${!t.done ? `<button type="button" data-action="toggle-timer" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">${t.running ? 'Pauza' : 'Wznów'}</button>` : ''}
+            <button type="button" data-action="stop-timer" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-rose-300 hover:bg-slate-700">Zamknij</button>
+          </div>
         </div>
       `;
     }
 
     function renderMain() {
-      const main = document.getElementById('main-content');
-      if (!main) return;
-      if (state.tab === 'roll') main.innerHTML = renderRollView();
-      else if (state.tab === 'picked') main.innerHTML = renderPickedView();
-      else if (state.tab === 'shared') main.innerHTML = renderSharedView();
-      else if (state.tab === 'home') main.innerHTML = renderHomeView();
-      else if (state.tab === 'homeshop') main.innerHTML = renderHomeShopView();
-      else main.innerHTML = renderListView();
-      renderCookingBar();
-      renderFloatingBar();
+      const el = document.getElementById('main-content');
+      if (!el) return;
+      if (state.tab === 'picked') el.innerHTML = renderPickedView();
+      else if (state.tab === 'home') el.innerHTML = renderHomeView();
+      else if (state.tab === 'homeshop') el.innerHTML = renderHomeShopView();
+      else if (state.tab === 'roll') el.innerHTML = renderRollView();
+      else if (state.tab === 'shared') el.innerHTML = renderSharedView();
+      else el.innerHTML = renderRecipesCatalogView();
     }
 
     function render() {
       renderHeader();
       renderTabs();
+      renderCookingBar();
       renderMain();
+      renderFloatingBar();
+      renderBottomNav();
     }
 
-    function copyTextToClipboard(text, successMsg = 'Skopiowano do schowka') {
-      if (!text) {
-        showToast('Brak treści do skopiowania');
-        return;
+    function copyTextToClipboard(text, successMsg) {
+      if (!text) return;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
       }
+    }
+
+    function fallbackCopy(text, successMsg) {
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
-        ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        const ok = document.execCommand('copy');
+        document.execCommand('copy');
         document.body.removeChild(ta);
-        if (ok) {
-          showToast(successMsg);
-          return;
-        }
-      } catch (_) {}
-
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(text).then(
-          () => showToast(successMsg),
-          () => showToast('Nie udało się skopiować')
-        );
-      } else {
+        showToast(successMsg);
+      } catch (_) {
         showToast('Nie udało się skopiować');
       }
+    }
+
+    async function requestWakeLockIfNeeded() {
+      try {
+        if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') return;
+        if (state.cookingId || state.timer.running) {
+          if (!wakeLockSentinel) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            wakeLockSentinel.addEventListener('release', () => {
+              wakeLockSentinel = null;
+            });
+          }
+        } else if (wakeLockSentinel) {
+          await wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        }
+      } catch (_) {}
     }
 
     function bindEvents() {
@@ -4557,84 +4243,34 @@
             state.kcal = k;
             saveState();
             render();
+            showToast(`Tryb ~${k} kcal`);
           }
           return;
         }
 
         if (action === 'set-portions') {
-          const p = Number(btn.dataset.portions);
-          if (p === 1 || p === 2) {
-            state.portions = p;
-            saveState();
-            renderCookingBar();
-            renderMain();
-            showToast(`Skala porcji: ×${p}`);
-          }
-          return;
-        }
-
-        if (action === 'set-filter') {
-          const f = btn.dataset.filter;
-          if (['all', 'sweet', 'savory'].includes(f)) {
-            state.filter = f;
-            state.roll.tasteS = f === 'all' ? 'any' : f;
-            saveState();
-            render();
-          }
-          return;
-        }
-
-        if (action === 'set-pref-filter') {
-          const pf = btn.dataset.pref;
-          if (['all', 'fav', 'hidden'].includes(pf)) {
-            state.prefFilter = pf;
-            renderMain();
-          }
-          return;
-        }
-
-        if (action === 'quick-search-chip') {
-          const chip = String(btn.dataset.chip || '');
-          state.search = state.search.trim().toLowerCase() === chip ? '' : chip;
+          const p = Number(btn.dataset.portions) === 2 ? 2 : 1;
+          state.portions = p;
+          saveState();
           renderMain();
-          return;
-        }
-
-        if (action === 'clear-search') {
-          state.search = '';
-          render();
-          return;
-        }
-
-        if (action === 'set-shared-filter') {
-          const sf = btn.dataset.sharedFilter;
-          if (sf) {
-            state.sharedMealFilter = sf;
-            renderMain();
-          }
-          return;
-        }
-
-        if (action === 'clear-shared-search') {
-          state.sharedSearch = '';
-          renderMain();
+          showToast(`Porcje na liście: ×${p}`);
           return;
         }
 
         if (action === 'set-tab') {
           const nextTab = btn.dataset.tab;
-          if (!nextTab) return;
-          clearRollTimers();
-          state.roll.running = false;
-          state.tab = nextTab;
-          render();
+          if (nextTab) {
+            state.tab = nextTab;
+            if (nextTab === 'roll') ensureRollPreview();
+            render();
+          }
           return;
         }
 
         if (action === 'set-active-day') {
-          const d = Number(btn.dataset.day);
-          if ([0, 1, 2].includes(d)) {
-            state.activeDay = d;
+          const dIdx = Number(btn.dataset.day);
+          if ([0, 1, 2].includes(dIdx)) {
+            state.activeDay = dIdx;
             saveState();
             render();
           }
@@ -4643,11 +4279,10 @@
 
         if (action === 'copy-day-to-next') {
           const nextIdx = (state.activeDay + 1) % 3;
-          const cur = currentDayPlan();
-          state.days[nextIdx] = { s: cur.s, o: cur.o, k: cur.k };
+          state.days[nextIdx] = { ...currentDayPlan() };
           saveState();
-          renderMain();
-          showToast(`Skopiowano na Dzień ${nextIdx + 1}`);
+          render();
+          showToast(`Skopiowano Dzień ${state.activeDay + 1} → Dzień ${nextIdx + 1}`);
           return;
         }
 
@@ -4659,365 +4294,199 @@
           return;
         }
 
-        if (action === 'toggle-pick') {
-          const meal = btn.dataset.meal;
-          const id = Number(btn.dataset.id);
-          if (!['s', 'o', 'k'].includes(meal) || !BY_ID.has(id)) return;
-          const dayPlan = currentDayPlan();
-          dayPlan[meal] = dayPlan[meal] === id ? null : id;
-          saveState();
-          renderHeader();
-          renderTabs();
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-fav') {
-          const id = Number(btn.dataset.id);
-          if (!BY_ID.has(id)) return;
-          if (state.favs.has(id)) state.favs.delete(id);
-          else {
-            state.favs.add(id);
-            state.hidden.delete(id);
-          }
-          saveState();
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-hide') {
-          const id = Number(btn.dataset.id);
-          if (!BY_ID.has(id)) return;
-          if (state.hidden.has(id)) {
-            state.hidden.delete(id);
-            showToast(`Przywrócono #${id}`);
-          } else {
-            state.hidden.add(id);
-            state.favs.delete(id);
-            showToast(`Ukryto #${id} z losowania`);
-          }
-          saveState();
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-step-done') {
-          const sk = btn.dataset.stepKey;
-          if (!sk) return;
-          if (state.doneSteps.has(sk)) state.doneSteps.delete(sk);
-          else state.doneSteps.add(sk);
-          saveState();
-          renderMain();
-          return;
-        }
-
-        if (action === 'start-step-timer') {
-          const sec = Number(btn.dataset.sec);
-          const label = btn.dataset.label || 'Minutnik';
-          if (sec > 0) startKitchenTimer(sec, label);
-          return;
-        }
-
-        if (action === 'toggle-timer-pause') {
-          if (state.timer.totalSec > 0 && !state.timer.done) {
-            state.timer.running = !state.timer.running;
-            renderFloatingBar();
-          }
-          return;
-        }
-
-        if (action === 'stop-timer') {
-          clearInterval(kitchenTimerInterval);
-          state.timer = { label: '', totalSec: 0, remSec: 0, running: false, done: false };
-          renderFloatingBar();
-          return;
-        }
-
-        if (action === 'toggle-swap') {
-          const key = btn.dataset.swapKey;
-          state.openSwap = state.openSwap === key ? null : key;
-          renderMain();
-          return;
-        }
-
-        if (action === 'apply-swap') {
-          const key = btn.dataset.swapKey;
-          const swapName = btn.dataset.swapName;
-          if (key && swapName) {
-            state.swaps.set(key, swapName);
-            state.cookingCheckedIngs.delete(key);
-            state.openSwap = null;
-            saveSwaps();
-            saveState();
-            renderTabs();
-            renderMain();
-            showToast(`Zamieniono na: ${swapName}`);
-          }
-          return;
-        }
-
-        if (action === 'home-pick-swap') {
-          const recId = Number(btn.dataset.recId);
-          const key = btn.dataset.swapKey;
-          const swapName = btn.dataset.swapName;
-          if (key && swapName) {
-            state.cookingCheckedIngs.delete(key);
-            if (state.swaps.get(key) === swapName) {
-              state.swaps.delete(key);
-              saveSwaps();
-              saveState();
-              renderTabs();
-              renderMain();
-              showToast('Cofnięto zamiennik');
-              return;
-            }
-            state.swaps.set(key, swapName);
-            state.openSwap = key;
-            if (Number.isFinite(recId)) state.homeExpanded.add(recId);
-            saveSwaps();
-            saveState();
-            renderTabs();
-            renderMain();
-            showToast(`Wybrano zamiennik: ${swapName}`);
-          }
-          return;
-        }
-
-        if (action === 'reset-swap') {
-          const key = btn.dataset.swapKey;
-          if (key) {
-            state.swaps.delete(key);
-            state.cookingCheckedIngs.delete(key);
-            state.openSwap = null;
-            saveSwaps();
-            saveState();
-            renderTabs();
-            renderMain();
-            showToast('Przywrócono oryginalny składnik');
-          }
-          return;
-        }
-
-        if (action === 'apply-all-home-swaps') {
-          const id = Number(btn.dataset.id);
-          const rec = BY_ID.get(id);
-          if (!rec) return;
-          const prevSwaps = new Map(state.swaps);
-          const changed = applyHomeSwapsForRecipe(rec);
-          if (changed) {
-            rec.ing.forEach((_, idx) => {
-              const key = `${rec.id}:${idx}`;
-              if (prevSwaps.get(key) !== state.swaps.get(key)) {
-                state.cookingCheckedIngs.delete(key);
-              }
-            });
-            state.openSwap = null;
-            saveState();
-            renderTabs();
-            renderMain();
-            const count = activeHomeSwapsForRecipe(rec).length;
-            showToast(`Zamieniono na produkty z domu (${count})`);
-          }
-          return;
-        }
-
-        if (action === 'roll-taste') {
-          const t = btn.dataset.taste;
-          if (['any', 'sweet', 'savory'].includes(t)) {
-            state.roll.tasteS = t;
-            if (state.filter !== 'all' && state.filter !== t) {
-              state.filter = 'all';
-              saveState();
-              renderHeader();
-            }
-            renderMain();
-          }
-          return;
-        }
-
-        if (action === 'toggle-roll-maxmin') {
-          state.roll.maxMin = state.roll.maxMin === 12 ? 0 : 12;
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-roll-nomeat') {
-          state.roll.noRawMeat = !state.roll.noRawMeat;
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-roll-fav') {
-          state.roll.onlyFav = !state.roll.onlyFav;
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-roll-home') {
-          if (state.home.size === 0) {
-            showToast('Zaznacz najpierw produkty w zakładce „W domu”');
-            return;
-          }
-          state.roll.useHome = !state.roll.useHome;
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-roll-home-missing') {
-          if (state.home.size === 0) {
-            showToast('Zaznacz najpierw produkty w zakładce „W domu”');
-            return;
-          }
-          if (!state.roll.useHome) {
-            state.roll.useHome = true;
-            state.roll.homeMaxMissing = 1;
-          } else {
-            state.roll.homeMaxMissing = state.roll.homeMaxMissing === 1 ? 0 : 1;
-          }
-          renderMain();
-          return;
-        }
-
-        if (action === 'enable-roll-home-missing') {
-          state.roll.useHome = true;
-          state.roll.homeMaxMissing = 1;
-          renderMain();
-          return;
-        }
-
-        if (action === 'smart-roll-from-home') {
-          smartRollFromHome();
-          return;
-        }
-
-        if (action === 'toggle-cooking') {
-          const id = Number(btn.dataset.id);
-          if (BY_ID.has(id)) toggleCookingMode(id);
-          return;
-        }
-
-        if (action === 'stop-cooking') {
-          state.cookingId = null;
-          releaseWakeLock();
-          renderCookingBar();
-          renderMain();
-          showToast('Zakończono tryb gotowania');
-          return;
-        }
-
-        if (action === 'toggle-cooking-ing') {
-          const ik = btn.dataset.ingKey;
-          if (!ik) return;
-          if (state.cookingCheckedIngs.has(ik)) state.cookingCheckedIngs.delete(ik);
-          else state.cookingCheckedIngs.add(ik);
-          saveState();
-          renderCookingBar();
-          return;
-        }
-
-        if (action === 'jump-to-cooking-recipe') {
-          if (!state.cookingId) return;
-          const card = document.querySelector(`[data-recipe-card="${state.cookingId}"]`);
-          if (card) {
-            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else {
-            state.tab = 'all';
-            state.search = `#${state.cookingId}`;
+        if (action === 'go-meal-tab') {
+          const m = btn.dataset.meal;
+          if (['s', 'o', 'k'].includes(m)) {
+            state.tab = m;
             render();
           }
           return;
         }
 
-        if (action === 'toggle-lock') {
-          const lockKey = btn.dataset.lock;
-          if (lockKey && lockKey in state.roll) {
-            state.roll[lockKey] = !state.roll[lockKey];
-            renderMain();
-          }
-          return;
-        }
-
-        if (action === 'toggle-sound') {
-          state.roll.sound = !state.roll.sound;
-          if (state.roll.sound) playTickSound(659.25, true);
-          renderMain();
-          return;
-        }
-
-        if (action === 'toggle-collapse') {
-          const key = btn.dataset.collapseKey;
-          if (!key) return;
-          if (state.homeOpenIds.has(key)) state.homeOpenIds.delete(key);
-          else state.homeOpenIds.add(key);
-          renderMain();
-          return;
-        }
-
-        if (action === 'spin-roll') {
-          startCascadeRoll();
-          return;
-        }
-
-        if (action === 'apply-roll-picked') {
-          clearRollTimers();
-          state.roll.running = false;
-          ensureRollPreview();
+        if (action === 'toggle-pick') {
+          const meal = btn.dataset.meal;
+          const id = Number(btn.dataset.id);
           const dayPlan = currentDayPlan();
-          ['s', 'o', 'k'].forEach(meal => {
-            const id = state.roll.preview[meal];
-            if (id && BY_ID.has(id)) dayPlan[meal] = id;
-          });
-          saveState();
-          renderHeader();
-          renderTabs();
-          renderMain();
-          showToast(`Wrzucono zestaw do Dnia ${state.activeDay + 1}`);
+          if (['s', 'o', 'k'].includes(meal) && BY_ID.has(id)) {
+            dayPlan[meal] = dayPlan[meal] === id ? null : id;
+            saveState();
+            render();
+          }
           return;
         }
 
         if (action === 'reroll-picked-meal') {
           const meal = btn.dataset.meal;
-          if (!['s', 'o', 'k'].includes(meal)) return;
           const dayPlan = currentDayPlan();
-          const nextId = pickRandomFromMeal(meal, dayPlan[meal], state.filter === 'all' ? 'any' : state.filter);
-          if (nextId) {
-            dayPlan[meal] = nextId;
-            if (state.roll.useHome && state.home.size > 0) {
-              const rec = BY_ID.get(nextId);
-              if (rec) applyHomeSwapsForRecipe(rec);
+          if (['s', 'o', 'k'].includes(meal)) {
+            const nextId = pickRandomFromMeal(meal, dayPlan[meal]);
+            if (nextId) {
+              dayPlan[meal] = nextId;
+              saveState();
+              render();
             }
-            saveState();
-            renderHeader();
-            renderTabs();
-            renderMain();
-            showToast(`Wylosowano #${nextId} na ${MEAL_LABEL[meal].toLowerCase()}`);
-          } else if (state.roll.useHome && state.home.size > 0) {
-            showToast(state.roll.homeMaxMissing === 0
-              ? 'Brak innego przepisu 100% z domu — włącz „+ max 1 brak”'
-              : 'Brak innego przepisu z domu dla tego smaku');
-          }
-          return;
-        }
-
-        if (action === 'go-meal-tab') {
-          const meal = btn.dataset.meal;
-          const map = { s: 'breakfast', o: 'lunch', k: 'dinner' };
-          if (map[meal]) {
-            state.tab = map[meal];
-            renderTabs();
-            renderMain();
           }
           return;
         }
 
         if (action === 'remove-picked') {
           const meal = btn.dataset.meal;
+          const dayPlan = currentDayPlan();
           if (['s', 'o', 'k'].includes(meal)) {
-            const dayPlan = currentDayPlan();
             dayPlan[meal] = null;
             saveState();
-            renderHeader();
-            renderTabs();
+            render();
+          }
+          return;
+        }
+
+        if (action === 'toggle-fav') {
+          const id = Number(btn.dataset.id);
+          if (BY_ID.has(id)) {
+            if (state.favs.has(id)) state.favs.delete(id);
+            else state.favs.add(id);
+            saveState();
+            renderMain();
+          }
+          return;
+        }
+
+        if (action === 'toggle-hide') {
+          const id = Number(btn.dataset.id);
+          if (BY_ID.has(id)) {
+            if (state.hidden.has(id)) {
+              state.hidden.delete(id);
+              showToast('Przywrócono przepis');
+            } else {
+              state.hidden.add(id);
+              showToast('Ukryto przepis');
+            }
+            saveState();
+            renderMain();
+          }
+          return;
+        }
+
+        if (action === 'toggle-cooking') {
+          const id = Number(btn.dataset.id);
+          if (BY_ID.has(id)) {
+            state.cookingId = state.cookingId === id ? null : id;
+            saveState();
+            renderCookingBar();
+            renderMain();
+            requestWakeLockIfNeeded();
+          }
+          return;
+        }
+
+        if (action === 'close-cooking') {
+          state.cookingId = null;
+          saveState();
+          renderCookingBar();
+          renderMain();
+          requestWakeLockIfNeeded();
+          return;
+        }
+
+        if (action === 'toggle-cook-ing') {
+          const ckKey = btn.dataset.cookKey;
+          if (ckKey) {
+            if (state.cookingCheckedIngs.has(ckKey)) state.cookingCheckedIngs.delete(ckKey);
+            else state.cookingCheckedIngs.add(ckKey);
+            saveState();
+            renderCookingBar();
+          }
+          return;
+        }
+
+        if (action === 'toggle-step') {
+          const stepKey = btn.dataset.stepKey;
+          if (stepKey) {
+            if (state.doneSteps.has(stepKey)) state.doneSteps.delete(stepKey);
+            else state.doneSteps.add(stepKey);
+            saveState();
+            renderCookingBar();
+            renderMain();
+          }
+          return;
+        }
+
+        if (action === 'start-timer') {
+          const sec = Number(btn.dataset.sec || 0);
+          const lbl = btn.dataset.label || 'Minutnik';
+          if (sec > 0) {
+            startKitchenTimer(sec, lbl);
+            requestWakeLockIfNeeded();
+          }
+          return;
+        }
+
+        if (action === 'toggle-timer') {
+          if (state.timer.remSec > 0 && !state.timer.done) {
+            state.timer.running = !state.timer.running;
+            renderFloatingBar();
+            requestWakeLockIfNeeded();
+          }
+          return;
+        }
+
+        if (action === 'stop-timer') {
+          clearInterval(kitchenTimerInterval);
+          state.timer.running = false;
+          state.timer.done = false;
+          state.timer.remSec = 0;
+          renderFloatingBar();
+          requestWakeLockIfNeeded();
+          return;
+        }
+
+        if (action === 'toggle-swap') {
+          const sk = btn.dataset.swapKey;
+          state.openSwap = state.openSwap === sk ? null : sk;
+          renderMain();
+          return;
+        }
+
+        if (action === 'select-swap') {
+          const sk = btn.dataset.swapKey;
+          const targetName = btn.dataset.swapName || '';
+          if (sk) {
+            if (targetName) state.swaps.set(sk, targetName);
+            else state.swaps.delete(sk);
+            state.openSwap = null;
+            saveSwaps();
+            renderMain();
+            renderCookingBar();
+          }
+          return;
+        }
+
+        if (action === 'copy-recipe') {
+          const id = Number(btn.dataset.id);
+          const rec = BY_ID.get(id);
+          if (rec) {
+            const rows = resolvedIngredients(rec);
+            const m = recipeMacros(rec);
+            const txt = [
+              `${rec.name} (${MEAL_LABEL[rec.meal]}, ${rec.min} min, ~${Math.round(m.kcal)} kcal)`,
+              '',
+              'Składniki:',
+              ...rows.map(r => `- ${r.name}: ${r.unitLabel} (${r.kcal} kcal)`),
+              '',
+              'Przygotowanie:',
+              ...(rec.steps || []).map((s, i) => `${i + 1}. ${s}`)
+            ].join('\n');
+            copyTextToClipboard(txt, 'Skopiowano przepis');
+          }
+          return;
+        }
+
+        if (action === 'toggle-bought') {
+          const sk = btn.dataset.shopKey;
+          if (sk) {
+            if (state.bought.has(sk)) state.bought.delete(sk);
+            else state.bought.add(sk);
+            saveState();
             renderMain();
           }
           return;
@@ -5030,13 +4499,9 @@
           return;
         }
 
-        if (action === 'toggle-bought') {
-          const k = btn.dataset.shopKey;
-          if (!k) return;
-          if (state.bought.has(k)) state.bought.delete(k);
-          else state.bought.add(k);
-          saveState();
-          renderMain();
+        if (action === 'copy-shop') {
+          const txt = formatShopText(buildShoppingList());
+          copyTextToClipboard(txt, 'Skopiowano listę zakupów');
           return;
         }
 
@@ -5044,16 +4509,6 @@
           state.bought.clear();
           saveState();
           renderMain();
-          showToast('Odznaczono kupione produkty');
-          return;
-        }
-
-        if (action === 'copy-shop') {
-          const items = buildShoppingList();
-          const visible = state.separateHomeShop
-            ? items.filter(it => !state.home.has(it.homeKey))
-            : items;
-          copyTextToClipboard(formatShopText(visible), 'Skopiowano listę zakupów');
           return;
         }
 
@@ -5062,79 +4517,66 @@
           return;
         }
 
-        if (action === 'import-jm1') {
-          const ta = document.getElementById('jm1-code-input');
-          if (ta && applyBackupCode(ta.value)) {
-            render();
-          }
-          return;
-        }
-
         if (action === 'export-json') {
           try {
-            const payload = JSON.stringify({ format: 'JM2-FILE', code: encodeBackupCode(), savedAt: new Date().toISOString() }, null, 2);
-            const blob = new Blob([payload], { type: 'application/json' });
+            const blob = new Blob([encodeBackupCode()], { type: 'text/plain;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `jadlospis-kopia-${new Date().toISOString().slice(0, 10)}.json`;
+            a.download = 'jadlospis-1plus1plus1-kopia.txt';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast('Pobrano plik kopii');
+            showToast('Zapisano plik kopii');
           } catch (_) {
-            showToast('Użyj „Kopiuj kod” powyżej');
+            showToast('Nie udało się zapisać pliku');
+          }
+          return;
+        }
+
+        if (action === 'import-jm1') {
+          const inp = document.getElementById('jm1-code-input');
+          if (inp && applyBackupCode(inp.value)) {
+            render();
           }
           return;
         }
 
         if (action === 'toggle-home-key') {
           const hk = btn.dataset.homeKey;
-          if (!hk) return;
-          if (state.home.has(hk)) state.home.delete(hk);
-          else state.home.add(hk);
-          invalidateHomeShopCount();
-          saveState();
-          renderTabs();
-          renderMain();
-          return;
-        }
-
-        if (action === 'load-more-home') {
-          state.homeLimit += 24;
-          renderMain();
+          if (hk) {
+            if (state.home.has(hk)) state.home.delete(hk);
+            else state.home.add(hk);
+            saveState();
+            renderTabs();
+            renderBottomNav();
+            renderMain();
+          }
           return;
         }
 
         if (action === 'toggle-home-staples') {
           const allOn = HOME_STAPLES.every(k => state.home.has(k));
-          if (allOn) {
-            HOME_STAPLES.forEach(k => state.home.delete(k));
-            showToast('Usunięto podstawy z „W domu”');
-          } else {
-            let added = 0;
-            HOME_STAPLES.forEach(k => {
-              if (!state.home.has(k)) {
-                state.home.add(k);
-                added++;
-              }
-            });
-            showToast(added ? `Dodano ${added} podstaw do „W domu”` : 'Podstawy już zaznaczone');
-          }
-          invalidateHomeShopCount();
+          if (allOn) HOME_STAPLES.forEach(k => state.home.delete(k));
+          else HOME_STAPLES.forEach(k => state.home.add(k));
           saveState();
           renderTabs();
+          renderBottomNav();
           renderMain();
+          return;
+        }
+
+        if (action === 'smart-roll-from-home') {
+          smartRollFromHome();
           return;
         }
 
         if (action === 'clear-home') {
           state.home.clear();
-          state.homeLimit = 24;
-          invalidateHomeShopCount();
           saveState();
           renderTabs();
+          renderBottomNav();
           renderMain();
           return;
         }
@@ -5145,47 +4587,73 @@
           return;
         }
 
+        if (action === 'load-more-home') {
+          state.homeLimit += 24;
+          renderMain();
+          return;
+        }
+
         if (action === 'toggle-home-recipe') {
           const id = Number(btn.dataset.id);
-          if (!Number.isFinite(id)) return;
-          if (state.homeExpanded.has(id)) state.homeExpanded.delete(id);
-          else state.homeExpanded.add(id);
-          renderMain();
+          if (BY_ID.has(id)) {
+            if (state.homeExpanded.has(id)) state.homeExpanded.delete(id);
+            else state.homeExpanded.add(id);
+            renderMain();
+          }
+          return;
+        }
+
+        if (action === 'home-pick-swap') {
+          const recId = Number(btn.dataset.recId);
+          const swapKey = btn.dataset.swapKey;
+          const swapName = btn.dataset.swapName;
+          if (BY_ID.has(recId) && swapKey && swapName) {
+            state.swaps.set(swapKey, swapName);
+            state.homeExpanded.add(recId);
+            saveSwaps();
+            renderMain();
+            showToast(`Zamieniono na: ${swapName}`);
+          }
           return;
         }
 
         if (action === 'send-missing-to-homeshop') {
           const id = Number(btn.dataset.id);
           const rec = BY_ID.get(id);
-          if (!rec) return;
-          const resolved = resolvedIngredients(rec);
-          const ingKeys = Array.from(new Set(resolved.map(r => r.homeKey)));
-          const missing = ingKeys.filter(hk => !state.home.has(hk));
-          if (!missing.length) {
-            showToast('Masz komplet składników na to danie');
-            return;
+          if (rec) {
+            const rows = resolvedIngredients(rec);
+            const missingKeys = rows
+              .filter(r => !state.home.has(r.homeKey))
+              .map(r => r.homeKey);
+            if (missingKeys.length) {
+              state.homeShop.set(id, missingKeys);
+              saveHomeShop();
+              renderTabs();
+              renderBottomNav();
+              showToast(`Dodano ${missingKeys.length} braków do „Zakupy z domu”`);
+            }
           }
-          state.homeShop.set(id, missing);
-          saveHomeShop();
-          renderTabs();
-          renderMain();
-          showToast(`Dodano ${missing.length} braków do „Lista zakupów”`);
           return;
         }
 
         if (action === 'toggle-homeshop-bought') {
-          const key = btn.dataset.key;
-          if (!key) return;
-          if (state.homeShopBought.has(key)) state.homeShopBought.delete(key);
-          else state.homeShopBought.add(key);
-          saveHomeShopBought();
-          renderMain();
+          const sk = btn.dataset.shopKey;
+          if (sk) {
+            if (state.homeShopBought.has(sk)) state.homeShopBought.delete(sk);
+            else state.homeShopBought.add(sk);
+            saveHomeShopBought();
+            renderMain();
+          }
           return;
         }
 
         if (action === 'copy-homeshop') {
-          const box = btn.closest('[data-copy-text]');
-          copyTextToClipboard(box ? box.dataset.copyText : '', 'Skopiowano listę z „W domu”');
+          const items = buildHomeShoppingItems();
+          const txt = items.map(it => {
+            const mark = state.homeShopBought.has(it.key) ? '[x]' : '[ ]';
+            return `${mark} ${it.name} — ${Math.round(it.totalG)} g (${it.sources.join(', ')})`;
+          }).join('\n');
+          copyTextToClipboard(txt, 'Skopiowano listę z „W domu”');
           return;
         }
 
@@ -5195,80 +4663,282 @@
           saveHomeShop();
           saveHomeShopBought();
           renderTabs();
+          renderBottomNav();
           renderMain();
-          showToast('Wyczyszczono listę z „W domu”');
+          return;
+        }
+
+        if (action === 'toggle-roll-sound') {
+          state.roll.sound = !state.roll.sound;
+          renderMain();
+          return;
+        }
+
+        if (action === 'start-roll') {
+          startCascadeRoll();
+          return;
+        }
+
+        if (action === 'accept-roll-day') {
+          const dayPlan = currentDayPlan();
+          let added = 0;
+          ['s', 'o', 'k'].forEach(meal => {
+            const id = state.roll.preview[meal];
+            if (id && BY_ID.has(id)) {
+              dayPlan[meal] = id;
+              added++;
+            }
+          });
+          saveState();
+          renderTabs();
+          renderBottomNav();
+          showToast(`Zapisano ${added}/3 dania do Dnia ${state.activeDay + 1}`);
+          return;
+        }
+
+        if (action === 'set-roll-taste-s') {
+          state.roll.tasteS = btn.dataset.taste || 'any';
+          ensureRollPreview();
+          renderMain();
+          return;
+        }
+
+        if (action === 'set-roll-maxmin') {
+          state.roll.maxMin = Number(btn.dataset.min || 0);
+          ensureRollPreview();
+          renderMain();
+          return;
+        }
+
+        if (action === 'toggle-roll-nomeat') {
+          state.roll.noRawMeat = !state.roll.noRawMeat;
+          ensureRollPreview();
+          renderMain();
+          return;
+        }
+
+        if (action === 'toggle-roll-fav') {
+          state.roll.onlyFav = !state.roll.onlyFav;
+          ensureRollPreview();
+          renderMain();
+          return;
+        }
+
+        if (action === 'toggle-roll-home') {
+          if (state.home.size === 0 && !state.roll.useHome) {
+            showToast('Zaznacz najpierw produkty w „W domu”');
+            return;
+          }
+          state.roll.useHome = !state.roll.useHome;
+          if (!state.roll.useHome) state.roll.homeMaxMissing = 0;
+          ensureRollPreview();
+          renderMain();
+          return;
+        }
+
+        if (action === 'toggle-roll-home-maxmissing') {
+          state.roll.homeMaxMissing = state.roll.homeMaxMissing === 1 ? 0 : 1;
+          ensureRollPreview();
+          renderMain();
+          return;
+        }
+
+        if (action === 'toggle-roll-lock') {
+          const lk = btn.dataset.lockKey;
+          if (lk && Object.prototype.hasOwnProperty.call(state.roll, lk)) {
+            state.roll[lk] = !state.roll[lk];
+            renderMain();
+          }
+          return;
+        }
+
+        if (action === 'roll-single-slot') {
+          const meal = btn.dataset.meal;
+          if (['s', 'o', 'k'].includes(meal)) {
+            const nextId = pickRandomFromMeal(meal, state.roll.preview[meal]);
+            state.roll.preview[meal] = nextId;
+            if (nextId && state.roll.useHome && state.home.size > 0) {
+              const r = BY_ID.get(nextId);
+              if (r) applyHomeSwapsForRecipe(r);
+            }
+            playTickSound(523.25, true, 1);
+            renderMain();
+          }
+          return;
+        }
+
+        if (action === 'pick-roll-slot') {
+          const meal = btn.dataset.meal;
+          const id = Number(btn.dataset.id);
+          const dayPlan = currentDayPlan();
+          if (['s', 'o', 'k'].includes(meal) && BY_ID.has(id)) {
+            dayPlan[meal] = dayPlan[meal] === id ? null : id;
+            saveState();
+            renderTabs();
+            renderBottomNav();
+            renderMain();
+          }
+          return;
+        }
+
+        if (action === 'open-recipe-modal') {
+          const id = Number(btn.dataset.id);
+          if (BY_ID.has(id)) {
+            state.cookingId = id;
+            saveState();
+            renderCookingBar();
+            renderMain();
+            requestWakeLockIfNeeded();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          return;
+        }
+
+        if (action === 'quick-search') {
+          const q = btn.dataset.q || '';
+          state.search = state.search.toLowerCase() === q.toLowerCase() ? '' : q;
+          renderMain();
+          return;
+        }
+
+        if (action === 'clear-search') {
+          state.search = '';
+          renderMain();
+          return;
+        }
+
+        if (action === 'set-taste-filter') {
+          state.filter = btn.dataset.taste || 'all';
+          saveState();
+          renderMain();
+          return;
+        }
+
+        if (action === 'set-pref-filter') {
+          state.prefFilter = btn.dataset.pref || 'all';
+          renderMain();
+          return;
+        }
+
+        if (action === 'reset-filters') {
+          state.search = '';
+          state.filter = 'all';
+          state.prefFilter = 'all';
+          saveState();
+          renderMain();
+          return;
+        }
+
+        if (action === 'shared-filter') {
+          state.sharedMealFilter = btn.dataset.filter || 'picked';
+          renderMain();
+          return;
+        }
+
+        if (action === 'shared-scale') {
+          const id = Number(btn.dataset.id);
+          const sc = Number(btn.dataset.scale) || 1;
+          state.sharedScales[id] = sc;
+          renderMain();
+          return;
+        }
+
+        if (action === 'shared-tare-clear') {
+          const id = Number(btn.dataset.id);
+          delete state.sharedTares[id];
+          renderMain();
+          return;
         }
       });
 
       document.addEventListener('input', (e) => {
         if (!e.target) return;
-        if (e.target.id === 'search-input') {
+        if (e.target.id === 'recipe-search-input') {
           state.search = e.target.value;
-          updateListResultsOnly();
-        } else if (e.target.id === 'home-search-input') {
-          state.homeQuery = e.target.value;
-          updateHomeDeptsOnly();
-        } else if (e.target.id === 'shared-search-input') {
-          state.sharedSearch = e.target.value;
           renderMain();
-          const inp = document.getElementById('shared-search-input');
+          const inp = document.getElementById('recipe-search-input');
           if (inp) {
             inp.focus();
             inp.setSelectionRange(inp.value.length, inp.value.length);
           }
-        } else if (e.target.dataset && e.target.dataset.sharedScale) {
-          const id = Number(e.target.dataset.sharedScale);
-          state.sharedScales[id] = e.target.value;
-          updateSharedCalcOutputs(id);
-        } else if (e.target.dataset && e.target.dataset.sharedTare) {
-          const id = Number(e.target.dataset.sharedTare);
-          state.sharedTares[id] = e.target.value;
-          updateSharedCalcOutputs(id);
+        } else if (e.target.id === 'home-search-input') {
+          state.homeQuery = e.target.value;
+          renderMain();
+          const inp = document.getElementById('home-search-input');
+          if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }
+        } else if (e.target.id === 'shared-search-input') {
+          state.sharedSearch = e.target.value;
+          const dayPlan = currentDayPlan();
+          const pickedIds = ['s', 'o', 'k'].map(m => dayPlan[m]).filter(Boolean);
+          const q = (state.sharedSearch || '').trim().toLowerCase();
+          let recipesToShow = state.sharedMealFilter === 'picked'
+            ? pickedIds.map(id => BY_ID.get(id)).filter(Boolean)
+            : (state.sharedMealFilter === 'all' ? RECIPES : RECIPES.filter(r => r.meal === state.sharedMealFilter));
+          if (q) {
+            recipesToShow = recipesToShow.filter(r =>
+              r.name.toLowerCase().includes(q) ||
+              `#${r.id}` === q ||
+              String(r.id) === q ||
+              (r.ing || []).some(i => i.name.toLowerCase().includes(q))
+            );
+          }
+          const cont = document.getElementById('shared-cards-container');
+          if (cont) {
+            cont.innerHTML = recipesToShow.slice(0, 30).map(r => renderSharedDishCard(r)).join('');
+          } else {
+            renderMain();
+          }
+        } else if (e.target.dataset && e.target.dataset.action === 'shared-tare') {
+          const id = Number(e.target.dataset.id);
+          const raw = String(e.target.value || '').replace(',', '.').trim();
+          const val = Math.max(0, Math.min(5000, parseFloat(raw) || 0));
+          if (val > 0) state.sharedTares[id] = val;
+          else delete state.sharedTares[id];
+          renderMain();
+          const targetInp = document.querySelector(`[data-action="shared-tare"][data-id="${id}"]`);
+          if (targetInp) {
+            targetInp.focus();
+          }
         }
       });
 
       document.addEventListener('change', (e) => {
-        if (e.target && e.target.id === 'import-json-input') {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
+        if (e.target && e.target.id === 'import-json-input' && e.target.files && e.target.files[0]) {
           const reader = new FileReader();
           reader.onload = () => {
-            const raw = String(reader.result || '').trim();
-            let code = raw;
-            try {
-              const obj = JSON.parse(raw);
-              if (obj && typeof obj.code === 'string') code = obj.code;
-            } catch (_) {}
-            if (applyBackupCode(code)) render();
+            if (applyBackupCode(String(reader.result || ''))) {
+              render();
+            }
           };
-          reader.readAsText(file);
+          reader.readAsText(e.target.files[0], 'utf-8');
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          requestWakeLockIfNeeded();
         }
       });
     }
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && state.cookingId !== null) {
-        requestWakeLock();
-      }
-    });
+    function init() {
+      setupIosPwaMeta();
+      loadState();
+      loadSwaps();
+      loadHomeShop();
+      loadHomeShopBought();
+      bindEvents();
+      render();
+    }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      try {
-        setupIosPwaMeta();
-        loadState();
-        loadHomeShop();
-        loadHomeShopBought();
-        loadSwaps();
-        bindEvents();
-        render();
-      } catch (err) {
-        console.error(err);
-        const main = document.getElementById('main-content');
-        if (main) {
-          main.innerHTML = `<div class="bg-red-950/60 border border-red-700 rounded-2xl p-4 text-xs text-red-200">Błąd startu: ${esc(String(err && err.message || err))}</div>`;
-        }
-      }
-    });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   </script>
 </body>
 </html>
