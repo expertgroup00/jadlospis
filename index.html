@@ -1729,6 +1729,7 @@
         noRawMeat: false,
         onlyFav: false,
         useHome: false,
+        homeMaxMissing: 0,
         lockS: false,
         lockO: false,
         lockK: false,
@@ -2457,36 +2458,95 @@
       return { total, directHave, swapHave, effectiveHave, missing, pct, freshKeys };
     }
 
+    function applyHomeSwapsForRecipe(rec) {
+      if (!rec || !Array.isArray(rec.ing) || state.home.size === 0) return false;
+      let changed = false;
+      rec.ing.forEach((item, idx) => {
+        const key = `${rec.id}:${idx}`;
+        const baseHomeKey = normalizeHomeKey(item.name);
+        const currentSwap = state.swaps.get(key);
+
+        if (state.home.has(baseHomeKey)) {
+          if (currentSwap && !state.home.has(normalizeHomeKey(currentSwap))) {
+            state.swaps.delete(key);
+            changed = true;
+          }
+          return;
+        }
+
+        const opts = swapOptionsFor(rec, idx);
+        const inHomeOpts = opts.filter(o => state.home.has(normalizeHomeKey(o.name)));
+        if (inHomeOpts.length > 0) {
+          if (currentSwap && inHomeOpts.some(o => o.name === currentSwap)) {
+            return;
+          }
+          const sorted = [...inHomeOpts].sort((a, b) => a.kcalDiff - b.kcalDiff);
+          state.swaps.set(key, sorted[0].name);
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveSwaps();
+      }
+      return changed;
+    }
+
+    function activeHomeSwapsForRecipe(rec) {
+      if (!rec || !Array.isArray(rec.ing) || state.home.size === 0) return [];
+      const list = [];
+      rec.ing.forEach((item, idx) => {
+        const key = `${rec.id}:${idx}`;
+        const chosen = state.swaps.get(key);
+        if (chosen && chosen !== item.name && state.home.has(normalizeHomeKey(chosen))) {
+          list.push({ baseName: item.name, targetName: chosen });
+        }
+      });
+      return list;
+    }
+
+    function effectiveTasteForMeal(meal, tasteOverride = null) {
+      if (tasteOverride && tasteOverride !== 'any') return tasteOverride;
+      if (state.filter !== 'all') return state.filter;
+      if (meal === 's' && state.roll.tasteS !== 'any') return state.roll.tasteS;
+      return 'any';
+    }
+
     function candidatePool(meal, tasteOverride = null) {
       let pool = RECIPES.filter(r => r.meal === meal && !state.hidden.has(r.id));
-      const taste = tasteOverride || (meal === 's' ? state.roll.tasteS : 'any');
+      const taste = effectiveTasteForMeal(meal, tasteOverride);
       if (taste === 'sweet' || taste === 'savory') {
         const filtered = pool.filter(r => r.taste === taste);
-        if (filtered.length) pool = filtered;
+        if (filtered.length) {
+          pool = filtered;
+        } else if (meal !== 'o') {
+          return [];
+        }
       }
       if (state.roll.maxMin > 0) {
         const fast = pool.filter(r => Number(r.min) <= state.roll.maxMin);
         if (fast.length) pool = fast;
+        else if (state.roll.useHome && state.home.size > 0) return [];
       }
       if (state.roll.noRawMeat) {
         const noMeat = pool.filter(r => !hasRawMeat(r));
         if (noMeat.length) pool = noMeat;
+        else if (state.roll.useHome && state.home.size > 0) return [];
       }
       if (state.roll.onlyFav && state.favs.size > 0) {
         const favPool = pool.filter(r => state.favs.has(r.id));
         if (favPool.length) pool = favPool;
+        else if (state.roll.useHome && state.home.size > 0) return [];
       }
       if (state.roll.useHome && state.home.size > 0) {
-        const scored = pool
-          .map(r => ({ r, hm: recipeHomeMatch(r) }))
-          .filter(x => x.hm.effectiveHave > 0)
-          .sort((a, b) => (b.hm.pct - a.hm.pct) || (a.hm.missing - b.hm.missing));
-        if (scored.length) {
-          const bestPct = scored[0].hm.pct;
-          const topTier = scored.filter(x => x.hm.pct >= Math.max(50, bestPct - 15));
-          const chosen = topTier.length >= 3 ? topTier : scored.slice(0, Math.min(4, scored.length));
-          pool = chosen.map(x => x.r);
+        const exact100 = pool.filter(r => recipeHomeMatch(r).missing === 0);
+        if (exact100.length > 0) {
+          return exact100;
         }
+        if (state.roll.homeMaxMissing === 1) {
+          const max1 = pool.filter(r => recipeHomeMatch(r).missing <= 1);
+          if (max1.length > 0) return max1;
+        }
+        return [];
       }
       return pool.length ? pool : RECIPES.filter(r => r.meal === meal);
     }
@@ -2498,55 +2558,82 @@
       }
       clearRollTimers();
       state.roll.running = false;
-      const getTopCandidates = (meal) => {
-        let base = RECIPES.filter(r => r.meal === meal && !state.hidden.has(r.id));
-        if (state.filter !== 'all') {
-          const byTaste = base.filter(r => r.taste === state.filter);
-          if (byTaste.length) base = byTaste;
-        }
-        return base
+      state.roll.useHome = true;
+
+      const getHomeCandidates = (meal) => {
+        const pool = candidatePool(meal);
+        return pool
           .map(r => ({ r, hm: recipeHomeMatch(r) }))
           .sort((a, b) => (b.hm.pct - a.hm.pct) || (a.hm.missing - b.hm.missing) || (a.r.id - b.r.id))
-          .slice(0, 8);
+          .slice(0, 12);
       };
-      const candS = getTopCandidates('s');
-      const candO = getTopCandidates('o');
-      const candK = getTopCandidates('k');
-      if (!candS.length || !candO.length || !candK.length) return;
 
-      let bestScore = -1;
-      let bestCombo = { s: candS[0], o: candO[0], k: candK[0] };
+      const candS = getHomeCandidates('s');
+      const candO = getHomeCandidates('o');
+      const candK = getHomeCandidates('k');
 
-      for (const s of candS) {
-        for (const o of candO) {
-          for (const k of candK) {
-            const have = s.hm.effectiveHave + o.hm.effectiveHave + k.hm.effectiveHave;
-            const total = s.hm.total + o.hm.total + k.hm.total;
-            const coverage = total > 0 ? have / total : 0;
-            const allFresh = [...s.hm.freshKeys, ...o.hm.freshKeys, ...k.hm.freshKeys];
-            const uniqueFresh = new Set(allFresh).size;
-            const sharedFreshBonus = Math.max(0, allFresh.length - uniqueFresh) * 0.035;
-            const jitter = Math.random() * 0.025;
-            const score = coverage + sharedFreshBonus + jitter;
-            if (score > bestScore) {
-              bestScore = score;
-              bestCombo = { s, o, k };
+      const pickForSingleMeal = (cands) => {
+        if (!cands.length) return null;
+        return cands[Math.floor(Math.random() * cands.length)];
+      };
+
+      let chosenS = pickForSingleMeal(candS);
+      let chosenO = pickForSingleMeal(candO);
+      let chosenK = pickForSingleMeal(candK);
+
+      if (candS.length && candO.length && candK.length) {
+        let bestScore = -1;
+        let bestCombo = { s: candS[0], o: candO[0], k: candK[0] };
+        for (const s of candS) {
+          for (const o of candO) {
+            for (const k of candK) {
+              const have = s.hm.effectiveHave + o.hm.effectiveHave + k.hm.effectiveHave;
+              const total = s.hm.total + o.hm.total + k.hm.total;
+              const coverage = total > 0 ? have / total : 0;
+              const allFresh = [...s.hm.freshKeys, ...o.hm.freshKeys, ...k.hm.freshKeys];
+              const uniqueFresh = new Set(allFresh).size;
+              const sharedFreshBonus = Math.max(0, allFresh.length - uniqueFresh) * 0.035;
+              const jitter = Math.random() * 0.03;
+              const score = coverage + sharedFreshBonus + jitter;
+              if (score > bestScore) {
+                bestScore = score;
+                bestCombo = { s, o, k };
+              }
             }
           }
         }
+        chosenS = bestCombo.s;
+        chosenO = bestCombo.o;
+        chosenK = bestCombo.k;
       }
 
       state.roll.preview = {
-        s: bestCombo.s.r.id,
-        o: bestCombo.o.r.id,
-        k: bestCombo.k.r.id
+        s: chosenS ? chosenS.r.id : null,
+        o: chosenO ? chosenO.r.id : null,
+        k: chosenK ? chosenK.r.id : null
       };
-      state.roll.useHome = true;
+
+      let swappedCount = 0;
+      [chosenS, chosenO, chosenK].forEach(item => {
+        if (item && item.r) {
+          applyHomeSwapsForRecipe(item.r);
+          swappedCount += activeHomeSwapsForRecipe(item.r).length;
+        }
+      });
+
       state.tab = 'roll';
-      const totalHave = bestCombo.s.hm.effectiveHave + bestCombo.o.hm.effectiveHave + bestCombo.k.hm.effectiveHave;
-      const totalAll = bestCombo.s.hm.total + bestCombo.o.hm.total + bestCombo.k.hm.total;
+      const chosenList = [chosenS, chosenO, chosenK].filter(Boolean);
+      const totalHave = chosenList.reduce((acc, x) => acc + x.hm.effectiveHave, 0);
+      const totalAll = chosenList.reduce((acc, x) => acc + x.hm.total, 0);
       render();
-      showToast(`🎲 Ułożono dzień z zapasów (${totalHave}/${totalAll} składników)`);
+      if (!chosenList.length) {
+        showToast(state.roll.homeMaxMissing === 0
+          ? 'Brak przepisów 100% z domu — włącz „+ max 1 brak”'
+          : 'Brak przepisów spełniających filtry z domu');
+      } else {
+        const swapSuffix = swappedCount > 0 ? ` · 🔁 zamienniki: ${swappedCount}` : '';
+        showToast(`🎲 Ułożono z zapasów (${totalHave}/${totalAll} składników${swapSuffix})`);
+      }
     }
 
     function pickRandomFromMeal(meal, excludeId = null, tasteOverride = null) {
@@ -2559,7 +2646,21 @@
 
     function ensureRollPreview() {
       const day = currentDayPlan();
-      ['s', 'o', 'k'].forEach(meal => {
+      ROLL_SLOTS.forEach(slot => {
+        const meal = slot.meal;
+        const isLocked = Boolean(state.roll[slot.lockKey]);
+        if (state.roll.useHome && state.home.size > 0) {
+          const pool = candidatePool(meal);
+          const curId = state.roll.preview[meal];
+          if (!isLocked && (!curId || !pool.some(r => r.id === curId))) {
+            state.roll.preview[meal] = pool.length ? pickRandomFromMeal(meal) : null;
+          }
+          if (state.roll.preview[meal]) {
+            const rec = BY_ID.get(state.roll.preview[meal]);
+            if (rec) applyHomeSwapsForRecipe(rec);
+          }
+          return;
+        }
         if (!state.roll.preview[meal] || !BY_ID.has(state.roll.preview[meal])) {
           state.roll.preview[meal] = day[meal] || pickRandomFromMeal(meal);
         }
@@ -2569,17 +2670,39 @@
     function startCascadeRoll() {
       clearRollTimers();
       ensureRollPreview();
-      state.roll.running = true;
-      renderMain();
 
       const pitches = { s: 349.23, o: 392.0, k: 440.0 };
       const stopNotes = { s: 523.25, o: 587.33, k: 659.25 };
-      const activeSlots = ROLL_SLOTS.filter(s => !state.roll[s.lockKey]);
-      if (!activeSlots.length) {
+      const unlockedSlots = ROLL_SLOTS.filter(s => !state.roll[s.lockKey]);
+      if (!unlockedSlots.length) {
         state.roll.running = false;
         renderMain();
         return;
       }
+
+      const activeSlots = [];
+      unlockedSlots.forEach(slot => {
+        const pool = candidatePool(slot.meal);
+        if (!pool.length) {
+          state.roll.preview[slot.meal] = null;
+        } else {
+          activeSlots.push(slot);
+        }
+      });
+
+      if (!activeSlots.length) {
+        state.roll.running = false;
+        renderMain();
+        if (state.roll.useHome && state.home.size > 0 && state.roll.homeMaxMissing === 0) {
+          showToast('Brak przepisów 100% z domu — włącz „+ max 1 brak”');
+        } else {
+          showToast('Brak przepisów spełniających wybrane filtry');
+        }
+        return;
+      }
+
+      state.roll.running = true;
+      renderMain();
 
       let stoppedCount = 0;
 
@@ -2596,7 +2719,12 @@
           const nextDelay = Math.round(68 + Math.pow(progress, 1.8) * 95);
           tickTimer = setTimeout(() => {
             if (cancelled || Date.now() >= startedAt + slot.stopMs) return;
-            state.roll.preview[slot.meal] = pickRandomFromMeal(slot.meal, state.roll.preview[slot.meal]);
+            const nextId = pickRandomFromMeal(slot.meal, state.roll.preview[slot.meal]);
+            state.roll.preview[slot.meal] = nextId;
+            if (nextId && state.roll.useHome && state.home.size > 0) {
+              const r = BY_ID.get(nextId);
+              if (r) applyHomeSwapsForRecipe(r);
+            }
             playTickSound(pitches[slot.meal], false, progress);
             renderMain();
             scheduleNextTick();
@@ -2608,7 +2736,12 @@
         const to = setTimeout(() => {
           cancelled = true;
           clearTimeout(tickTimer);
-          state.roll.preview[slot.meal] = pickRandomFromMeal(slot.meal, state.roll.preview[slot.meal]);
+          const finalId = pickRandomFromMeal(slot.meal, state.roll.preview[slot.meal]);
+          state.roll.preview[slot.meal] = finalId;
+          if (finalId && state.roll.useHome && state.home.size > 0) {
+            const r = BY_ID.get(finalId);
+            if (r) applyHomeSwapsForRecipe(r);
+          }
           playTickSound(stopNotes[slot.meal], true, 1);
           stoppedCount++;
           if (stoppedCount >= activeSlots.length) {
@@ -3530,12 +3663,25 @@
 
     function renderRollView() {
       ensureRollPreview();
+      const useHomeActive = state.roll.useHome && state.home.size > 0;
+      const poolCounts = useHomeActive
+        ? {
+            s: candidatePool('s').length,
+            o: candidatePool('o').length,
+            k: candidatePool('k').length
+          }
+        : null;
+
       const slotsHtml = ROLL_SLOTS.map(slot => {
-        const rec = BY_ID.get(state.roll.preview[slot.meal]) || RECIPES.find(r => r.meal === slot.meal);
+        const previewId = state.roll.preview[slot.meal];
+        const rec = previewId
+          ? (BY_ID.get(previewId) || null)
+          : (useHomeActive ? null : RECIPES.find(r => r.meal === slot.meal));
         const isLocked = Boolean(state.roll[slot.lockKey]);
         const spinning = state.roll.running && !isLocked;
         const m = rec ? recipeMacros(rec) : { kcal: 0, b: 0, t: 0, w: 0 };
         const hm = (rec && state.home.size > 0) ? recipeHomeMatch(rec) : null;
+        const autoSwaps = (rec && useHomeActive) ? activeHomeSwapsForRecipe(rec) : [];
         const collapseKey = `roll:${slot.meal}`;
         const isOpen = state.homeOpenIds.has(collapseKey);
 
@@ -3548,9 +3694,21 @@
                   ${rec ? `<span class="px-2 py-0.5 rounded-lg text-[11px] bg-slate-800 text-slate-300 border border-slate-700">${rec.taste === 'sweet' ? '🧁 Na słodko' : '🧂 Na słono'}</span>` : ''}
                   ${rec ? `<span class="text-[11px] text-slate-400">${rec.min} min</span>` : ''}
                   ${hm ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold ${hm.pct === 100 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : (hm.pct >= 60 ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700')}">🏠 ${hm.effectiveHave}/${hm.total} (${hm.pct}%)</span>` : ''}
+                  ${autoSwaps.length > 0 ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-600/50">🔁 Z domu: ${autoSwaps.map(s => esc(s.targetName)).join(', ')}</span>` : ''}
                 </div>
-                <p class="text-sm font-bold text-white truncate ${spinning ? 'reel-spin' : ''}">${rec ? `#${rec.id} · ${esc(rec.name)}` : '—'}</p>
-                <p class="text-xs text-slate-400">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+                ${rec ? `
+                  <p class="text-sm font-bold text-white truncate ${spinning ? 'reel-spin' : ''}">#${rec.id} · ${esc(rec.name)}</p>
+                  <p class="text-xs text-slate-400">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+                ` : `
+                  <p class="text-xs font-semibold text-amber-300">Brak przepisu ${state.roll.homeMaxMissing === 0 ? 'ze 100% składników w domu' : 'z max 1 brakiem'} dla wybranych filtrów</p>
+                  ${state.roll.homeMaxMissing === 0 ? `
+                    <div class="pt-0.5">
+                      <button type="button" data-action="enable-roll-home-missing" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30">
+                        Włącz „+ max 1 brak”
+                      </button>
+                    </div>
+                  ` : ''}
+                `}
               </div>
               <button type="button" data-action="toggle-lock" data-lock="${slot.lockKey}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border shrink-0 transition ${isLocked ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'}">
                 ${isLocked ? '🔒 Zablokuj' : '🔓 Zablokuj'}
@@ -3604,12 +3762,16 @@
                   ${t.label}
                 </button>
               `).join('')}
+              ${state.filter !== 'all' ? `<span class="text-[11px] text-emerald-300 ml-1">· Filtr smaku: ${state.filter === 'sweet' ? 'Na słodko' : 'Na słono'}</span>` : ''}
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               <span class="text-slate-400 mr-1">Filtry losowania:</span>
-              <button type="button" data-action="toggle-roll-home" class="px-2.5 py-1 rounded-xl font-semibold border transition ${(state.roll.useHome && state.home.size > 0) ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+              <button type="button" data-action="toggle-roll-home" class="px-2.5 py-1 rounded-xl font-semibold border transition ${useHomeActive ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
                 🏠 Z „W domu” (${state.home.size})
+              </button>
+              <button type="button" data-action="toggle-roll-home-missing" class="px-2.5 py-1 rounded-xl font-semibold border transition ${(useHomeActive && state.roll.homeMaxMissing === 1) ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+                ${state.roll.homeMaxMissing === 1 ? '✓ + max 1 brak' : '+ max 1 brak'}
               </button>
               <button type="button" data-action="toggle-roll-maxmin" class="px-2.5 py-1 rounded-xl font-semibold border transition ${state.roll.maxMin === 12 ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
                 ⏱ Max 12 min
@@ -3623,6 +3785,13 @@
                 </button>
               ` : ''}
             </div>
+
+            ${poolCounts ? `
+              <div class="text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-1.5">
+                <span>Pula z domu (${state.roll.homeMaxMissing === 1 ? '100%, próg max 1 brak' : 'wyłącznie 100%'}):</span>
+                <span class="font-semibold text-emerald-300">Ś ${poolCounts.s} · O ${poolCounts.o} · K ${poolCounts.k}</span>
+              </div>
+            ` : ''}
 
             <div class="space-y-2.5">${slotsHtml}</div>
 
@@ -3761,6 +3930,7 @@
           const f = btn.dataset.filter;
           if (['all', 'sweet', 'savory'].includes(f)) {
             state.filter = f;
+            state.roll.tasteS = f === 'all' ? 'any' : f;
             saveState();
             render();
           }
@@ -3958,6 +4128,11 @@
           const t = btn.dataset.taste;
           if (['any', 'sweet', 'savory'].includes(t)) {
             state.roll.tasteS = t;
+            if (state.filter !== 'all' && state.filter !== t) {
+              state.filter = 'all';
+              saveState();
+              renderHeader();
+            }
             renderMain();
           }
           return;
@@ -3987,6 +4162,28 @@
             return;
           }
           state.roll.useHome = !state.roll.useHome;
+          renderMain();
+          return;
+        }
+
+        if (action === 'toggle-roll-home-missing') {
+          if (state.home.size === 0) {
+            showToast('Zaznacz najpierw produkty w zakładce „W domu”');
+            return;
+          }
+          if (!state.roll.useHome) {
+            state.roll.useHome = true;
+            state.roll.homeMaxMissing = 1;
+          } else {
+            state.roll.homeMaxMissing = state.roll.homeMaxMissing === 1 ? 0 : 1;
+          }
+          renderMain();
+          return;
+        }
+
+        if (action === 'enable-roll-home-missing') {
+          state.roll.useHome = true;
+          state.roll.homeMaxMissing = 1;
           renderMain();
           return;
         }
@@ -4087,11 +4284,19 @@
           const nextId = pickRandomFromMeal(meal, dayPlan[meal], state.filter === 'all' ? 'any' : state.filter);
           if (nextId) {
             dayPlan[meal] = nextId;
+            if (state.roll.useHome && state.home.size > 0) {
+              const rec = BY_ID.get(nextId);
+              if (rec) applyHomeSwapsForRecipe(rec);
+            }
             saveState();
             renderHeader();
             renderTabs();
             renderMain();
             showToast(`Wylosowano #${nextId} na ${MEAL_LABEL[meal].toLowerCase()}`);
+          } else if (state.roll.useHome && state.home.size > 0) {
+            showToast(state.roll.homeMaxMissing === 0
+              ? 'Brak innego przepisu 100% z domu — włącz „+ max 1 brak”'
+              : 'Brak innego przepisu z domu dla tego smaku');
           }
           return;
         }
