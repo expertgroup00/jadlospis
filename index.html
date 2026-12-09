@@ -3752,18 +3752,23 @@
       `;
     }
 
-    function computeSharedScale(rec) {
-      const override = Number(state.sharedScales[rec.id]);
-      if (Number.isFinite(override) && override > 0) return override;
-      const kcal = Math.max(100, Number(state.kcal) || 1600);
-      const baseTarget = rec.meal === 's' ? 450 : (rec.meal === 'o' ? 650 : 500);
-      const scaledTarget = baseTarget * (kcal / 1600);
-      const rawKcal = (rec.ing || []).reduce((sum, item) => {
-        const nutr = NUTR_PER_G[item.name] || [0, 0, 0, 0];
-        return sum + Number(item.g || 0) * Number(nutr[0] || 0);
-      }, 0);
-      if (!(rawKcal > 0)) return 1;
-      return Math.max(0.25, Math.min(4, scaledTarget / rawKcal));
+    function scaleForTargetKcal(rec, targetKcal) {
+      const kcal = Number(targetKcal) === 2200 ? 2200 : 1600;
+      if (kcal === 1600) return 1;
+      return KCAL_MULT[rec.meal] || 1;
+    }
+
+    function recipeMacrosForTarget(rec, targetKcal) {
+      const sc = scaleForTargetKcal(rec, targetKcal);
+      return (rec.ing || []).reduce((acc, item) => {
+        const g = Math.max(1, Math.round(Number(item.g || 0) * sc));
+        const nutr = SWAP_NUTR_PER_G[item.name] || [0, 0, 0, 0];
+        acc.kcal += Math.round(g * nutr[0]);
+        acc.b += g * nutr[1];
+        acc.t += g * nutr[2];
+        acc.w += g * nutr[3];
+        return acc;
+      }, { kcal: 0, b: 0, t: 0, w: 0 });
     }
 
     function renderSharedScaleView() {
@@ -3786,67 +3791,83 @@
       });
 
       const listHtml = filtered.length ? filtered.map(rec => {
-        const sc = computeSharedScale(rec);
-        const tare = Math.max(0, Number(state.sharedTares[rec.id]) || 0);
+        const sc1600 = scaleForTargetKcal(rec, 1600);
+        const sc2200 = scaleForTargetKcal(rec, 2200);
+        const m1600 = recipeMacrosForTarget(rec, 1600);
+        const m2200 = recipeMacrosForTarget(rec, 2200);
         const isPicked = pickedIds.has(rec.id);
-        let sumKcal = 0, sumB = 0, sumT = 0, sumW = 0;
+        const tasteBadge = rec.taste === 'sweet'
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-pink-500/15 text-pink-300 border border-pink-500/30">Na słodko</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">Wytrawne</span>';
 
         const rowsHtml = (rec.ing || []).map(item => {
-          const g = Math.max(1, Math.round(Number(item.g || 0) * sc));
-          const nutr = NUTR_PER_G[item.name] || [0, 0, 0, 0];
-          const kcal = Math.round(g * nutr[0]);
-          const b = g * nutr[1];
-          const t = g * nutr[2];
-          const w = g * nutr[3];
-          sumKcal += kcal;
-          sumB += b;
-          sumT += t;
-          sumW += w;
+          const g1600 = Math.max(1, Math.round(Number(item.g || 0) * sc1600));
+          const g2200 = Math.max(1, Math.round(Number(item.g || 0) * sc2200));
+          const sumG = g1600 + g2200;
+          const nutr = SWAP_NUTR_PER_G[item.name] || [0, 0, 0, 0];
+          const kcal1600 = Math.round(g1600 * nutr[0]);
+          const kcal2200 = Math.round(g2200 * nutr[0]);
+          const sumKcal = kcal1600 + kcal2200;
 
           return `
             <tr class="border-t border-slate-800/80">
-              <td class="py-1.5 pr-2 text-xs text-slate-200">${esc(item.name)}</td>
-              <td class="py-1.5 px-1.5 text-xs text-slate-300 text-right whitespace-nowrap">${g} g</td>
-              <td class="py-1.5 pl-2 text-xs text-amber-300 font-medium text-right whitespace-nowrap">${kcal} kcal</td>
+              <td class="py-1.5 pr-2 text-xs text-slate-200 align-top">${esc(item.name)}</td>
+              <td class="py-1.5 px-1.5 text-xs text-slate-300 text-right whitespace-nowrap align-top">${g1600} g</td>
+              <td class="py-1.5 px-1.5 text-xs text-slate-300 text-right whitespace-nowrap align-top">${g2200} g</td>
+              <td class="py-1.5 px-1.5 text-xs font-bold text-emerald-300 text-right whitespace-nowrap align-top">${sumG} g</td>
+              <td class="py-1.5 pl-2 text-xs text-amber-300 font-medium text-right whitespace-nowrap align-top">${sumKcal} kcal</td>
             </tr>
           `;
         }).join('');
 
+        const stepsHtml = (rec.steps || []).map((st, sIdx) => `
+          <li class="flex items-start gap-2 text-xs leading-relaxed text-slate-200">
+            <span class="mt-0.5 w-5 h-5 rounded-md border bg-slate-950 text-slate-400 border-slate-700 flex items-center justify-center shrink-0 text-[11px] font-bold">${sIdx + 1}</span>
+            <span class="flex-1">${esc(st)}</span>
+          </li>
+        `).join('');
+
+        const totalKcalBoth = Math.round(m1600.kcal + m2200.kcal);
+        const totalB = m1600.b + m2200.b;
+        const totalT = m1600.t + m2200.t;
+        const totalW = m1600.w + m2200.w;
+
         return `
           <article class="bg-slate-900 border ${isPicked ? 'border-emerald-600/50' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
-            <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="flex items-start justify-between gap-2">
               <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${rec.id}. ${MEAL_LABEL[rec.meal]}</span>
+                  ${tasteBadge}
+                  <span class="text-[11px] text-slate-400">⏱ ${rec.min} min</span>
                   ${isPicked ? `<span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">W Dniu ${state.activeDay + 1}</span>` : ''}
                 </div>
-                <h3 class="text-sm font-bold text-white leading-snug">${esc(rec.name)}</h3>
-                <p class="text-xs text-amber-300 font-semibold">${Math.round(sumKcal)} kcal · B ${fmtNum(sumB)} g · T ${fmtNum(sumT)} g · W ${fmtNum(sumW)} g</p>
-              </div>
-
-              <div class="flex items-center gap-2 shrink-0">
-                <label class="text-[11px] text-slate-400 flex items-center gap-1">
-                  <span>Skala:</span>
-                  <input type="number" step="0.05" min="0.25" max="4" data-shared-scale-id="${rec.id}" value="${sc.toFixed(2)}" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white text-right">
-                </label>
-                <label class="text-[11px] text-slate-400 flex items-center gap-1">
-                  <span>Tara (g):</span>
-                  <input type="number" step="1" min="0" max="2000" data-shared-tare-id="${rec.id}" value="${tare}" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white text-right">
-                </label>
+                <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${esc(rec.name)}</h3>
+                <p class="text-xs text-amber-300 font-semibold">Suma 1600 + 2200: ${totalKcalBoth} kcal · B ${fmtNum(totalB)} g · T ${fmtNum(totalT)} g · W ${fmtNum(totalW)} g</p>
+                <p class="text-[11px] text-slate-400">1600 kcal: ${Math.round(m1600.kcal)} kcal · 2200 kcal: ${Math.round(m2200.kcal)} kcal</p>
               </div>
             </div>
+
+            ${rec.note ? `<p class="text-xs text-slate-300 bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2">💡 ${esc(rec.note)}</p>` : ''}
 
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="text-[11px] text-slate-400 border-b border-slate-800">
                     <th class="pb-1.5 font-medium">Składnik</th>
-                    <th class="pb-1.5 px-1.5 font-medium text-right">Waga netto</th>
+                    <th class="pb-1.5 px-1.5 font-medium text-right">1600</th>
+                    <th class="pb-1.5 px-1.5 font-medium text-right">2200</th>
+                    <th class="pb-1.5 px-1.5 font-medium text-right text-emerald-300">Razem</th>
                     <th class="pb-1.5 pl-2 font-medium text-right">Energia</th>
                   </tr>
                 </thead>
                 <tbody>${rowsHtml}</tbody>
               </table>
+            </div>
+
+            <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
+              <p class="text-xs font-semibold text-slate-200">Przygotowanie:</p>
+              <ol class="space-y-1.5">${stepsHtml}</ol>
             </div>
           </article>
         `;
@@ -3862,10 +3883,9 @@
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-base font-bold text-white">Wspólne przeliczanie i waga (Dzień ${state.activeDay + 1})</h2>
-                <p class="text-xs text-slate-400">Dostosuj skalę porcji lub tarę naczynia dla wybranego dania.</p>
+                <h2 class="text-base font-bold text-white">Wspólnie · 1600 kcal + 2200 kcal (Dzień ${state.activeDay + 1})</h2>
+                <p class="text-xs text-slate-400">Zsumowane gramatury i kalorie z obu wariantów kalorycznych razem z przygotowaniem.</p>
               </div>
-              <button type="button" data-action="reset-shared-scales" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Resetuj skale</button>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -4036,7 +4056,7 @@
         ...(homeShopCount > 0 ? [['homeshop', `Lista z domu (${homeShopCount})`]] : []),
         ['favs', `Ulubione (${state.favs.size})`],
         ['roll', '🎲 Losuj'],
-        ['shared', '⚖️ Waga']
+        ['shared', 'Wspólnie']
       ];
 
       tabsBar.innerHTML = `
