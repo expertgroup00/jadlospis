@@ -4085,6 +4085,7 @@
       const dayKcal = pickedMeals.reduce((sum, r) => sum + recipeMacros(r).kcal, 0);
       const activeDays = plannedDaysCount();
       const isShared = state.tab === 'shared';
+      const isFavs = state.tab === 'favs';
 
       header.innerHTML = `
         <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 sm:p-4">
@@ -4094,7 +4095,7 @@
               <p class="text-xs text-slate-400">Śniadanie + obiad + kolacja · Dzień ${state.activeDay + 1}/3 · zaplanowane dni: <span class="text-emerald-300 font-semibold">${activeDays}</span> · dziś: <span class="text-amber-300 font-semibold">${Math.round(dayKcal)} kcal</span></p>
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-2">
               <div class="inline-flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-xl p-1">
                 ${[1600, 2200].map(k => `
                   <button type="button" data-action="set-kcal" data-kcal="${k}" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${state.kcal === k ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}">
@@ -4104,6 +4105,9 @@
               </div>
               <button type="button" data-action="set-tab" data-tab="shared" class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold leading-none transition ${isShared ? 'bg-emerald-400 text-slate-950 ring-1 ring-emerald-300/60' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">
                 Wspólnie 👥
+              </button>
+              <button type="button" data-action="set-tab" data-tab="favs" aria-label="Ulubione" title="Ulubione" class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold leading-none border transition ${isFavs ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-slate-700 hover:text-white'}">
+                ❤️ (${state.favs.size})
               </button>
             </div>
           </div>
@@ -4117,11 +4121,9 @@
 
       const shopCount = countHomeShoppingItems();
       const tabs = [
-        ['all', `Wszystkie (${RECIPES.filter(r => !state.hidden.has(r.id)).length})`],
         ['s', 'Śniadania'],
         ['o', 'Obiady'],
         ['k', 'Kolacje'],
-        ['favs', `❤️ (${state.favs.size})`],
         ['homeshop', `Lista zakupów${shopCount > 0 ? ` (${shopCount})` : ''}`]
       ];
 
@@ -4130,7 +4132,7 @@
           ${tabs.map(([id, label]) => {
             const active = state.tab === id;
             return `
-              <button type="button" data-action="set-tab" data-tab="${id}" ${id === 'favs' ? 'aria-label="Ulubione"' : ''} class="px-3 py-1.5 rounded-xl text-xs font-semibold border shrink-0 transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'}">
+              <button type="button" data-action="set-tab" data-tab="${id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border shrink-0 transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'}">
                 ${esc(label)}
               </button>
             `;
