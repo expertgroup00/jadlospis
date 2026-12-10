@@ -3217,9 +3217,23 @@
         const m = recipeMacros(rec);
         const barColor = pct === 100 ? 'bg-emerald-400' : (pct >= 70 ? 'bg-amber-500' : 'bg-slate-500');
 
+        const existingMissing = state.homeShop.get(rec.id) || [];
         const missingSummary = missingRows.length === 0
           ? '<span class="text-emerald-300 font-semibold">✓ Masz wszystkie składniki</span>'
-          : `<span class="text-slate-400">Brakuje (${missingRows.length}):</span> <span class="text-slate-200">${missingRows.map(r => esc(r.name)).join(', ')}</span>`;
+          : `<div class="space-y-1">
+              <span class="text-slate-400">Brakuje (${missingRows.length}):</span>
+              <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                ${missingRows.map(r => {
+                  const alreadyOnList = existingMissing.includes(r.homeKey);
+                  return `
+                    <button type="button" data-action="add-single-missing-to-homeshop" data-id="${rec.id}" data-home-key="${esc(r.homeKey)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium border transition ${alreadyOnList ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-200 border-slate-700 hover:border-amber-500/50 hover:text-amber-300'}">
+                      <span>${esc(r.name)}</span>
+                      <span class="font-bold ${alreadyOnList ? 'text-emerald-300' : 'text-amber-300'}">${alreadyOnList ? '✓ Na liście' : '+ Dodaj do listy'}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>`;
 
         const swapHintsHtml = swapHints.length > 0 ? `
           <div class="pt-1 flex flex-wrap items-center gap-1.5">
@@ -3246,7 +3260,7 @@
               <div class="flex items-center gap-1.5 shrink-0">
                 ${missingRows.length > 0 ? `
                   <button type="button" data-action="send-missing-to-homeshop" data-id="${rec.id}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-slate-800 text-amber-300 border border-slate-700 hover:bg-slate-700">
-                    Braki do listy (${missingRows.length})
+                    Dodaj braki (${missingRows.length})
                   </button>
                 ` : ''}
                 <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz danie" class="w-9 h-9 rounded-xl border flex items-center justify-center text-sm font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'}">
@@ -4020,14 +4034,8 @@
                   </button>
                 `).join('')}
               </div>
-              <button type="button" data-action="set-tab" data-tab="shared" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition shadow ${isShared ? 'bg-emerald-400 text-slate-950 ring-2 ring-emerald-300/60' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">
-                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                  <circle cx="9" cy="7" r="4"/>
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                </svg>
-                <span>Wspólnie</span>
+              <button type="button" data-action="set-tab" data-tab="shared" class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold leading-none transition ${isShared ? 'bg-emerald-400 text-slate-950 ring-1 ring-emerald-300/60' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">
+                Wspólnie 👥
               </button>
             </div>
           </div>
@@ -4039,12 +4047,14 @@
       const tabsBar = document.getElementById('tabs-bar');
       if (!tabsBar) return;
 
+      const shopCount = countHomeShoppingItems();
       const tabs = [
         ['all', `Wszystkie (${RECIPES.filter(r => !state.hidden.has(r.id)).length})`],
         ['s', 'Śniadania'],
         ['o', 'Obiady'],
         ['k', 'Kolacje'],
-        ['favs', `❤️ (${state.favs.size})`]
+        ['favs', `❤️ (${state.favs.size})`],
+        ['homeshop', `Lista zakupów${shopCount > 0 ? ` (${shopCount})` : ''}`]
       ];
 
       tabsBar.innerHTML = `
@@ -4129,7 +4139,7 @@
       if (!nav) return;
       const dayPlan = currentDayPlan();
       const pickedCount = ['s', 'o', 'k'].filter(m => Boolean(dayPlan[m])).length;
-      const isPickedActive = state.tab === 'picked' || state.tab === 'homeshop';
+      const isPickedActive = state.tab === 'picked';
 
       const items = [
         { id: 'all', icon: '📖', label: 'Przepisy', badge: '' },
@@ -4606,6 +4616,7 @@
         if (!hk) return;
         if (state.home.has(hk)) state.home.delete(hk);
         else state.home.add(hk);
+        invalidateHomeShopCount();
         saveState();
         renderTabs();
         renderBottomNav();
@@ -4650,7 +4661,33 @@
           state.homeShop.set(id, missing);
           saveHomeShop();
           renderTabs();
-          showToast(`Dodano ${missing.length} braków do listy z domu`);
+          renderMain();
+          showToast(`Dodano ${missing.length} braków do Listy zakupów`);
+        }
+        return;
+      }
+
+      if (action === 'add-single-missing-to-homeshop') {
+        const id = Number(btn.dataset.id);
+        const hk = btn.dataset.homeKey;
+        const rec = BY_ID.get(id);
+        if (!rec || !hk) return;
+        const current = Array.isArray(state.homeShop.get(id)) ? [...state.homeShop.get(id)] : [];
+        if (current.includes(hk)) {
+          const next = current.filter(x => x !== hk);
+          if (next.length) state.homeShop.set(id, next);
+          else state.homeShop.delete(id);
+          saveHomeShop();
+          renderTabs();
+          renderMain();
+          showToast(`Usunięto z Listy zakupów: ${prettyHomeLabel(hk)}`);
+        } else {
+          current.push(hk);
+          state.homeShop.set(id, current);
+          saveHomeShop();
+          renderTabs();
+          renderMain();
+          showToast(`Dodano do Listy zakupów: ${prettyHomeLabel(hk)}`);
         }
         return;
       }
