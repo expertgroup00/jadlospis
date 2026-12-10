@@ -4002,9 +4002,10 @@
       const pickedMeals = ['s', 'o', 'k'].map(m => dayPlan[m] ? BY_ID.get(dayPlan[m]) : null).filter(Boolean);
       const dayKcal = pickedMeals.reduce((sum, r) => sum + recipeMacros(r).kcal, 0);
       const activeDays = plannedDaysCount();
+      const isShared = state.tab === 'shared';
 
       header.innerHTML = `
-        <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 sm:p-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Jadłospis 1+1+1</h1>
@@ -4019,21 +4020,16 @@
                   </button>
                 `).join('')}
               </div>
-              <button type="button" data-action="quick-roll" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow">
-                🎲 Losuj
+              <button type="button" data-action="set-tab" data-tab="shared" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition shadow ${isShared ? 'bg-emerald-400 text-slate-950 ring-2 ring-emerald-300/60' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+                <span>Wspólnie</span>
               </button>
             </div>
-          </div>
-
-          <div class="meal-pills-bar">
-            ${['s', 'o', 'k'].map(meal => {
-              const rec = dayPlan[meal] ? BY_ID.get(dayPlan[meal]) : null;
-              return `
-                <button type="button" data-action="go-meal-tab" data-meal="${meal}" class="px-2.5 py-1 rounded-xl text-[11px] font-medium border shrink-0 transition ${rec ? 'bg-emerald-950/70 text-emerald-200 border-emerald-700/50 hover:border-emerald-500' : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'}">
-                  <span class="font-semibold">${MEAL_LABEL[meal]}:</span> ${rec ? esc(rec.name) : 'brak'}
-                </button>
-              `;
-            }).join('')}
           </div>
         </div>
       `;
@@ -4042,21 +4038,13 @@
     function renderTabs() {
       const tabsBar = document.getElementById('tabs-bar');
       if (!tabsBar) return;
-      const dayPlan = currentDayPlan();
-      const pickedCount = ['s', 'o', 'k'].filter(m => Boolean(dayPlan[m])).length;
-      const homeShopCount = countHomeShoppingItems();
 
       const tabs = [
         ['all', `Wszystkie (${RECIPES.filter(r => !state.hidden.has(r.id)).length})`],
         ['s', 'Śniadania'],
         ['o', 'Obiady'],
         ['k', 'Kolacje'],
-        ['picked', `Wybrane D${state.activeDay + 1} (${pickedCount}/3)`],
-        ['home', `W domu (${state.home.size})`],
-        ...(homeShopCount > 0 ? [['homeshop', `Lista z domu (${homeShopCount})`]] : []),
-        ['favs', `Ulubione (${state.favs.size})`],
-        ['roll', '🎲 Losuj'],
-        ['shared', 'Wspólnie']
+        ['favs', `❤️ (${state.favs.size})`]
       ];
 
       tabsBar.innerHTML = `
@@ -4064,7 +4052,7 @@
           ${tabs.map(([id, label]) => {
             const active = state.tab === id;
             return `
-              <button type="button" data-action="set-tab" data-tab="${id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border shrink-0 transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'}">
+              <button type="button" data-action="set-tab" data-tab="${id}" ${id === 'favs' ? 'aria-label="Ulubione"' : ''} class="px-3 py-1.5 rounded-xl text-xs font-semibold border shrink-0 transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'}">
                 ${esc(label)}
               </button>
             `;
