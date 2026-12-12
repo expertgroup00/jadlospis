@@ -438,6 +438,63 @@
     .meal-pills-bar::-webkit-scrollbar {
       display: none;
     }
+
+    /* Uzupełnione klasy wymiarów, przewijania i układu */
+    .w-5 { width: 1.25rem; }
+    .h-5 { height: 1.25rem; }
+    .h-8 { height: 2rem; }
+    .max-h-24 { max-height: 6rem; }
+    .overflow-y-auto { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .items-stretch { align-items: stretch; }
+    .rounded-md { border-radius: 0.375rem; }
+
+    .space-y-0\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.125rem; }
+    .p-0\.5 { padding: 0.125rem; }
+    .p-1 { padding: 0.25rem; }
+    .pl-1\.5 { padding-left: 0.375rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+    .ml-1\.5 { margin-left: 0.375rem; }
+    .mr-0\.5 { margin-right: 0.125rem; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+
+    .text-lg { font-size: 1.125rem; line-height: 1.5rem; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .leading-none { line-height: 1; }
+
+    /* Uzupełnione kolory tła, obramowań, tekstu i ring */
+    .bg-amber-500\/5 { background-color: rgba(245, 158, 11, 0.05); }
+    .bg-emerald-500\/15 { background-color: rgba(16, 185, 129, 0.15); }
+    .bg-sky-500\/15 { background-color: rgba(14, 165, 233, 0.15); }
+
+    .text-amber-300\/80 { color: rgba(252, 211, 77, 0.8); }
+
+    .border-amber-500\/25 { border-color: rgba(245, 158, 11, 0.25); }
+    .border-amber-500\/50 { border-color: rgba(245, 158, 11, 0.5); }
+    .border-emerald-500\/25 { border-color: rgba(16, 185, 129, 0.25); }
+    .border-emerald-500\/50 { border-color: rgba(16, 185, 129, 0.5); }
+    .border-emerald-500\/60 { border-color: rgba(16, 185, 129, 0.6); }
+
+    .ring-1 { box-shadow: 0 0 0 1px var(--tw-ring-color, rgba(110, 231, 183, 0.6)); }
+    .ring-emerald-300\/60 { --tw-ring-color: rgba(110, 231, 183, 0.6); }
+
+    @media (hover: hover) {
+      .hover\:bg-emerald-500\/25:hover { background-color: rgba(16, 185, 129, 0.25); }
+      .hover\:bg-emerald-500\/30:hover { background-color: rgba(16, 185, 129, 0.3); }
+      .hover\:border-amber-500\/50:hover { border-color: rgba(245, 158, 11, 0.5); }
+      .hover\:border-emerald-500:hover { border-color: #10b981; }
+      .hover\:text-slate-300:hover { color: #cbd5e1; }
+    }
+
+    @media (min-width: 640px) {
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:items-center { align-items: center; }
+      .sm\:p-4 { padding: 1rem; }
+      .sm\:p-5 { padding: 1.25rem; }
+      .sm\:text-base { font-size: 1rem; line-height: 1.4rem; }
+      .sm\:text-lg { font-size: 1.125rem; line-height: 1.5rem; }
+      .sm\:text-xl { font-size: 1.25rem; line-height: 1.65rem; }
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100">
@@ -650,6 +707,7 @@
     ];
 
     const QUICK_SEARCH_CHIPS = ['kurczak', 'indyk', 'skyr', 'twaróg', 'jaja', 'ziemniaki', 'kakao'];
+    const HOME_STAPLE_SET = new Set(HOME_STAPLES);
 
     const DEFAULT_BACKUP_CODE = 'JM1-eyJ2IjoxLCJzIjpudWxsLCJvIjpudWxsLCJrIjpudWxsLCJrY2FsIjoxNjAwLCJmIjoiYWxsIiwibSI6MSwiZCI6W10sImMiOltdfQ';
 
@@ -1925,20 +1983,23 @@
         lockO: false,
         lockK: false,
         sound: true,
-        preview: { s: null, o: null, k: null }
+        preview: { s: null, o: null, k: null },
+        previewSwaps: new Map()
       }
     };
 
     const MAX_KITCHEN_TIMERS = 3;
     const SEARCH_DEBOUNCE_MS = 130;
+    const HASH_SYNC_DEBOUNCE_MS = 400;
     const searchDebounceTimers = { recipe: null, home: null, shared: null };
+    const pendingDestructiveConfirm = new Map();
+    let hashSyncTimer = null;
     let nextTimerSeq = 1;
     let rollTimers = [];
     let kitchenTimerInterval = null;
     let kitchenAlarmInterval = null;
     let silentKeepAliveNode = null;
     let audioCtxFallback = null;
-    let synthInstance = null;
     let _cachedHomeKeys = null;
     let _cachedHomeShopCount = null;
     let wakeLockSentinel = null;
@@ -2002,6 +2063,39 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function normalizeSearchText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/ł/g, 'l')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+    }
+
+    function requireTwoStepConfirm(btn, key, promptMsg) {
+      const now = Date.now();
+      const prev = pendingDestructiveConfirm.get(key);
+      if (prev && now - prev.ts < 3500) {
+        clearTimeout(prev.timer);
+        pendingDestructiveConfirm.delete(key);
+        return true;
+      }
+      if (prev && prev.timer) clearTimeout(prev.timer);
+      const origText = btn.textContent;
+      btn.textContent = 'Na pewno?';
+      btn.classList.add('bg-red-950/60', 'border', 'border-red-700', 'text-red-200');
+      const timer = setTimeout(() => {
+        pendingDestructiveConfirm.delete(key);
+        if (document.body.contains(btn)) {
+          btn.textContent = origText;
+          btn.classList.remove('bg-red-950/60', 'border', 'border-red-700', 'text-red-200');
+        }
+      }, 3500);
+      pendingDestructiveConfirm.set(key, { ts: now, timer });
+      showToast(promptMsg);
+      return false;
     }
 
     function fmtNum(val, dec = 1) {
@@ -2114,7 +2208,11 @@
       } catch (_) {}
     }
 
-    function syncHashBackup() {
+    function flushHashBackup() {
+      if (hashSyncTimer) {
+        clearTimeout(hashSyncTimer);
+        hashSyncTimer = null;
+      }
       try {
         const code = encodeBackupCode();
         if (window.history && typeof window.history.replaceState === 'function') {
@@ -2123,6 +2221,15 @@
           window.location.hash = code;
         }
       } catch (_) {}
+    }
+
+    function syncHashBackup(immediate = false) {
+      if (immediate) {
+        flushHashBackup();
+        return;
+      }
+      if (hashSyncTimer) clearTimeout(hashSyncTimer);
+      hashSyncTimer = setTimeout(flushHashBackup, HASH_SYNC_DEBOUNCE_MS);
     }
 
     function readHashBackup() {
@@ -2482,9 +2589,12 @@
 
     function loadState() {
       const hashCode = readHashBackup();
+      if (hashCode && applyBackupCode(hashCode, { silent: true })) {
+        syncHashBackup(true);
+        return;
+      }
       const raw = getCookie('jadlospis_stan');
       if (!raw) {
-        if (hashCode && applyBackupCode(hashCode, { silent: true })) return;
         applyBackupCode(DEFAULT_BACKUP_CODE, { silent: true });
         return;
       }
@@ -2657,35 +2767,6 @@
       const freq = Math.max(170, Math.min(1320, dynamicPitch));
 
       try {
-        if (window.Tone && typeof Tone.PolySynth === 'function') {
-          if (Tone.context && Tone.context.state !== 'running') {
-            Tone.start().catch(() => {});
-          }
-          if (!synthInstance) {
-            synthInstance = new Tone.PolySynth(Tone.Synth, {
-              oscillator: { type: 'triangle' },
-              envelope: {
-                attack: 0.003,
-                decay: 0.14,
-                sustain: 0.04,
-                release: 0.18
-              }
-            }).toDestination();
-          }
-          synthInstance.volume.value = isStop ? -9 : -17;
-          const now = Tone.now ? Tone.now() : undefined;
-          if (now !== undefined) {
-            if (isStop) {
-              synthInstance.triggerAttackRelease([freq * 0.5, freq, freq * 1.5], '8n', now);
-            } else {
-              synthInstance.triggerAttackRelease([freq, freq * 2], '32n', now);
-            }
-            return;
-          }
-        }
-      } catch (_) {}
-
-      try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         if (!audioCtxFallback) audioCtxFallback = new AC();
@@ -2768,11 +2849,6 @@
     }
 
     function unlockIosAudioAndKeepAlive(keepAlive = false) {
-      try {
-        if (window.Tone && Tone.context && Tone.context.state !== 'running') {
-          Tone.start().catch(() => {});
-        }
-      } catch (_) {}
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
@@ -2953,18 +3029,17 @@
       return { total, directHave, swapHave, effectiveHave, missing, pct, freshKeys };
     }
 
-    function applyHomeSwapsForRecipe(rec) {
-      if (!rec || !Array.isArray(rec.ing) || state.home.size === 0) return false;
-      let changed = false;
+    function computeHomeSwapsForRecipe(rec) {
+      const map = new Map();
+      if (!rec || !Array.isArray(rec.ing) || state.home.size === 0) return map;
       rec.ing.forEach((item, idx) => {
         const key = `${rec.id}:${idx}`;
         const baseHomeKey = normalizeHomeKey(item.name);
         const currentSwap = state.swaps.get(key);
 
         if (state.home.has(baseHomeKey)) {
-          if (currentSwap && !state.home.has(normalizeHomeKey(currentSwap))) {
-            state.swaps.delete(key);
-            changed = true;
+          if (currentSwap && state.home.has(normalizeHomeKey(currentSwap))) {
+            map.set(key, currentSwap);
           }
           return;
         }
@@ -2973,30 +3048,50 @@
         const inHomeOpts = opts.filter(o => state.home.has(normalizeHomeKey(o.name)));
         if (inHomeOpts.length > 0) {
           if (currentSwap && inHomeOpts.some(o => o.name === currentSwap)) {
-            return;
+            map.set(key, currentSwap);
+          } else {
+            const sorted = [...inHomeOpts].sort((a, b) => a.kcalDiff - b.kcalDiff);
+            map.set(key, sorted[0].name);
           }
-          const sorted = [...inHomeOpts].sort((a, b) => a.kcalDiff - b.kcalDiff);
-          state.swaps.set(key, sorted[0].name);
-          changed = true;
         }
       });
-      if (changed) {
-        saveSwaps();
-      }
-      return changed;
+      return map;
     }
 
-    function activeHomeSwapsForRecipe(rec) {
+    function setPreviewSwapsForMeal(meal, rec) {
+      if (!state.roll.previewSwaps) state.roll.previewSwaps = new Map();
+      if (!rec) return;
+      const computed = computeHomeSwapsForRecipe(rec);
+      computed.forEach((val, key) => state.roll.previewSwaps.set(key, val));
+    }
+
+    function previewSwapsForRecipe(rec) {
       if (!rec || !Array.isArray(rec.ing) || state.home.size === 0) return [];
       const list = [];
       rec.ing.forEach((item, idx) => {
         const key = `${rec.id}:${idx}`;
-        const chosen = state.swaps.get(key);
+        const chosen = (state.roll.previewSwaps && state.roll.previewSwaps.get(key)) || state.swaps.get(key);
         if (chosen && chosen !== item.name && state.home.has(normalizeHomeKey(chosen))) {
           list.push({ baseName: item.name, targetName: chosen });
         }
       });
       return list;
+    }
+
+    function commitRollPreviewSwaps(onlyRecipeId = null) {
+      if (!state.roll.previewSwaps || state.roll.previewSwaps.size === 0) return;
+      let changed = false;
+      const targetIds = onlyRecipeId != null
+        ? new Set([Number(onlyRecipeId)])
+        : new Set(['s', 'o', 'k'].map(m => state.roll.preview[m]).filter(Boolean));
+      state.roll.previewSwaps.forEach((targetName, key) => {
+        const recId = Number(key.split(':')[0]);
+        if (targetIds.has(recId) && state.swaps.get(key) !== targetName) {
+          state.swaps.set(key, targetName);
+          changed = true;
+        }
+      });
+      if (changed) saveSwaps();
     }
 
     function effectiveTasteForMeal(meal, tasteOverride = null) {
@@ -3116,11 +3211,12 @@
         k: chosenK ? chosenK.r.id : null
       };
 
+      state.roll.previewSwaps = new Map();
       let swappedCount = 0;
-      [chosenS, chosenO, chosenK].forEach(item => {
+      [['s', chosenS], ['o', chosenO], ['k', chosenK]].forEach(([meal, item]) => {
         if (item && item.r) {
-          applyHomeSwapsForRecipe(item.r);
-          swappedCount += activeHomeSwapsForRecipe(item.r).length;
+          setPreviewSwapsForMeal(meal, item.r);
+          swappedCount += previewSwapsForRecipe(item.r).length;
         }
       });
 
@@ -3176,7 +3272,7 @@
           }
           if (state.roll.preview[meal]) {
             const rec = BY_ID.get(state.roll.preview[meal]);
-            if (rec) applyHomeSwapsForRecipe(rec);
+            if (rec) setPreviewSwapsForMeal(meal, rec);
           }
           return;
         }
@@ -3242,10 +3338,10 @@
             state.roll.preview[slot.meal] = nextId;
             if (nextId && state.roll.useHome && state.home.size > 0) {
               const r = BY_ID.get(nextId);
-              if (r) applyHomeSwapsForRecipe(r);
+              if (r) setPreviewSwapsForMeal(slot.meal, r);
             }
             playTickSound(pitches[slot.meal], false, progress);
-            renderMain();
+            updateRollSlotsOnly();
             scheduleNextTick();
           }, nextDelay);
         };
@@ -3259,15 +3355,17 @@
           state.roll.preview[slot.meal] = finalId;
           if (finalId && state.roll.useHome && state.home.size > 0) {
             const r = BY_ID.get(finalId);
-            if (r) applyHomeSwapsForRecipe(r);
+            if (r) setPreviewSwapsForMeal(slot.meal, r);
           }
           playTickSound(stopNotes[slot.meal], true, 1);
           stoppedCount++;
           if (stoppedCount >= activeSlots.length) {
             state.roll.running = false;
             playStopChord();
+            renderMain();
+          } else {
+            updateRollSlotsOnly();
           }
-          renderMain();
         }, slot.stopMs);
 
         rollTimers.push({
@@ -3583,41 +3681,65 @@
 
     function renderHomeDeptsHtml() {
       const keys = allHomeKeys();
-      const q = state.homeQuery.trim().toLowerCase();
+      const q = normalizeSearchText(state.homeQuery);
       const filteredKeys = q
-        ? keys.filter(k => prettyHomeLabel(k).toLowerCase().includes(q) || k.toLowerCase().includes(q))
+        ? keys.filter(k => normalizeSearchText(prettyHomeLabel(k)).includes(q) || normalizeSearchText(k).includes(q))
         : keys;
 
-      const byDept = DEPT_ORDER.map(dept => ({
-        dept,
-        keys: filteredKeys.filter(k => homeDept(k) === dept)
-      })).filter(g => g.keys.length > 0);
-
-      if (!byDept.length) {
+      if (!filteredKeys.length) {
         return `<p class="text-xs text-slate-400">Brak składników pasujących do wyszukiwania.</p>`;
       }
 
-      return byDept.map(g => {
-        const selectedInDept = g.keys.filter(k => state.home.has(k)).length;
+      const stapleKeys = filteredKeys.filter(k => HOME_STAPLE_SET.has(k));
+      const regularKeys = filteredKeys.filter(k => !HOME_STAPLE_SET.has(k));
+
+      const renderChips = (list) => list.map(k => {
+        const active = state.home.has(k);
         return `
+          <button type="button" data-action="toggle-home-key" data-home-key="${esc(k)}" class="px-2.5 py-1.5 rounded-xl text-xs border transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-semibold' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">
+            ${active ? '✓ ' : ''}${esc(prettyHomeLabel(k))}
+          </button>
+        `;
+      }).join('');
+
+      const sections = [];
+
+      if (stapleKeys.length > 0) {
+        const selectedStaples = stapleKeys.filter(k => state.home.has(k)).length;
+        sections.push(`
+          <div class="bg-amber-500/5 border border-amber-500/25 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-amber-300">🥫 Podstawy w domu</span>
+              <span class="text-amber-300/80">${selectedStaples}/${stapleKeys.length}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${renderChips(stapleKeys)}
+            </div>
+          </div>
+        `);
+      }
+
+      const byDept = DEPT_ORDER.map(dept => ({
+        dept,
+        keys: regularKeys.filter(k => homeDept(k) === dept)
+      })).filter(g => g.keys.length > 0);
+
+      byDept.forEach(g => {
+        const selectedInDept = g.keys.filter(k => state.home.has(k)).length;
+        sections.push(`
           <div class="space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="font-semibold text-slate-200">${esc(g.dept)}</span>
               <span class="text-slate-400">${selectedInDept}/${g.keys.length}</span>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              ${g.keys.map(k => {
-                const active = state.home.has(k);
-                return `
-                  <button type="button" data-action="toggle-home-key" data-home-key="${esc(k)}" class="px-2.5 py-1.5 rounded-xl text-xs border transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-semibold' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">
-                    ${active ? '✓ ' : ''}${esc(prettyHomeLabel(k))}
-                  </button>
-                `;
-              }).join('')}
+              ${renderChips(g.keys)}
             </div>
           </div>
-        `;
-      }).join('');
+        `);
+      });
+
+      return sections.join('');
     }
 
     function updateHomeDeptsResults() {
@@ -3883,7 +4005,7 @@
         return `
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-3">
             <h2 class="text-base font-bold text-white">Lista zakupów (z „W domu”)</h2>
-            <p class="text-xs text-slate-400">Wejdź w zakładkę „W domu” i kliknij „Braki do listy” przy wybranym daniu, aby przenieść brakujące składniki tutaj.</p>
+            <p class="text-xs text-slate-400">Wejdź w zakładkę „W domu” i kliknij „Dodaj braki (N)” przy wybranym daniu, aby przenieść brakujące składniki tutaj.</p>
             <button type="button" data-action="set-tab" data-tab="home" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950">Przejdź do „W domu”</button>
           </div>
         `;
@@ -4123,10 +4245,7 @@
       `;
     }
 
-    function renderRollView() {
-      ensureRollPreview();
-      const dayPlan = currentDayPlan();
-
+    function buildRollSlotsAndTotalsHtml() {
       const slotRowsHtml = ROLL_SLOTS.map(slot => {
         const meal = slot.meal;
         const locked = Boolean(state.roll[slot.lockKey]);
@@ -4136,7 +4255,7 @@
         const tasteTag = rec
           ? (rec.taste === 'sweet' ? '🍯 Na słodko' : '🧂 Na słono')
           : '';
-        const homeSwaps = rec ? activeHomeSwapsForRecipe(rec) : [];
+        const homeSwaps = rec ? previewSwapsForRecipe(rec) : [];
         const hm = rec ? recipeHomeMatch(rec) : null;
 
         return `
@@ -4179,9 +4298,33 @@
         return acc;
       }, { kcal: 0, b: 0, t: 0, w: 0 });
 
+      const lockedCount = ['lockS', 'lockO', 'lockK'].filter(k => Boolean(state.roll[k])).length;
+      const totalsHtml = `
+        <span class="font-semibold text-slate-200">Razem (~${state.kcal} kcal)${lockedCount > 0 ? ` · <span class="text-amber-300">zablokowane: ${lockedCount}/3</span>` : ''}</span>
+        <span class="font-bold text-white">${Math.round(totals.kcal)} kcal · B ${fmtNum(totals.b)} g · T ${fmtNum(totals.t)} g · W ${fmtNum(totals.w)} g</span>
+      `;
+      return { slotRowsHtml, totalsHtml };
+    }
+
+    function updateRollSlotsOnly() {
+      const slotsEl = document.getElementById('roll-slots-container');
+      const totalsEl = document.getElementById('roll-totals-bar');
+      if (!slotsEl || !totalsEl) {
+        renderMain();
+        return;
+      }
+      const { slotRowsHtml, totalsHtml } = buildRollSlotsAndTotalsHtml();
+      slotsEl.innerHTML = slotRowsHtml;
+      totalsEl.innerHTML = totalsHtml;
+    }
+
+    function renderRollView() {
+      ensureRollPreview();
+      const dayPlan = currentDayPlan();
+      const { slotRowsHtml, totalsHtml } = buildRollSlotsAndTotalsHtml();
+
       const hasHomeItems = state.home.size > 0;
       const homeFilterActive = state.roll.useHome && hasHomeItems;
-      const lockedCount = ['lockS', 'lockO', 'lockK'].filter(k => Boolean(state.roll[k])).length;
       const activeDayObj = dayPlan || {};
       const allPreviewInDay = ['s', 'o', 'k'].every(m => state.roll.preview[m] && activeDayObj[m] === state.roll.preview[m]);
 
@@ -4240,11 +4383,10 @@
               </div>
             </div>
 
-            <div class="space-y-2.5">${slotRowsHtml}</div>
+            <div id="roll-slots-container" class="space-y-2.5">${slotRowsHtml}</div>
 
-            <div class="bg-slate-950/90 border border-slate-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="font-semibold text-slate-200">Razem (~${state.kcal} kcal)${lockedCount > 0 ? ` · <span class="text-amber-300">zablokowane: ${lockedCount}/3</span>` : ''}</span>
-              <span class="font-bold text-white">${Math.round(totals.kcal)} kcal · B ${fmtNum(totals.b)} g · T ${fmtNum(totals.t)} g · W ${fmtNum(totals.w)} g</span>
+            <div id="roll-totals-bar" class="bg-slate-950/90 border border-slate-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              ${totalsHtml}
             </div>
 
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-0.5">
@@ -4318,7 +4460,7 @@
     function getSharedFilteredRecipes() {
       const dayPlan = currentDayPlan();
       const pickedIds = new Set(['s', 'o', 'k'].map(m => dayPlan[m]).filter(Boolean));
-      const q = state.sharedSearch.trim().toLowerCase();
+      const q = normalizeSearchText(state.sharedSearch);
 
       const filtered = RECIPES.filter(r => {
         if (state.hidden.has(r.id)) return false;
@@ -4327,8 +4469,8 @@
           if (r.meal !== state.sharedMealFilter) return false;
         }
         if (q) {
-          const inTitle = r.name.toLowerCase().includes(q);
-          const inIng = (r.ing || []).some(i => i.name.toLowerCase().includes(q));
+          const inTitle = normalizeSearchText(r.name).includes(q);
+          const inIng = (r.ing || []).some(i => normalizeSearchText(i.name).includes(q));
           if (!inTitle && !inIng) return false;
         }
         return true;
@@ -4530,9 +4672,13 @@
     }
 
     function getAllRecipesFilteredData() {
-      const q = state.search.trim().toLowerCase();
+      const q = normalizeSearchText(state.search);
       const filtered = RECIPES.filter(rec => {
-        if (state.hidden.has(rec.id)) return false;
+        if (state.tab === 'hidden') {
+          if (!state.hidden.has(rec.id)) return false;
+        } else if (state.hidden.has(rec.id)) {
+          return false;
+        }
         if (state.tab === 's' && rec.meal !== 's') return false;
         if (state.tab === 'o' && rec.meal !== 'o') return false;
         if (state.tab === 'k' && rec.meal !== 'k') return false;
@@ -4543,8 +4689,8 @@
         if (state.prefFilter === 'fast15' && Number(rec.min) > 15) return false;
         if (state.prefFilter === 'noRawMeat' && hasRawMeat(rec)) return false;
         if (q) {
-          const matchName = rec.name.toLowerCase().includes(q);
-          const matchIng = (rec.ing || []).some(i => i.name.toLowerCase().includes(q));
+          const matchName = normalizeSearchText(rec.name).includes(q);
+          const matchIng = (rec.ing || []).some(i => normalizeSearchText(i.name).includes(q));
           if (!matchName && !matchIng) return false;
         }
         return true;
@@ -4625,6 +4771,7 @@
     }
 
     function renderMain() {
+      const prevScrollY = window.scrollY;
       clearSearchDebounces();
       const main = document.getElementById('main-content');
       if (!main) return;
@@ -4634,6 +4781,9 @@
       else if (state.tab === 'roll') main.innerHTML = renderRollView();
       else if (state.tab === 'shared') main.innerHTML = renderSharedScaleView();
       else main.innerHTML = renderAllRecipesView();
+      if (prevScrollY > 0) {
+        window.scrollTo(0, prevScrollY);
+      }
     }
 
     function renderHeader() {
@@ -4685,6 +4835,9 @@
         ['k', 'Kolacje'],
         ['homeshop', `Lista zakupów${shopCount > 0 ? ` (${shopCount})` : ''}`]
       ];
+      if (state.hidden.size > 0 || state.tab === 'hidden') {
+        tabs.push(['hidden', `Ukryte (${state.hidden.size})`]);
+      }
 
       tabsBar.innerHTML = `
         <div class="meal-pills-bar">
@@ -4734,6 +4887,17 @@
                 </button>
               `;
             }).join('')}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="text-[11px] text-slate-400">⏱ Minutnik:</span>
+            ${[3, 5, 10].map(m => `
+              <button type="button" data-action="start-timer" data-sec="${m * 60}" data-label="${esc(rec.name)} (${m} min)" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30">
+                +${m} min
+              </button>
+            `).join('')}
+            <button type="button" data-action="start-custom-timer" data-label="${esc(rec.name)}" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:border-amber-500/50 hover:text-amber-300">
+              + Własny
+            </button>
           </div>
         </div>
       `;
@@ -5007,6 +5171,7 @@
       }
 
       if (action === 'clear-day') {
+        if (!requireTwoStepConfirm(btn, 'clear-day', `Kliknij ponownie, aby wyczyścić Dzień ${state.activeDay + 1}`)) return;
         state.days[state.activeDay] = { s: null, o: null, k: null };
         saveState();
         render();
@@ -5024,6 +5189,9 @@
           showToast(`Usunięto z Dnia ${state.activeDay + 1}`);
         } else {
           dayPlan[meal] = id;
+          if (state.roll.preview[meal] === id) {
+            commitRollPreviewSwaps(id);
+          }
           showToast(`Dodano do Dnia ${state.activeDay + 1}`);
         }
         saveState();
@@ -5071,11 +5239,19 @@
 
       if (action === 'toggle-hidden') {
         const id = Number(btn.dataset.id);
-        if (state.hidden.has(id)) state.hidden.delete(id);
-        else state.hidden.add(id);
+        if (!BY_ID.has(id)) return;
+        if (state.hidden.has(id)) {
+          state.hidden.delete(id);
+          showToast('Przywrócono przepis');
+          if (state.tab === 'hidden' && state.hidden.size === 0) {
+            state.tab = 'all';
+          }
+        } else {
+          state.hidden.add(id);
+          showToast('Ukryto przepis');
+        }
         saveState();
-        renderTabs();
-        renderMain();
+        render();
         return;
       }
 
@@ -5121,6 +5297,22 @@
         const sec = Number(btn.dataset.sec) || 60;
         const lbl = btn.dataset.label || 'Minutnik';
         if (startKitchenTimer(sec, lbl)) {
+          showToast(`Start minutnika: ${fmtClock(sec)}`);
+        }
+        return;
+      }
+
+      if (action === 'start-custom-timer') {
+        const rawMins = window.prompt('Ile minut ustawić na minutniku?', '7');
+        if (rawMins === null) return;
+        const mins = parseFloat(String(rawMins).replace(',', '.'));
+        if (!Number.isFinite(mins) || mins <= 0 || mins > 360) {
+          showToast('Podaj liczbę minut od 1 do 360');
+          return;
+        }
+        const sec = Math.round(mins * 60);
+        const baseLabel = btn.dataset.label || 'Własny minutnik';
+        if (startKitchenTimer(sec, `${baseLabel} (${mins} min)`)) {
           showToast(`Start minutnika: ${fmtClock(sec)}`);
         }
         return;
@@ -5370,7 +5562,9 @@
       }
 
       if (action === 'clear-home') {
+        if (!requireTwoStepConfirm(btn, 'clear-home', 'Kliknij ponownie, aby wyczyścić listę „W domu”')) return;
         state.home.clear();
+        invalidateHomeShopCount();
         saveState();
         renderTabs();
         renderBottomNav();
@@ -5485,6 +5679,7 @@
       }
 
       if (action === 'clear-homeshop') {
+        if (!requireTwoStepConfirm(btn, 'clear-homeshop', 'Kliknij ponownie, aby wyczyścić listę zakupów z „W domu”')) return;
         state.homeShop.clear();
         state.homeShopBought.clear();
         saveHomeShop();
@@ -5590,7 +5785,7 @@
         state.roll.preview[meal] = nextId;
         if (nextId && state.roll.useHome && state.home.size > 0) {
           const r = BY_ID.get(nextId);
-          if (r) applyHomeSwapsForRecipe(r);
+          if (r) setPreviewSwapsForMeal(meal, r);
         }
         playTickSound(587.33, true, 1);
         renderMain();
@@ -5612,6 +5807,7 @@
             added++;
           }
         });
+        commitRollPreviewSwaps();
         saveState();
         renderHeader();
         renderTabs();
@@ -5746,6 +5942,7 @@
       document.addEventListener('visibilitychange', onAppWakeOrInteract);
       window.addEventListener('pageshow', onAppWakeOrInteract);
       window.addEventListener('focus', onAppWakeOrInteract);
+      window.addEventListener('pagehide', flushHashBackup);
       document.addEventListener('touchend', () => {
         if (hasRunningTimer()) {
           unlockIosAudioAndKeepAlive(true);
@@ -5760,6 +5957,9 @@
       loadHomeShopBought();
       bindEvents();
       render();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
     }
 
     init();
