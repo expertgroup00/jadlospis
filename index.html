@@ -2048,6 +2048,7 @@
     ]);
 
     const state = {
+      receiptDraft: null,
       tab: 'all',
       kcal: 1600,
       portions: 1,
@@ -3666,6 +3667,285 @@
       `;
     }
 
+
+    // ===== Wczytywanie paragonu (plik JSON z e-paragonu, np. Biedronka) =====
+    const RECEIPT_EXTRA_KEYS = ['serek almette lekki naturalny', 'serek bieluch naturalny', 'serek śmietankowy delikate'];
+
+    function receiptAscii(str) {
+      return String(str || '')
+        .replace(/ł/g, 'l').replace(/Ł/g, 'L')
+        .normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .toLowerCase();
+    }
+
+    // "PulpetyKaszaNS420g       C" -> "Pulpety Kasza NS 420 g"
+    function receiptSpaced(name) {
+      return String(name || '')
+        .replace(/\s+/g, ' ').trim()
+        .replace(/\s[A-G]$/, '')
+        .replace(/([a-ząćęłńóśźż])([A-ZĄĆĘŁŃÓŚŹŻ])/g, '$1 $2')
+        .replace(/([A-Za-ząćęłńóśźż])(\d)/g, '$1 $2')
+        .replace(/(\d)([A-Za-ząćęłńóśźż])/g, '$1 $2')
+        .replace(/\s+/g, ' ').trim();
+    }
+
+    // wersja do wyświetlania: bez litery PTU na końcu, cyfry i jednostki oddzielone spacją
+    function receiptDisplay(name) {
+      return String(name || '')
+        .replace(/\s+/g, ' ').trim()
+        .replace(/\s[A-G]$/, '')
+        .replace(/([A-Za-ząćęłńóśźż])(\d)/g, '$1 $2')
+        .replace(/(\d)([A-Za-ząćęłńóśźż])/g, '$1 $2')
+        .replace(/\s+/g, ' ').trim();
+    }
+
+    function receiptWeight(text) {
+      const t = receiptAscii(text).replace(/,/g, '.');
+      let m = t.match(/(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);
+      let count = 1, val, unit;
+      if (m) { count = Number(m[1]); val = parseFloat(m[2]); unit = m[3]; }
+      else {
+        m = t.match(/(\d+(?:\.\d+)?)\s*(kg|g|dag|ml|l)\b/);
+        if (!m) return null;
+        val = parseFloat(m[1]); unit = m[2];
+      }
+      let grams = val * count;
+      if (unit === 'kg' || unit === 'l') grams *= 1000;
+      if (unit === 'dag') grams *= 10;
+      return { count, val, unit, grams: Math.round(grams) };
+    }
+
+    const RECEIPT_EXCLUDE = /mleczko|kokos|mleko (roslin|ryz|owsian|migdal|sojow|skondens|zageszcz|w proszku)|napoj|sok\b|lody|baton|ciastk|czekolad|batonik|chipsy|paluszk|wafle|karma|\bkot|\bpies/;
+    const RECEIPT_RULES = [
+      [/szynk|wedlin|poledwic|kabanos|parowk|kielbas/, (t) => /indyk/.test(t) ? 'szynka z piersi indyka' : (/kurczak/.test(t) ? 'szynka z piersi kurczaka' : null)],
+      [/(piers|filet)[^a-z]*(z )?indyk|indyk[^a-z]*(piers|filet)|\bindyk\b/, 'pierś z indyka surowa'],
+      [/(piers|filet)[^a-z]*(z )?kurczak|kurczak[^a-z]*(piers|filet)/, 'pierś z kurczaka surowa'],
+      [/bialko jaj/, 'białko jaja kurzego'],
+      [/\bjaj(a|ka|ek|ko)\b/, 'jaja kurze'],
+      [/skyr/, 'skyr naturalny'],
+      [/twarog|twarozek/, 'twaróg chudy'],
+      [/jogurt/, (t) => /truskaw|malin|brzoskw|owoc|wanil|czekol|mango|borowk|pitny|waniliow/.test(t) ? null : 'jogurt naturalny 2%'],
+      [/mozzarella/, 'mozzarella light'],
+      [/parmezan|grana padano/, 'parmezan'],
+      [/almette/, 'serek almette lekki naturalny'],
+      [/bieluch/, (t) => /lekki/.test(t) ? 'serek bieluch naturalny lekki' : 'serek bieluch naturalny'],
+      [/delikate/, 'serek śmietankowy delikate'],
+      [/\bser\b.*(zolty|gouda|edam|ementaler|cheddar|tylzycki|salami)|gouda|edamski|ementaler|cheddar/, 'ser żółty'],
+      [/\bmaslo\b|maslo (extra|mleczne|klarowane)/, (t) => /maslank|orzech|kakaow|shea|czosnk|ziol/.test(t) ? null : 'masło 82%'],
+      [/\bmleko\b/, 'mleko 1,5%'],
+      [/chleb.*tost|tost.*chleb|\btost\b|chleb tostowy/, 'chleb tostowy pełnoziarnisty'],
+      [/chleb.*(zytni|razow|zakwas|baltonowski|wiejski)|zytni/, 'chleb żytni na zakwasie'],
+      [/bulk.*orkisz|orkisz.*bulk/, 'bułka orkiszowa'],
+      [/grahamk|bulka graham/, 'grahamka'],
+      [/bajgiel/, 'bajgiel pszenny'],
+      [/tortilla|tortille|placki pszenne/, 'tortilla pszenna pełnoziarnista'],
+      [/platki (owsiane|gorskie)|owsiane platki/, 'płatki owsiane górskie'],
+      [/\bmaka\b.*(pszenn|tortow|krupczat|wroclaw|poznansk|lux)|\bmaka\b/, 'mąka pszenna typ 500'],
+      [/gnocchi/, 'gnocchi ziemniaczane (świeże)'],
+      [/makaron|spaghetti|penne|fusilli|farfalle|tagliatelle|kokardk|swider|rurki|nitki|lasagne|zacierk/, 'makaron (dowolny)'],
+      [/\bryz\b|ryz (bialy|basmati|jasmin|parabol|brazow|dlugoziarn)/, 'ryż (dowolny)'],
+      [/oliwa|olej (rzepak|slonecz|z awokado|kokos|ryzowy)|\bolej\b|awokado olej/, 'tłuszcz na patelnię'],
+      [/kakao/, 'kakao naturalne'],
+      [/musztard/, 'musztarda stołowa'],
+      [/orzech(y)? wloski|wloskie orzech/, 'orzechy włoskie'],
+      [/migdal/, 'migdały'],
+      [/pestki dyni/, 'pestki dyni'],
+      [/passata|przecier pomidor/, 'passata pomidorowa'],
+      [/pomidork|pomidor.*koktajl|koktajl.*pomidor|cherry/, 'pomidorki koktajlowe'],
+      [/pomidor/, (t) => /suszon|koncentrat|puree|w puszce|w sosie|sok/.test(t) ? null : 'pomidor'],
+      [/banan/, 'banan'],
+      [/borowk/, 'borówki amerykańskie'],
+      [/\bmalin/, 'maliny'],
+      [/jablk/, 'jabłko'],
+      [/gruszk/, 'gruszka'],
+      [/brokul/, 'brokuł'],
+      [/burak|buraczk/, 'burak gotowany'],
+      [/cukini/, 'cukinia'],
+      [/kapusta pekinska|pekinsk/, 'kapusta pekińska'],
+      [/marchew|marchewk/, 'marchewka'],
+      [/kiszon.*ogor|ogor.*kiszon|ogorki kiszone|korniszon/, 'ogórek kiszony'],
+      [/ogor/, 'ogórek zielony'],
+      [/papryk/, 'papryka czerwona'],
+      [/pieczark/, 'pieczarki'],
+      [/rukol/, 'rukola'],
+      [/rzodkiew/, 'rzodkiewka'],
+      [/szpinak/, 'szpinak świeży'],
+      [/ziemniak/, 'ziemniaki obrane surowe']
+    ];
+
+    function receiptAliasKey(text) {
+      return receiptAscii(text).replace(/\d+([.,]\d+)?\s*(kg|g|dag|ml|l|szt)?/g, ' ').replace(/[^a-z]+/g, ' ').trim();
+    }
+    function loadReceiptAliases() {
+      try { return JSON.parse(localStorage.getItem('jadlospis_receipt_alias') || '{}') || {}; } catch (_) { return {}; }
+    }
+    function saveReceiptAliases(map) {
+      try { localStorage.setItem('jadlospis_receipt_alias', JSON.stringify(map)); } catch (_) {}
+    }
+
+    function matchReceiptItem(name) {
+      const spaced = receiptSpaced(name);
+      const t = receiptAscii(spaced);
+      const aliases = loadReceiptAliases();
+      const ak = receiptAliasKey(spaced);
+      if (ak && Object.prototype.hasOwnProperty.call(aliases, ak)) return aliases[ak] || null;
+      if (RECEIPT_EXCLUDE.test(t)) return null;
+      for (const [re, target] of RECEIPT_RULES) {
+        if (re.test(t)) {
+          const key = typeof target === 'function' ? target(t) : target;
+          if (key) return key;
+          if (typeof target === 'function') return null;
+        }
+      }
+      return null;
+    }
+
+    function receiptLinesFromJson(obj) {
+      const lines = [];
+      const body = obj && Array.isArray(obj.body) ? obj.body : [];
+      body.forEach(b => {
+        const sl = b && b.sellLine;
+        if (sl && sl.name) {
+          lines.push({ name: String(sl.name), quantity: parseFloat(String(sl.quantity).replace(',', '.')) || 1, storno: Boolean(sl.isStorno) });
+        }
+      });
+      if (!lines.length && obj && typeof obj.data === 'string') {
+        try {
+          const part = obj.data.split('.')[1] || '';
+          const json = decodeURIComponent(escape(atob(part.replace(/-/g, '+').replace(/_/g, '/'))));
+          const pl = JSON.parse(json);
+          const poz = pl && pl.dokument && pl.dokument.paragon && pl.dokument.paragon.pozycja;
+          (poz || []).forEach(p => {
+            const tw = p && p.towar;
+            if (tw && tw.nazwa) lines.push({ name: String(tw.nazwa), quantity: parseFloat(String(tw.ilosc).replace(',', '.')) || 1, storno: false });
+          });
+        } catch (_) {}
+      }
+      return lines;
+    }
+
+    function buildReceiptDraftItems(lines) {
+      const merged = new Map();
+      lines.forEach(l => {
+        const key = receiptSpaced(l.name);
+        const prev = merged.get(key) || { name: key, src: l.name, qty: 0 };
+        prev.qty += l.storno ? -l.quantity : l.quantity;
+        merged.set(key, prev);
+      });
+      const items = [];
+      merged.forEach(v => {
+        if (v.qty <= 0) return;
+        const w = receiptWeight(v.name);
+        const pack = receiptAscii(v.name).match(/(\d+)\s*szt\b/);
+        let label = '';
+        if (!w && pack) {
+          label = Number.isInteger(v.qty) && v.qty > 1 ? `${v.qty} × ${pack[1]} szt.` : `${pack[1]} szt.`;
+        } else if (w) {
+          const per = `${String(w.val).replace('.', ',')} ${w.unit}`;
+          const qty = Number.isInteger(v.qty) ? v.qty : null;
+          label = w.count > 1 ? `${w.count} × ${per}` : per;
+          if (qty && qty > 1) label = `${qty} × ${label}`;
+          else if (w.count === 1 && qty === 1) label = '';
+        } else if (!Number.isInteger(v.qty)) {
+          label = `${String(v.qty).replace('.', ',')} kg`;
+        } else if (v.qty > 1) {
+          label = `${v.qty} szt.`;
+        }
+        const key = matchReceiptItem(v.name);
+        items.push({ name: receiptDisplay(v.src || v.name), spaced: v.name, label, key, checked: Boolean(key), manual: false });
+      });
+      items.sort((a, b) => (b.key ? 1 : 0) - (a.key ? 1 : 0));
+      return items;
+    }
+
+    function renderReceiptPanel() {
+      const d = state.receiptDraft;
+      if (!d) return '';
+      const options = Array.from(new Set(allHomeKeys().concat(RECEIPT_EXTRA_KEYS))).sort((a, b) => a.localeCompare(b, 'pl'));
+      const rows = d.items.map((it, i) => `
+        <div class="flex items-start gap-2 p-2 rounded-xl border ${it.checked ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-slate-800 bg-slate-950'}">
+          <button type="button" data-action="receipt-toggle" data-i="${i}" ${it.key ? '' : 'disabled'} aria-label="Zaznacz" class="mt-0.5 w-6 h-6 shrink-0 rounded-md border text-xs font-bold ${it.checked ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'border-slate-600 text-slate-500'} ${it.key ? '' : 'opacity-40'}">${it.checked ? '✓' : ''}</button>
+          <div class="min-w-0 flex-1 space-y-1">
+            <p class="text-xs font-semibold text-slate-100 break-words">${esc(it.name)}${it.label ? ` <span class="font-normal text-slate-400">· ${esc(it.label)}</span>` : ''}</p>
+            <select data-receipt-select="${i}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+              <option value="">— nie dodawaj —</option>
+              ${options.map(k => `<option value="${esc(k)}" ${it.key === k ? 'selected' : ''}>${esc(prettyHomeLabel(k))}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      `).join('');
+      const n = d.items.filter(it => it.checked && it.key).length;
+      return `
+        <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">🧾 Paragon (${d.items.length} pozycji)</h2>
+              <p class="text-xs text-slate-400">Sprawdź dopasowanie. Pozycje, których aplikacja nie rozpoznała, możesz przypisać ręcznie albo pominąć. Zapamiętam Twój wybór na następny raz.</p>
+            </div>
+            <button type="button" data-action="receipt-cancel" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white">✕</button>
+          </div>
+          <div class="space-y-1.5">${rows || '<p class="text-xs text-slate-400">Nie znaleziono pozycji na paragonie.</p>'}</div>
+          <button type="button" data-action="receipt-add" ${n ? '' : 'disabled'} class="w-full px-4 py-2.5 rounded-xl text-sm font-bold ${n ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-500'}">
+            Dodaj do „W domu” (${n})
+          </button>
+        </div>
+      `;
+    }
+
+    function handleReceiptFiles(files) {
+      const list = Array.from(files || []);
+      if (!list.length) return;
+      let pending = list.length;
+      let allLines = [];
+      const names = [];
+      let failed = 0;
+      list.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const lines = receiptLinesFromJson(JSON.parse(String(reader.result || '')));
+            if (lines.length) { allLines = allLines.concat(lines); names.push(file.name); } else { failed++; }
+          } catch (_) { failed++; }
+          if (--pending === 0) finishReceiptImport(allLines, names, failed);
+        };
+        reader.onerror = () => { failed++; if (--pending === 0) finishReceiptImport(allLines, names, failed); };
+        reader.readAsText(file);
+      });
+    }
+
+    function finishReceiptImport(lines, names, failed) {
+      if (!lines.length) {
+        showToast('Nie rozpoznano paragonu. Użyj pliku „Paragon fiskalny .JSON”');
+        return;
+      }
+      state.receiptDraft = { files: names, items: buildReceiptDraftItems(lines) };
+      renderMain();
+      showToast(failed ? `Wczytano paragon (${failed} plik(i) pominięto)` : 'Wczytano paragon');
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
+    }
+
+    function applyReceiptDraft() {
+      const d = state.receiptDraft;
+      if (!d) return;
+      const aliases = loadReceiptAliases();
+      let added = 0;
+      d.items.forEach(it => {
+        const ak = receiptAliasKey(it.spaced || it.name);
+        if (it.manual && ak) aliases[ak] = it.key || '';
+        if (it.checked && it.key) {
+          if (!state.home.has(it.key)) added++;
+          state.home.add(it.key);
+        }
+      });
+      saveReceiptAliases(aliases);
+      state.receiptDraft = null;
+      saveState();
+      renderTabs();
+      renderBottomNav();
+      renderMain();
+      showToast(added ? `Dodano do „W domu”: ${added}` : 'Wszystko już było w „W domu”');
+    }
+
     function renderHomeView() {
       const keys = allHomeKeys();
       const q = state.homeQuery.trim().toLowerCase();
@@ -3800,6 +4080,7 @@
 
       return `
         <div class="space-y-4">
+          ${renderReceiptPanel()}
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -3807,6 +4088,10 @@
                 <p class="text-xs text-slate-400">Zaznacz produkty z lodówki i szafek — ułożymy przepisy od najlepiej dopasowanych.</p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
+                <label class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 cursor-pointer">
+                  🧾 Wczytaj paragon
+                  <input type="file" id="receipt-file-input" accept=".json,application/json,text/plain" multiple class="hidden">
+                </label>
                 ${state.home.size > 0 ? `
                   <button type="button" data-action="smart-roll-from-home" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400 transition">
                     🎲 Ułóż dzień z zapasów
@@ -3823,7 +4108,7 @@
 
             <div class="relative">
               <input type="search" id="home-search-input" value="${esc(state.homeQuery)}" placeholder="Szukaj składnika w domu..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500/60">
-              ${state.homeQuery ? `<button type="button" data-action="clear-home-query" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}
+              <span id="home-clear-slot">${state.homeQuery ? `<button type="button" data-action="clear-home-query" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}</span>
             </div>
 
             <div id="home-depts-results" class="space-y-3">
@@ -3851,7 +4136,7 @@
             </div>
           </div>
 
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div id="home-matched-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-base font-bold text-white">Dopasowane przepisy (${scoredRecipes.length})</h2>
               <span class="text-xs text-slate-400">Sortowane wg % składników w domu</span>
@@ -4575,7 +4860,7 @@
             <input type="search" id="shared-search-input" value="${esc(state.sharedSearch)}" placeholder="Szukaj przepisu lub składnika..." class="shared-input">
           </div>
 
-          <div class="space-y-3">${listHtml}</div>
+          <div id="shared-results" class="space-y-3">${listHtml}</div>
         </div>
       `;
     }
@@ -4638,33 +4923,63 @@
                   <button type="button" data-action="set-filter" data-filter="${val}" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.filter === val ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>
                 `).join('')}
               </div>
-              <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200">${filtered.length}</strong></span>
+              <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200" id="recipe-count">${filtered.length}</strong></span>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">${prefChipsHtml}</div>
 
             <div class="relative">
               <input type="search" id="recipe-search-input" value="${esc(state.search)}" placeholder="Szukaj dania lub składnika (np. kurczak, skyr, owsianka)..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500/60">
-              ${state.search ? `<button type="button" data-action="clear-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}
+              <span id="recipe-clear-slot">${state.search ? `<button type="button" data-action="clear-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}</span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5">${quickChipsHtml}</div>
+            <div id="recipe-quick-chips" class="flex flex-wrap items-center gap-1.5">${quickChipsHtml}</div>
           </div>
 
-          <div class="space-y-3">${cardsHtml}</div>
+          <div id="recipe-results" class="space-y-3">${cardsHtml}</div>
         </div>
       `;
+    }
+
+    function buildMainHtml() {
+      if (state.tab === 'picked') return renderPickedView();
+      if (state.tab === 'home') return renderHomeView();
+      if (state.tab === 'homeshop') return renderHomeShopView();
+      if (state.tab === 'roll') return renderRollView();
+      if (state.tab === 'shared') return renderSharedScaleView();
+      return renderAllRecipesView();
     }
 
     function renderMain() {
       const main = document.getElementById('main-content');
       if (!main) return;
-      if (state.tab === 'picked') main.innerHTML = renderPickedView();
-      else if (state.tab === 'home') main.innerHTML = renderHomeView();
-      else if (state.tab === 'homeshop') main.innerHTML = renderHomeShopView();
-      else if (state.tab === 'roll') main.innerHTML = renderRollView();
-      else if (state.tab === 'shared') main.innerHTML = renderSharedScaleView();
-      else main.innerHTML = renderAllRecipesView();
+      main.innerHTML = buildMainHtml();
+    }
+
+    // Podczas pisania w wyszukiwarce odświeżamy tylko wyniki, a pole tekstowe zostaje nietknięte
+    // (dzięki temu klawiatura na telefonie się nie zamyka i nic się nie przycina).
+    function renderSearchResults(patchIds) {
+      const main = document.getElementById('main-content');
+      if (!main) return;
+      const tpl = document.createElement('template');
+      tpl.innerHTML = buildMainHtml();
+      const pairs = [];
+      for (const id of patchIds) {
+        const live = document.getElementById(id);
+        const fresh = tpl.content.getElementById(id);
+        if (!live || !fresh) { renderMain(); return; }
+        pairs.push([live, fresh]);
+      }
+      pairs.forEach(([live, fresh]) => { live.innerHTML = fresh.innerHTML; });
+    }
+
+    let searchRenderTimer = null;
+    function scheduleSearchRender(patchIds) {
+      if (searchRenderTimer) clearTimeout(searchRenderTimer);
+      searchRenderTimer = setTimeout(() => {
+        searchRenderTimer = null;
+        renderSearchResults(patchIds);
+      }, 180);
     }
 
     function renderHeader() {
@@ -5370,6 +5685,21 @@
         return;
       }
 
+      if (action === 'receipt-toggle') {
+        const it = state.receiptDraft && state.receiptDraft.items[Number(btn.dataset.i)];
+        if (it && it.key) { it.checked = !it.checked; renderMain(); }
+        return;
+      }
+      if (action === 'receipt-cancel') {
+        state.receiptDraft = null;
+        renderMain();
+        return;
+      }
+      if (action === 'receipt-add') {
+        applyReceiptDraft();
+        return;
+      }
+
       if (action === 'clear-home') {
         state.home.clear();
         saveState();
@@ -5637,34 +5967,19 @@
 
         if (target.id === 'recipe-search-input') {
           state.search = target.value;
-          renderMain();
-          const restored = document.getElementById('recipe-search-input');
-          if (restored) {
-            restored.focus();
-            try { restored.setSelectionRange(restored.value.length, restored.value.length); } catch (_) {}
-          }
+          scheduleSearchRender(['recipe-results', 'recipe-count', 'recipe-clear-slot', 'recipe-quick-chips']);
           return;
         }
 
         if (target.id === 'home-search-input') {
           state.homeQuery = target.value;
-          renderMain();
-          const restored = document.getElementById('home-search-input');
-          if (restored) {
-            restored.focus();
-            try { restored.setSelectionRange(restored.value.length, restored.value.length); } catch (_) {}
-          }
+          scheduleSearchRender(['home-depts-results', 'home-clear-slot', 'home-matched-card']);
           return;
         }
 
         if (target.id === 'shared-search-input') {
           state.sharedSearch = target.value;
-          renderMain();
-          const restored = document.getElementById('shared-search-input');
-          if (restored) {
-            restored.focus();
-            try { restored.setSelectionRange(restored.value.length, restored.value.length); } catch (_) {}
-          }
+          scheduleSearchRender(['shared-results']);
           return;
         }
 
@@ -5672,6 +5987,21 @@
 
       document.addEventListener('change', (e) => {
         const target = e.target;
+        if (target && target.id === 'receipt-file-input' && target.files && target.files.length) {
+          handleReceiptFiles(target.files);
+          try { target.value = ''; } catch (_) {}
+          return;
+        }
+        if (target && target.dataset && target.dataset.receiptSelect !== undefined && state.receiptDraft) {
+          const it = state.receiptDraft.items[Number(target.dataset.receiptSelect)];
+          if (it) {
+            it.key = target.value || null;
+            it.checked = Boolean(it.key);
+            it.manual = true;
+            renderMain();
+          }
+          return;
+        }
         if (target && target.id === 'import-json-input' && target.files && target.files[0]) {
           const file = target.files[0];
           const reader = new FileReader();
