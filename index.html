@@ -2117,6 +2117,7 @@
         { s: null, o: null, k: null }
       ],
       home: new Set(),
+      stock: {},
       bought: new Set(),
       separateHomeShop: false,
       homeQuery: '',
@@ -2528,6 +2529,7 @@
         days: state.days,
         picked: day0,
         home: Array.from(state.home),
+        stock: state.stock,
         bought: Array.from(state.bought),
         separateHomeShop: state.separateHomeShop,
         favs: Array.from(state.favs),
@@ -2590,6 +2592,7 @@
         p: portionMult(),
         f: state.filter,
         d: Array.from(state.home),
+        sk: state.stock,
         c: Array.from(state.bought),
         sw: swapsObj,
         hs: homeShopObj,
@@ -2654,6 +2657,7 @@
         state.activeDay = [0, 1, 2].includes(Number(parsed.ad)) ? Number(parsed.ad) : 0;
 
         state.home = new Set(Array.isArray(parsed.d) ? parsed.d.filter(x => typeof x === 'string' && x) : []);
+        state.stock = sanitizeStock(parsed.sk);
         state.bought = new Set(Array.isArray(parsed.c) ? parsed.c.filter(x => typeof x === 'string' && x) : []);
         state.favs = new Set(Array.isArray(parsed.fav) ? parsed.fav.filter(x => BY_ID.has(Number(x))).map(Number) : []);
         state.hidden = new Set(Array.isArray(parsed.hid) ? parsed.hid.filter(x => BY_ID.has(Number(x))).map(Number) : []);
@@ -2733,6 +2737,7 @@
         if (Array.isArray(parsed.home)) {
           state.home = new Set(parsed.home.filter(x => typeof x === 'string' && x));
         }
+        state.stock = sanitizeStock(parsed.stock);
         if (Array.isArray(parsed.bought)) {
           state.bought = new Set(parsed.bought.filter(x => typeof x === 'string' && x));
         }
@@ -3722,6 +3727,44 @@
 
 
     // ===== Wczytywanie paragonu (plik JSON z e-paragonu, np. Biedronka) =====
+    // ===== Zapasy w gramach (spiżarnia z ilościami) =====
+    const PIECE_G = {
+      'jaja kurze': 55, 'białko jaja kurzego': 33, 'banan': 120, 'jabłko': 180, 'gruszka': 170,
+      'pomidor': 120, 'papryka czerwona': 200, 'ogórek zielony': 250, 'ogórek kiszony': 80,
+      'marchewka': 80, 'cukinia': 300, 'brokuł': 350, 'burak gotowany': 100, 'rzodkiewka': 15,
+      'bułka orkiszowa': 62, 'grahamka': 70, 'bajgiel pszenny': 80,
+      'tortilla pszenna pełnoziarnista': 62, 'chleb tostowy pełnoziarnisty': 30
+    };
+    function stockOf(k) {
+      const v = state.stock && state.stock[k];
+      return typeof v === 'number' && v > 0 ? v : 0;
+    }
+    function fmtStock(g) {
+      g = Math.round(g);
+      if (g >= 1000) return `${String(Math.round(g / 10) / 100).replace('.', ',')} kg`;
+      return `${g} g`;
+    }
+    function sanitizeStock(obj) {
+      const out = {};
+      if (obj && typeof obj === 'object') {
+        Object.keys(obj).forEach(k => {
+          const v = Number(obj[k]);
+          if (k && isFinite(v) && v > 0) out[k] = Math.min(Math.round(v), 100000);
+        });
+      }
+      return out;
+    }
+    // Szacuje ilość (g) z pozycji paragonu: waga w nazwie × liczba opakowań, opakowanie "N szt." albo sztuki.
+    function estimateReceiptGrams(it) {
+      const q = it.qty > 0 ? it.qty : 1;
+      const qInt = Number.isInteger(q);
+      if (it.wGrams) return Math.round(it.wGrams * (qInt ? q : 1));
+      const pg = it.key ? PIECE_G[it.key] : 0;
+      if (it.pack) return pg ? Math.round(it.pack * pg * (qInt ? q : 1)) : 0;
+      if (!qInt) return Math.round(q * 1000);
+      return pg ? Math.round(q * pg) : 0;
+    }
+
     const RECEIPT_EXTRA_KEYS = ['serek almette lekki naturalny', 'serek bieluch naturalny', 'serek śmietankowy delikate'];
 
     function receiptAscii(str) {
@@ -3959,7 +4002,10 @@
           label = `${v.qty} szt.`;
         }
         const key = matchReceiptItem(v.name);
-        items.push({ name: receiptDisplay(v.src || v.name), spaced: v.name, label, key, checked: Boolean(key), manual: false });
+        const draft = { name: receiptDisplay(v.src || v.name), spaced: v.name, label, key, checked: Boolean(key), manual: false,
+          qty: v.qty, wGrams: w ? w.grams : 0, pack: pack ? Number(pack[1]) : 0, gEdited: false };
+        draft.grams = estimateReceiptGrams(draft);
+        items.push(draft);
       });
       items.sort((a, b) => (b.key ? 1 : 0) - (a.key ? 1 : 0));
       return items;
@@ -4194,6 +4240,9 @@
               <option value="">— nie dodawaj —</option>
               ${options.map(k => `<option value="${esc(k)}" ${it.key === k ? 'selected' : ''}>${esc(prettyHomeLabel(k))}</option>`).join('')}
             </select>
+            ${it.key ? `<label class="flex items-center gap-2 text-[11px] text-slate-400">Ilość do spiżarni (g):
+              <input type="number" inputmode="numeric" min="0" step="10" data-receipt-grams="${i}" value="${it.grams || ''}" placeholder="nieznana" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+            </label>` : ''}
           </div>
         </div>
       `).join('');
@@ -4208,6 +4257,7 @@
             <button type="button" data-action="receipt-cancel" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white">✕</button>
           </div>
           <div class="space-y-1.5">${rows || '<p class="text-xs text-slate-400">Nie znaleziono pozycji na paragonie.</p>'}</div>
+          <p class="text-[11px] text-slate-500">Podaną ilość dodam do zapasu. Po „Zjedzone” odejmę ilość z przepisu. Puste pole = bez liczenia ilości.</p>
           <button type="button" data-action="receipt-add" ${n ? '' : 'disabled'} class="w-full px-4 py-2.5 rounded-xl text-sm font-bold ${n ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-500'}">
             Dodaj do „W domu” (${n})
           </button>
@@ -4252,12 +4302,15 @@
       if (!d) return;
       const aliases = loadReceiptAliases();
       let added = 0;
+      let tracked = 0;
       d.items.forEach(it => {
         const ak = receiptAliasKey(it.spaced || it.name);
         if (it.manual && ak) aliases[ak] = it.key || '';
         if (it.checked && it.key) {
           if (!state.home.has(it.key)) added++;
           state.home.add(it.key);
+          const g = Math.round(Number(it.grams) || 0);
+          if (g > 0) { state.stock[it.key] = Math.min(100000, stockOf(it.key) + g); tracked++; }
         }
       });
       saveReceiptAliases(aliases);
@@ -4266,7 +4319,8 @@
       renderTabs();
       renderBottomNav();
       renderMain();
-      showToast(added ? `Dodano do „W domu”: ${added}` : 'Wszystko już było w „W domu”');
+      invalidateHomeShopCount();
+      showToast((added ? `Dodano do „W domu”: ${added}` : 'Wszystko już było w „W domu”') + (tracked ? ` · ilości: ${tracked}` : ''));
     }
 
     function renderHomeView() {
@@ -4406,6 +4460,25 @@
           ${renderReceiptBusyPanel()}
           ${renderReceiptPastePanel()}
           ${renderReceiptPanel()}
+          ${Object.keys(state.stock).filter(k => state.home.has(k)).length ? `
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+              <div>
+                <h2 class="text-base font-bold text-white">📦 Zapasy (ilości)</h2>
+                <p class="text-xs text-slate-400">Po „Zjedzone” odejmuję ilość z przepisu. Możesz poprawić ilość ręcznie, 0 = brak.</p>
+              </div>
+              <div class="space-y-1.5">
+                ${Object.keys(state.stock).filter(k => state.home.has(k)).sort((a, b) => a.localeCompare(b, 'pl')).map(k => `
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="text-slate-200 min-w-0 truncate">${esc(prettyHomeLabel(k))}</span>
+                    <span class="flex items-center gap-1 shrink-0">
+                      <input type="number" inputmode="numeric" min="0" step="10" data-stock-input="${esc(k)}" value="${state.stock[k]}" class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 text-right">
+                      <span class="text-slate-500">g</span>
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -4673,8 +4746,12 @@
           ? `<button type="button" data-action="toggle-swap" data-swap-key="${esc(r.key)}" class="ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border transition ${r.isSwapped ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-800/80 text-amber-300 border-slate-700 hover:border-amber-500/50'}">${r.isSwapped ? '🔁 Zmieniono' : '🔁 Zamień'}</button>`
           : '';
 
+        const stockG = r.hasBaseInHome ? stockOf(r.homeKey) : 0;
+        const needG = r.g * (state.portions === 2 ? 2 : 1);
         const homeTag = r.hasBaseInHome
-          ? '<span class="ml-1 text-[10px] text-emerald-400 font-medium">· w domu</span>'
+          ? (stockG > 0
+              ? `<span class="ml-1 text-[10px] ${stockG >= needG ? 'text-emerald-400' : 'text-amber-300'} font-medium">· masz ${fmtStock(stockG)}${stockG < needG ? ' (za mało)' : ''}</span>`
+              : '<span class="ml-1 text-[10px] text-emerald-400 font-medium">· w domu</span>')
           : (r.availableSwapInHome ? '<span class="ml-1 text-[10px] text-emerald-300 font-medium">· zamiennik w domu</span>' : '');
 
         const swapPickerHtml = isSwapOpen && hasOpts ? `
@@ -4784,7 +4861,7 @@
             <ol class="space-y-1.5">${stepsHtml}</ol>
           </div>
 
-          ${rows.some(r => state.home.has(r.homeKey) && !HOME_STAPLES.includes(r.homeKey)) ? `
+          ${rows.some(r => state.home.has(r.homeKey) && (!HOME_STAPLES.includes(r.homeKey) || stockOf(r.homeKey) > 0)) ? `
             <div class="pt-1">
               <button type="button" data-action="consume-cooked-recipe" data-id="${rec.id}" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition">
                 ✅ Zjedzone / Ugotowane — odejmij z „W domu”
@@ -5606,11 +5683,28 @@
         const rec = BY_ID.get(id);
         if (!rec) return;
         const rows = resolvedIngredients(rec);
+        const mult = state.portions === 2 ? 2 : 1;
+        const need = new Map();
+        rows.forEach(r => need.set(r.homeKey, (need.get(r.homeKey) || 0) + r.g * mult));
         const removedKeys = new Set();
-        rows.forEach(r => {
-          if (state.home.has(r.homeKey) && !HOME_STAPLES.includes(r.homeKey)) {
-            state.home.delete(r.homeKey);
-            removedKeys.add(r.homeKey);
+        const usedNotes = [];
+        need.forEach((g, hk) => {
+          if (!state.home.has(hk)) return;
+          const have = stockOf(hk);
+          if (have > 0) {
+            const left = Math.round(have - g);
+            if (left >= 5) {
+              state.stock[hk] = left;
+              usedNotes.push(`${prettyHomeLabel(hk)} −${Math.round(g)} g (zostało ${fmtStock(left)})`);
+            } else {
+              delete state.stock[hk];
+              state.home.delete(hk);
+              removedKeys.add(hk);
+              usedNotes.push(`${prettyHomeLabel(hk)}: zużyte${left < -5 ? ' (zabrakło ' + Math.round(-left) + ' g)' : ''}`);
+            }
+          } else if (!HOME_STAPLES.includes(hk)) {
+            state.home.delete(hk);
+            removedKeys.add(hk);
           }
         });
         if (state.cookingId === id) {
@@ -5621,7 +5715,9 @@
         invalidateHomeShopCount();
         saveState();
         render();
-        if (removedKeys.size > 0) {
+        if (usedNotes.length) {
+          showToast('Odjęto: ' + usedNotes.slice(0, 4).join('; ') + (usedNotes.length > 4 ? ` i ${usedNotes.length - 4} więcej` : ''));
+        } else if (removedKeys.size > 0) {
           showToast(`Usunięto ${removedKeys.size} ${plPlural(removedKeys.size, 'zużyty składnik', 'zużyte składniki', 'zużytych składników')} ze spiżarni`);
         } else {
           showToast('Brak świeżych składników do odjęcia (podstawy zostają w domu)');
@@ -6002,7 +6098,7 @@
       if (action === 'toggle-home-staples') {
         const allOn = HOME_STAPLES.every(k => state.home.has(k));
         if (allOn) {
-          HOME_STAPLES.forEach(k => state.home.delete(k));
+          HOME_STAPLES.forEach(k => { state.home.delete(k); delete state.stock[k]; });
           showToast('Usunięto podstawy z „W domu”');
         } else {
           HOME_STAPLES.forEach(k => state.home.add(k));
@@ -6054,6 +6150,7 @@
 
       if (action === 'clear-home') {
         state.home.clear();
+        state.stock = {};
         saveState();
         renderTabs();
         renderBottomNav();
@@ -6071,7 +6168,7 @@
       if (action === 'toggle-home-key') {
         const hk = btn.dataset.homeKey;
         if (!hk) return;
-        if (state.home.has(hk)) state.home.delete(hk);
+        if (state.home.has(hk)) { state.home.delete(hk); delete state.stock[hk]; }
         else state.home.add(hk);
         invalidateHomeShopCount();
         saveState();
@@ -6356,8 +6453,23 @@
             it.key = target.value || null;
             it.checked = Boolean(it.key);
             it.manual = true;
+            if (!it.gEdited) it.grams = estimateReceiptGrams(it);
             renderMain();
           }
+          return;
+        }
+        if (target && target.dataset && target.dataset.receiptGrams !== undefined && state.receiptDraft) {
+          const it = state.receiptDraft.items[Number(target.dataset.receiptGrams)];
+          if (it) { it.grams = Math.max(0, Math.round(Number(target.value) || 0)); it.gEdited = true; }
+          return;
+        }
+        if (target && target.dataset && target.dataset.stockInput !== undefined) {
+          const k = target.dataset.stockInput;
+          const v = Math.max(0, Math.round(Number(target.value) || 0));
+          if (v > 0) state.stock[k] = v;
+          else delete state.stock[k];
+          saveState();
+          renderMain();
           return;
         }
         if (target && target.id === 'import-json-input' && target.files && target.files[0]) {
@@ -6382,6 +6494,7 @@
                 }
                 if ([0, 1, 2].includes(Number(st.activeDay))) state.activeDay = Number(st.activeDay);
                 state.home = new Set(Array.isArray(st.home) ? st.home : []);
+                state.stock = sanitizeStock(st.sk || st.stock);
                 state.bought = new Set(Array.isArray(st.bought) ? st.bought : []);
                 state.favs = new Set(Array.isArray(st.favs) ? st.favs.map(Number).filter(n => BY_ID.has(n)) : []);
                 state.hidden = new Set(Array.isArray(st.hidden) ? st.hidden.map(Number).filter(n => BY_ID.has(n)) : []);
