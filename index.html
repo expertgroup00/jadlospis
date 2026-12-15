@@ -3735,6 +3735,9 @@
       'bułka orkiszowa': 62, 'grahamka': 70, 'bajgiel pszenny': 80,
       'tortilla pszenna pełnoziarnista': 62, 'chleb tostowy pełnoziarnisty': 30
     };
+    function stockCardOpen() {
+      try { return localStorage.getItem('jadlospis_stock_open') !== '0'; } catch (_) { return true; }
+    }
     function stockOf(k) {
       const v = state.stock && state.stock[k];
       return typeof v === 'number' && v > 0 ? v : 0;
@@ -4251,7 +4254,7 @@
         <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-base font-bold text-white">🧾 Paragon (${d.items.length} pozycji)</h2>
+              <h2 class="text-base font-bold text-white">${d.files && d.files[0] === 'kody' ? '🔎 Zeskanowane produkty' : '🧾 Paragon'} (${d.items.length})</h2>
               <p class="text-xs text-slate-400">Sprawdź dopasowanie. Pozycje, których aplikacja nie rozpoznała, możesz przypisać ręcznie albo pominąć. Zapamiętam Twój wybór na następny raz.</p>
             </div>
             <button type="button" data-action="receipt-cancel" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white">✕</button>
@@ -4295,6 +4298,193 @@
       renderMain();
       showToast(failed ? `Wczytano paragon (${failed} plik(i) pominięto)` : 'Wczytano paragon');
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
+    }
+
+    // ===== Skaner kodów kreskowych (Open Food Facts) =====
+    let _zxingLoading = null;
+    function loadZXing() {
+      if (window.ZXing) return Promise.resolve(window.ZXing);
+      if (_zxingLoading) return _zxingLoading;
+      _zxingLoading = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+        sc.onload = () => (window.ZXing ? resolve(window.ZXing) : reject(new Error('lib')));
+        sc.onerror = () => { _zxingLoading = null; reject(new Error('offline')); };
+        document.head.appendChild(sc);
+      });
+      return _zxingLoading;
+    }
+
+    function loadEanCache() {
+      try { return JSON.parse(localStorage.getItem('jadlospis_ean_cache') || '{}') || {}; } catch (_) { return {}; }
+    }
+    function saveEanCache(map) {
+      try { localStorage.setItem('jadlospis_ean_cache', JSON.stringify(map)); } catch (_) {}
+    }
+
+    async function lookupBarcode(code) {
+      const cache = loadEanCache();
+      if (cache[code]) return cache[code];
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => ctl.abort(), 9000) : null;
+      try {
+        const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_pl,generic_name,brands,quantity,product_quantity,categories`;
+        const res = await fetch(url, ctl ? { signal: ctl.signal } : undefined);
+        if (!res.ok) throw new Error('http ' + res.status);
+        const j = await res.json();
+        if (!j || j.status !== 1 || !j.product) return null;
+        const pr = j.product;
+        const out = {
+          n: String(pr.product_name_pl || pr.product_name || pr.generic_name || '').trim(),
+          b: String(pr.brands || '').split(',')[0].trim(),
+          q: String(pr.quantity || '').trim(),
+          g: Number(pr.product_quantity) || 0,
+          c: String(pr.categories || '').trim()
+        };
+        if (!out.n) return null;
+        cache[code] = out;
+        saveEanCache(cache);
+        return out;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    // Dodaje zeskanowany produkt do listy do zatwierdzenia (ta sama co przy paragonie).
+    function addScannedProduct(code, info) {
+      const label = info ? [info.n, info.b && !new RegExp(info.b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(info.n) ? info.b : '', info.q].filter(Boolean).join(' ') : `Kod ${code}`;
+      const built = buildReceiptDraftItems([{ name: label, quantity: 1 }]);
+      const it = built[0];
+      if (!it) return null;
+      if (info) {
+        if (!it.key && info.c) {
+          const k2 = matchReceiptItem(info.c.split(',').slice(-3).join(' '));
+          if (k2) { it.key = k2; it.checked = true; }
+        }
+        if (!it.grams && info.g > 0) it.grams = Math.round(info.g);
+        if (info.g > 0 && info.g !== it.grams && !it.wGrams && !it.pack) it.grams = Math.round(info.g);
+      }
+      it.ean = code;
+      if (!state.receiptDraft || !state.receiptDraft.items) state.receiptDraft = { files: ['kody'], items: [] };
+      const same = state.receiptDraft.items.find(x => x.spaced === it.spaced);
+      if (same) {
+        same.qty = (same.qty || 1) + 1;
+        if (!same.gEdited) same.grams = (it.grams || 0) * same.qty;
+        return same;
+      }
+      state.receiptDraft.items.push(it);
+      return it;
+    }
+
+    let _scan = null;
+    function closeBarcodeScanner() {
+      if (_scan) {
+        _scan.stop = true;
+        try { if (_scan.timer) clearInterval(_scan.timer); } catch (_) {}
+        try { if (_scan.reader) _scan.reader.reset(); } catch (_) {}
+        try { if (_scan.stream) _scan.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+        try { if (_scan.el) _scan.el.remove(); } catch (_) {}
+        _scan = null;
+      }
+      renderMain();
+    }
+
+    function scanSetStatus(msg, tone) {
+      if (!_scan) return;
+      const el = _scan.el.querySelector('[data-scan-status]');
+      if (el) { el.textContent = msg; el.className = 'text-xs text-center ' + (tone === 'ok' ? 'text-emerald-300' : (tone === 'warn' ? 'text-amber-300' : 'text-slate-300')); }
+      const cnt = _scan.el.querySelector('[data-scan-count]');
+      if (cnt) cnt.textContent = String(state.receiptDraft ? state.receiptDraft.items.length : 0);
+    }
+
+    async function handleScannedCode(rawCode) {
+      const code = String(rawCode || '').replace(/\D/g, '');
+      if (!_scan || code.length < 6) return;
+      const now = Date.now();
+      if (_scan.busy || (code === _scan.lastCode && now - _scan.lastAt < 4000)) return;
+      _scan.busy = true; _scan.lastCode = code; _scan.lastAt = now;
+      try { if (navigator.vibrate) navigator.vibrate(60); } catch (_) {}
+      scanSetStatus(`Kod ${code}: szukam produktu…`);
+      let info = null, failed = false;
+      try { info = await lookupBarcode(code); } catch (_) { failed = true; }
+      if (!_scan) return;
+      const it = addScannedProduct(code, info);
+      if (it) {
+        if (info) scanSetStatus(`✓ ${info.n}${it.key ? ' → ' + prettyHomeLabel(it.key) : ' (wybierz składnik na liście)'}`, it.key ? 'ok' : 'warn');
+        else scanSetStatus(failed ? `Brak połączenia z bazą. Dodano „Kod ${code}”, wybierz składnik ręcznie` : `Kodu ${code} nie ma w bazie. Dodano go do listy, wybierz składnik ręcznie`, 'warn');
+      }
+      _scan.busy = false;
+    }
+
+    async function openBarcodeScanner() {
+      if (_scan) return;
+      state.tab = 'home';
+      const el = document.createElement('div');
+      el.className = 'flex flex-col gap-2';
+      el.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,.97);padding:calc(var(--sat, 0px) + 12px) 12px calc(var(--sab, 0px) + 12px);';
+      el.innerHTML = `
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-bold text-white">🔎 Skaner kodów <span class="text-slate-400 font-normal">· na liście: <span data-scan-count>0</span></span></p>
+          <button type="button" data-scan-close class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Gotowe</button>
+        </div>
+        <div class="relative flex-1 min-h-0 rounded-2xl overflow-hidden bg-black">
+          <video data-scan-video playsinline muted autoplay class="w-full h-full object-cover"></video>
+          <div class="absolute inset-x-6 top-1/2 -translate-y-1/2 h-24 border-2 border-emerald-400/80 rounded-xl pointer-events-none"></div>
+        </div>
+        <p data-scan-status class="text-xs text-center text-slate-300">Uruchamiam kamerę…</p>
+        <div class="flex gap-2">
+          <input type="text" inputmode="numeric" data-scan-manual placeholder="Albo wpisz kod EAN (13 cyfr)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 placeholder-slate-500">
+          <button type="button" data-scan-add class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-100">Dodaj</button>
+        </div>`;
+      document.body.appendChild(el);
+      _scan = { el, stop: false, busy: false, lastCode: '', lastAt: 0, stream: null, timer: null, reader: null };
+      scanSetStatus('Uruchamiam kamerę…');
+      const manual = el.querySelector('[data-scan-manual]');
+      const submitManual = () => { const v = manual.value; manual.value = ''; if (v) { _scan && (_scan.lastCode = ''); handleScannedCode(v); } };
+      el.querySelector('[data-scan-add]').addEventListener('click', submitManual);
+      manual.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitManual(); });
+      el.querySelector('[data-scan-close]').addEventListener('click', closeBarcodeScanner);
+
+      const video = el.querySelector('[data-scan-video]');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        scanSetStatus('Ta przeglądarka nie daje dostępu do kamery. Wpisz kod ręcznie.', 'warn');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (!_scan) { stream.getTracks().forEach(t => t.stop()); return; }
+        _scan.stream = stream;
+        video.srcObject = stream;
+        try { await video.play(); } catch (_) {}
+      } catch (err) {
+        scanSetStatus('Brak dostępu do kamery (zezwól w ustawieniach przeglądarki). Możesz wpisać kod ręcznie.', 'warn');
+        return;
+      }
+      scanSetStatus('Skieruj kamerę na kod kreskowy');
+      try {
+        if ('BarcodeDetector' in window) {
+          const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+          _scan.timer = setInterval(async () => {
+            if (!_scan || _scan.busy || video.readyState < 2) return;
+            try {
+              const found = await det.detect(video);
+              if (found && found[0] && found[0].rawValue) handleScannedCode(found[0].rawValue);
+            } catch (_) {}
+          }, 300);
+        } else {
+          scanSetStatus('Ładuję moduł skanowania…');
+          const Z = await loadZXing();
+          if (!_scan) return;
+          const reader = new Z.BrowserMultiFormatReader();
+          _scan.reader = reader;
+          scanSetStatus('Skieruj kamerę na kod kreskowy');
+          reader.decodeFromVideoElement(video, (result) => {
+            if (result && result.getText) handleScannedCode(result.getText());
+          });
+        }
+      } catch (err) {
+        scanSetStatus('Nie udało się uruchomić skanowania (potrzebny internet za pierwszym razem). Wpisz kod ręcznie.', 'warn');
+      }
     }
 
     function applyReceiptDraft() {
@@ -4462,11 +4652,14 @@
           ${renderReceiptPanel()}
           ${Object.keys(state.stock).filter(k => state.home.has(k)).length ? `
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-              <div>
-                <h2 class="text-base font-bold text-white">📦 Zapasy (ilości)</h2>
-                <p class="text-xs text-slate-400">Po „Zjedzone” odejmuję ilość z przepisu. Możesz poprawić ilość ręcznie, 0 = brak.</p>
-              </div>
-              <div class="space-y-1.5">
+              <button type="button" data-action="toggle-stock-card" aria-expanded="${stockCardOpen()}" class="w-full flex items-center justify-between gap-2 text-left">
+                <span>
+                  <span class="block text-base font-bold text-white">📦 Zapasy (${Object.keys(state.stock).filter(k => state.home.has(k)).length})</span>
+                  ${stockCardOpen() ? '<span class="block text-xs text-slate-400 font-normal">Po „Zjedzone” odejmuję ilość z przepisu. Możesz poprawić ilość ręcznie, 0 = brak.</span>' : ''}
+                </span>
+                <span class="text-slate-400 text-sm shrink-0">${stockCardOpen() ? '▲ Zwiń' : '▼ Rozwiń'}</span>
+              </button>
+              <div class="space-y-1.5 ${stockCardOpen() ? '' : 'hidden'}">
                 ${Object.keys(state.stock).filter(k => state.home.has(k)).sort((a, b) => a.localeCompare(b, 'pl')).map(k => `
                   <div class="flex items-center justify-between gap-2 text-xs">
                     <span class="text-slate-200 min-w-0 truncate">${esc(prettyHomeLabel(k))}</span>
@@ -4494,6 +4687,7 @@
                   📷 Zdjęcie
                   <input type="file" id="receipt-image-input" accept="image/*" class="hidden">
                 </label>
+                <button type="button" data-action="scan-open" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20">🔎 Skanuj kod</button>
                 <button type="button" data-action="receipt-paste-open" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20">📋 Wklej tekst</button>
                 ${state.home.size > 0 ? `
                   <button type="button" data-action="smart-roll-from-home" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400 transition">
@@ -6108,6 +6302,17 @@
         renderTabs();
         renderBottomNav();
         renderMain();
+        return;
+      }
+
+      if (action === 'toggle-stock-card') {
+        try { localStorage.setItem('jadlospis_stock_open', stockCardOpen() ? '0' : '1'); } catch (_) {}
+        renderMain();
+        return;
+      }
+
+      if (action === 'scan-open') {
+        openBarcodeScanner();
         return;
       }
 
