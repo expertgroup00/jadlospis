@@ -26,11 +26,34 @@
  try {
  if (!('serviceWorker' in navigator)) return;
  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+ const hadController = Boolean(navigator.serviceWorker.controller);
  navigator.serviceWorker.addEventListener('message', (e) => {
  if (e.data && e.data.type === 'UPDATE_AVAILABLE') showUpdateBanner();
  });
+ navigator.serviceWorker.addEventListener('controllerchange', () => {
+ if (hadController) showUpdateBanner();
+ });
  if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
- const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
+ let swReg = null;
+ const checkUpdate = () => {
+ try { if (swReg && typeof swReg.update === 'function') swReg.update().catch(() => {}); } catch (_) {}
+ };
+ const reg = () => navigator.serviceWorker.register('sw.js').then((registration) => {
+ swReg = registration;
+ checkUpdate();
+ registration.addEventListener('updatefound', () => {
+ const nw = registration.installing;
+ if (!nw) return;
+ nw.addEventListener('statechange', () => {
+ if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+ showUpdateBanner();
+ }
+ });
+ });
+ }).catch(() => {});
+ document.addEventListener('visibilitychange', () => {
+ if (document.visibilityState === 'visible') checkUpdate();
+ });
  if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
  } catch (_) {}
  }
@@ -855,7 +878,8 @@ const SWAP_GROUPS = {
  p: portionMult(),
  f: state.filter,
  d: Array.from(state.home),
- sk: state.stock,
+ sk: sanitizeStock(state.stock),
+ ra: loadReceiptAliases(),
  c: Array.from(state.bought),
  sw: swapsObj,
  hs: homeShopObj,
@@ -880,10 +904,9 @@ const SWAP_GROUPS = {
  }
 
  function applyBackupCode(rawCode, { silent = false } = {}) {
- const trimmed = String(rawCode || '').trim();
+ const trimmed = String(rawCode || '').trim().replace(/^JM([12])\s*[–—-]\s*/i, (_, ver) => `JM${ver}-`);
  let body = trimmed;
- if (trimmed.startsWith('JM2-')) body = trimmed.slice(4).trim();
- else if (trimmed.startsWith('JM1-')) body = trimmed.slice(4).trim();
+ if (/^JM[12]-/i.test(trimmed)) body = trimmed.slice(4).replace(/\s+/g, '');
 
  if (!body) {
  if (!silent) showToast('Wklej kod JM2-... lub JM1-...');
@@ -921,6 +944,10 @@ const SWAP_GROUPS = {
 
  state.home = new Set(Array.isArray(parsed.d) ? parsed.d.filter(x => typeof x === 'string' && x) : []);
  state.stock = sanitizeStock(parsed.sk);
+ Object.keys(state.stock).forEach(k => state.home.add(k));
+ if (parsed.ra && typeof parsed.ra === 'object') {
+ saveReceiptAliases(Object.assign({}, loadReceiptAliases(), parsed.ra));
+ }
  state.bought = new Set(Array.isArray(parsed.c) ? parsed.c.filter(x => typeof x === 'string' && x) : []);
  state.favs = new Set(Array.isArray(parsed.fav) ? parsed.fav.filter(x => BY_ID.has(Number(x))).map(Number) : []);
  state.hidden = new Set(Array.isArray(parsed.hid) ? parsed.hid.filter(x => BY_ID.has(Number(x))).map(Number) : []);
@@ -2005,17 +2032,24 @@ const SWAP_GROUPS = {
  const v = state.stock && state.stock[k];
  return typeof v === 'number' && v > 0 ? v : 0;
  }
+ function parseDecimalAmount(raw) {
+ const cleaned = String(raw ?? '').trim().replace(/\s+/g, '').replace(',', '.');
+ if (!cleaned || cleaned === '.') return NaN;
+ const num = parseFloat(cleaned);
+ if (!Number.isFinite(num) || num < 0) return NaN;
+ return Math.min(Math.round(num * 10) / 10, 100000);
+ }
  function fmtStock(g) {
- g = Math.round(g);
- if (g >= 1000) return `${String(Math.round(g / 10) / 100).replace('.', ',')} kg`;
- return `${g} g`;
+ const n = Math.round((Number(g) || 0) * 10) / 10;
+ if (n >= 1000) return `${String(Math.round(n / 10) / 100).replace('.', ',')} kg`;
+ return `${String(n).replace('.', ',')} g`;
  }
  function sanitizeStock(obj) {
  const out = {};
  if (obj && typeof obj === 'object') {
  Object.keys(obj).forEach(k => {
- const v = Number(obj[k]);
- if (k && isFinite(v) && v > 0) out[k] = Math.min(Math.round(v), 100000);
+ const v = parseDecimalAmount(obj[k]);
+ if (k && Number.isFinite(v) && v > 0) out[k] = v;
  });
  }
  return out;
@@ -2507,7 +2541,7 @@ const SWAP_GROUPS = {
  ${options.map(k => `<option value="${esc(k)}" ${it.key === k ? 'selected' : ''}>${esc(prettyHomeLabel(k))}</option>`).join('')}
  </select>
  ${it.key ? `<label class="flex items-center gap-2 text-[11px] text-slate-400">Ilość do spiżarni (g):
- <input type="number" inputmode="numeric" min="0" step="10" data-receipt-grams="${i}" value="${it.grams || ''}" placeholder="nieznana" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+ <input type="number" inputmode="decimal" min="0" step="any" data-receipt-grams="${i}" value="${it.grams || ''}" placeholder="nieznana" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
  </label>` : ''}
  </div>
  </div>
@@ -2762,8 +2796,8 @@ const SWAP_GROUPS = {
  if (it.checked && it.key) {
  if (!state.home.has(it.key)) added++;
  state.home.add(it.key);
- const g = Math.round(Number(it.grams) || 0);
- if (g > 0) { state.stock[it.key] = Math.min(100000, stockOf(it.key) + g); tracked++; }
+ const g = parseDecimalAmount(it.grams);
+ if (Number.isFinite(g) && g > 0) { state.stock[it.key] = Math.min(100000, Math.round((stockOf(it.key) + g) * 10) / 10); tracked++; }
  }
  });
  saveReceiptAliases(aliases);
@@ -2927,7 +2961,7 @@ const SWAP_GROUPS = {
  <div class="flex items-center justify-between gap-2 text-xs">
  <span class="text-slate-200 min-w-0 truncate">${esc(prettyHomeLabel(k))}</span>
  <span class="flex items-center gap-1 shrink-0">
- <input type="number" inputmode="numeric" min="0" step="10" data-stock-input="${esc(k)}" value="${state.stock[k]}" class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 text-right">
+ <input type="number" inputmode="decimal" min="0" step="any" data-stock-input="${esc(k)}" value="${state.stock[k]}" class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 text-right">
  <span class="text-slate-500">g</span>
  </span>
  </div>
@@ -4900,6 +4934,25 @@ const SWAP_GROUPS = {
  return;
  }
 
+ if (target.dataset && target.dataset.stockInput !== undefined) {
+ const k = target.dataset.stockInput;
+ const v = parseDecimalAmount(target.value);
+ if (Number.isFinite(v) && v > 0) state.stock[k] = v;
+ else if (String(target.value || '').trim() === '' || v === 0) delete state.stock[k];
+ saveState();
+ return;
+ }
+
+ if (target.dataset && target.dataset.receiptGrams !== undefined && state.receiptDraft) {
+ const it = state.receiptDraft.items[Number(target.dataset.receiptGrams)];
+ if (it) {
+ const v = parseDecimalAmount(target.value);
+ it.grams = Number.isFinite(v) && v > 0 ? v : 0;
+ it.gEdited = true;
+ }
+ return;
+ }
+
  });
 
  document.addEventListener('change', (e) => {
@@ -4928,16 +4981,27 @@ const SWAP_GROUPS = {
  }
  if (target && target.dataset && target.dataset.receiptGrams !== undefined && state.receiptDraft) {
  const it = state.receiptDraft.items[Number(target.dataset.receiptGrams)];
- if (it) { it.grams = Math.max(0, Math.round(Number(target.value) || 0)); it.gEdited = true; }
+ if (it) {
+ const v = parseDecimalAmount(target.value);
+ it.grams = Number.isFinite(v) && v > 0 ? v : 0;
+ it.gEdited = true;
+ }
  return;
  }
  if (target && target.dataset && target.dataset.stockInput !== undefined) {
  const k = target.dataset.stockInput;
- const v = Math.max(0, Math.round(Number(target.value) || 0));
- if (v > 0) state.stock[k] = v;
- else delete state.stock[k];
+ const v = parseDecimalAmount(target.value);
+ if (Number.isFinite(v) && v > 0) {
+ state.stock[k] = v;
+ target.value = String(v);
+ } else {
+ delete state.stock[k];
+ }
  saveState();
+ const active = document.activeElement;
+ if (!active || !active.dataset || active.dataset.stockInput === undefined) {
  renderMain();
+ }
  return;
  }
  if (target && target.id === 'import-json-input' && target.files && target.files[0]) {
