@@ -50,7 +50,7 @@
       background: none;
       color: inherit;
     }
-    input[type="text"], input[type="search"], input[type="number"] {
+    input[type="text"], input[type="search"], input[type="number"], textarea, select[data-receipt-select] {
       font-size: 16px !important;
       line-height: 1.35;
       -webkit-appearance: none;
@@ -2099,6 +2099,9 @@
 
     const state = {
       receiptDraft: null,
+      receiptPaste: false,
+      receiptPasteText: '',
+      receiptBusy: null,
       tab: 'all',
       kcal: 1600,
       portions: 1,
@@ -3780,6 +3783,7 @@
       [/almette/, 'serek almette lekki naturalny'],
       [/bieluch/, (t) => /lekki/.test(t) ? 'serek bieluch naturalny lekki' : 'serek bieluch naturalny'],
       [/delikate/, 'serek śmietankowy delikate'],
+      [/\bser\b.*(twardy|tarty|tart)/, 'parmezan'],
       [/\bser\b.*(zolty|gouda|edam|ementaler|cheddar|tylzycki|salami)|gouda|edamski|ementaler|cheddar/, 'ser żółty'],
       [/\bmaslo\b|maslo (extra|mleczne|klarowane)/, (t) => /maslank|orzech|kakaow|shea|czosnk|ziol/.test(t) ? null : 'masło 82%'],
       [/\bmleko\b/, 'mleko 1,5%'],
@@ -3850,6 +3854,59 @@
       return null;
     }
 
+
+    // Parser wklejonego tekstu paragonu (Lidl: nazwa w jednej linii, ilość i cena w następnej; Biedronka/inne: wszystko w jednej linii)
+    const RECEIPT_SKIP_LINE = /^(suma|ptu|kwota|razem|platnosc|karta|gotowka|reszta|nip|paragon|nr\b|numer|data|kasa|kasjer|sprzedaz|rabat|opakowania|kaucj|lidl plus|adres|podgorne|ul\.|dziekujemy|aby zwrocic|kwota do|z lidl|wykorzystane|oferty|miejsce|szczegoly|oceń|ocen|bdo\b|\d{2}[:.-]\d{2}|\d{4}-\d{2}-\d{2}|[-=¦|_\s]+$)/;
+
+    function receiptNum(str) {
+      const n = parseFloat(String(str).replace(/\s/g, '').replace(',', '.'));
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function parseReceiptText(text) {
+      const rows = String(text || '').split(/\r?\n/).map(l => l.replace(/ /g, ' ').replace(/\s+$/g, ''));
+      const out = [];
+      let lastName = '';
+      // Lidl: "1 * 21.99 21.99 C", "2 * 4.49 8.98 A", "0,410kg x 19.99 8.2 C"
+      const qtyLine = /^\s*([\dlIO|]+(?:[.,]\d+)?)\s*(kg|g|szt\.?)?\s*[*x×+#]\s*(\d+[.,]\d{2})[\s.,'’´`]+(\d+(?:[.,]\d+)?)\s*\S{0,3}\s*$/i;
+      // jedna linia: "Nazwa ... [VAT] ilość cena wartość[VAT]"
+      const oneLine = /^(.*?[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż].*?)\s+(?:[A-G]\s+)?(\d+(?:[.,]\d+)?)\s*(?:szt\.?|x|\*)?\s+(\d+[.,]\d{2})\s+(\d+[.,]\d{2})\s*[A-G]?\s*$/;
+      rows.forEach(raw => {
+        const line = raw.trim();
+        if (!line) return;
+        const ascii = receiptAscii(line);
+        let m = line.match(qtyLine);
+        if (m && lastName) {
+          let qty = receiptNum(String(m[1]).replace(/[lI|]/g, '1').replace(/O/g, '0'));
+          const unit = (m[2] || '').toLowerCase();
+          if (unit === 'g') qty = qty / 1000;
+          // towar ważony: ilość = wartość / cena za kg (naprawia pomyłki OCR typu 8,410 zamiast 0,410)
+          const price = receiptNum(m[3]), total = receiptNum(m[4]);
+          if ((unit === 'kg' || !Number.isInteger(qty)) && price > 0 && total > 0 && Math.abs(qty * price - total) > 0.06) {
+            qty = Math.round((total / price) * 1000) / 1000;
+          }
+          if (qty > 0) out.push({ name: lastName, quantity: qty, storno: false });
+          lastName = '';
+          return;
+        }
+        if (RECEIPT_SKIP_LINE.test(ascii) || /^\s*-?\d+[.,]\d{2}\s*$/.test(line)) { lastName = ''; return; }
+        if (/voucher|oferta|rabat|promocj|kupon/.test(ascii)) return;     // linia rabatu zostaje przy poprzedniej pozycji
+        m = line.match(oneLine);
+        if (m) {
+          const qty = receiptNum(m[2]), price = receiptNum(m[3]), total = receiptNum(m[4]);
+          if (qty > 0 && Math.abs(qty * price - total) < 0.03) {
+            out.push({ name: m[1].trim(), quantity: qty, storno: false });
+            lastName = '';
+            return;
+          }
+        }
+        // linia bez cen = prawdopodobnie nazwa towaru z następnej linii
+        if (!/\d+[.,]\d{2}\s*[A-G]?\s*$/.test(line)) lastName = line;
+        else lastName = '';
+      });
+      return out;
+    }
+
     function receiptLinesFromJson(obj) {
       const lines = [];
       const body = obj && Array.isArray(obj.body) ? obj.body : [];
@@ -3906,6 +3963,222 @@
       });
       items.sort((a, b) => (b.key ? 1 : 0) - (a.key ? 1 : 0));
       return items;
+    }
+
+
+    // ===== Odczyt paragonu ze zdjęcia (OCR w przeglądarce, Tesseract.js) =====
+    let _tesseractLoading = null;
+    function loadTesseract() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (_tesseractLoading) return _tesseractLoading;
+      _tesseractLoading = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+        sc.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('lib')));
+        sc.onerror = () => { _tesseractLoading = null; reject(new Error('offline')); };
+        document.head.appendChild(sc);
+      });
+      return _tesseractLoading;
+    }
+
+    // Skaluje obraz do rozsądnej wielkości, robi skalę szarości i podbija kontrast (lepszy odczyt).
+    async function prepareReceiptCanvas(file) {
+      let bmp = null;
+      if (window.createImageBitmap) {
+        try { bmp = await createImageBitmap(file); } catch (_) { bmp = null; }
+      }
+      if (!bmp) {
+        bmp = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = URL.createObjectURL(file);
+        });
+      }
+      const w0 = bmp.width, h0 = bmp.height;
+      let scale = 1100 / w0;
+      const maxPixels = 10e6;
+      if (w0 * h0 * scale * scale > maxPixels) scale = Math.sqrt(maxPixels / (w0 * h0));
+      const cw = Math.max(1, Math.round(w0 * scale)), ch = Math.max(1, Math.round(h0 * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = cw; canvas.height = ch;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(bmp, 0, 0, cw, ch);
+      const img = ctx.getImageData(0, 0, cw, ch);
+      const d = img.data;
+      let lo = 255, hi = 0, sum = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
+        d[i] = g;
+        sum += g;
+        if (g < lo) lo = g;
+        if (g > hi) hi = g;
+      }
+      const invert = sum / (d.length / 4) < 120;          // ciemny motyw: biały tekst na ciemnym tle
+      const range = Math.max(1, hi - lo);
+      const ink = new Uint32Array(ch);
+      for (let y = 0; y < ch; y++) {
+        let row = 0;
+        for (let x = 0; x < cw; x++) {
+          const i = (y * cw + x) * 4;
+          let v = Math.max(0, Math.min(255, ((d[i] - lo) * 255) / range));
+          if (invert) v = 255 - v;
+          d[i] = d[i + 1] = d[i + 2] = v;
+          if (v < 140) row++;
+        }
+        ink[y] = row;
+      }
+      ctx.putImageData(img, 0, 0);
+      canvas._ink = ink;
+      return canvas;
+    }
+
+    // Dzieli wysoki obraz na kawałki ~1500 px, tnąc w najpuściejszym wierszu (między liniami tekstu).
+    function receiptChunks(canvas) {
+      const H = canvas.height, W = canvas.width, ink = canvas._ink;
+      const target = 1500, win = 300;
+      const cuts = [0];
+      let pos = 0;
+      while (H - pos > target + win && ink) {
+        let best = pos + target, bestScore = Infinity;
+        const from = pos + target - win, to = Math.min(H - 1, pos + target + win);
+        for (let y = from; y <= to; y++) {
+          const score = ink[y] * 1000 + Math.abs(y - (pos + target));
+          if (score < bestScore) { bestScore = score; best = y; }
+        }
+        cuts.push(best);
+        pos = best;
+      }
+      cuts.push(H);
+      const pad = 24;
+      const out = [];
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const h = cuts[i + 1] - cuts[i];
+        if (h <= 0) continue;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = h + pad * 2;
+        const cx = c.getContext('2d');
+        cx.fillStyle = '#fff';
+        cx.fillRect(0, 0, c.width, c.height);
+        cx.drawImage(canvas, 0, cuts[i], W, h, 0, pad, W, h);
+        out.push(c);
+      }
+      return out;
+    }
+
+    async function createReceiptWorker(T, logger) {
+      const lang = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/pol/4.0.0_best_int';
+      const attempts = [
+        { logger },
+        { logger, langPath: lang },
+        { logger, workerBlobURL: false, langPath: lang },
+        { logger, workerBlobURL: false, langPath: lang,
+          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+          corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0' },
+        { logger, langPath: lang, workerBlobURL: false,
+          workerPath: 'https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js',
+          corePath: 'https://unpkg.com/tesseract.js-core@5.1.0' }
+      ];
+      const errs = [];
+      for (let i = 0; i < attempts.length; i++) {
+        try {
+          return await T.createWorker('pol', 1, attempts[i]);
+        } catch (e) {
+          let m = '';
+          try { m = (e && (e.message || e.type || e.name)) || (typeof e === 'string' ? e : '') || JSON.stringify(e) || ''; } catch (_) {}
+          errs.push((i + 1) + ':' + (m || '?'));
+        }
+      }
+      throw new Error(errs.join(' '));
+    }
+
+    function setReceiptBusy(msg) {
+      state.receiptBusy = msg || null;
+      const el = document.getElementById('ocr-progress');
+      if (el && msg) el.textContent = msg;
+      else renderMain();
+    }
+
+    async function handleReceiptImage(file) {
+      if (!file) return;
+      setReceiptBusy('Przygotowuję zdjęcie…');
+      let worker = null;
+      let ocrStage = 'zdjęcie';
+      try {
+        const canvas = await prepareReceiptCanvas(file);
+        ocrStage = 'biblioteka';
+        setReceiptBusy('Ładuję moduł rozpoznawania tekstu…');
+        const T = await loadTesseract();
+        ocrStage = 'worker';
+        const chunks = receiptChunks(canvas);
+        let part = 0;
+        worker = await createReceiptWorker(T, (m) => {
+          if (m && m.status === 'recognizing text') {
+            const pct = Math.round(((part + (m.progress || 0)) / chunks.length) * 100);
+            setReceiptBusy(`Odczytuję paragon… ${pct}%`);
+          } else if (m && /loading|initializ/.test(m.status || '')) {
+            setReceiptBusy('Pobieram dane języka polskiego (tylko za pierwszym razem)…');
+          }
+        });
+        try { await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }); } catch (_) {}
+        const texts = [];
+        ocrStage = 'odczyt';
+        for (part = 0; part < chunks.length; part++) {
+          const res = await worker.recognize(chunks[part]);
+          texts.push(String((res && res.data && res.data.text) || ''));
+        }
+        const text = texts.join('\n');
+        const lines = parseReceiptText(text);
+        state.receiptBusy = null;
+        if (lines.length) {
+          finishReceiptImport(lines, ['zdjęcie'], 0);
+        } else {
+          state.receiptPaste = true;
+          state.receiptPasteText = text;
+          renderMain();
+          showToast('Nie rozpoznano pozycji. Popraw tekst poniżej i spróbuj jeszcze raz');
+        }
+      } catch (err) {
+        state.receiptBusy = null;
+        renderMain();
+        const offline = err && /offline|lib/.test(String(err.message || err));
+        let raw = '';
+        try { raw = (err && err.message) || (typeof err === 'string' ? err : '') || (err && err.type) || (err && err.reason && err.reason.message) || JSON.stringify(err) || ''; } catch (_) { raw = ''; }
+        const detail = ` [${ocrStage}: ${String(raw || 'brak szczegółów').slice(0, 80)}]`;
+        showToast(offline ? 'Brak modułu do odczytu zdjęć. Połącz się z internetem (wystarczy za pierwszym razem)' : `Nie udało się odczytać zdjęcia${detail}`);
+      } finally {
+        if (worker) { try { await worker.terminate(); } catch (_) {} }
+      }
+    }
+
+    function renderReceiptBusyPanel() {
+      if (!state.receiptBusy) return '';
+      return `
+        <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4">
+          <p class="text-sm font-semibold text-white">📷 Czytam zdjęcie paragonu</p>
+          <p id="ocr-progress" class="text-xs text-emerald-300 mt-1">${esc(state.receiptBusy)}</p>
+          <p class="text-xs text-slate-500 mt-1">Zdjęcie jest przetwarzane na Twoim telefonie i nigdzie nie jest wysyłane.</p>
+        </div>
+      `;
+    }
+
+    function renderReceiptPastePanel() {
+      if (!state.receiptPaste) return '';
+      return `
+        <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">📋 Wklej tekst paragonu</h2>
+              <p class="text-xs text-slate-400">Skopiuj cały paragon (np. z aplikacji Lidl Plus) i wklej tutaj. Nagłówek, sumy i kupony zostaną pominięte.</p>
+            </div>
+            <button type="button" data-action="receipt-paste-close" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white">✕</button>
+          </div>
+          <textarea id="receipt-paste-input" rows="8" placeholder="Wklej tutaj tekst paragonu..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 font-mono">${esc(state.receiptPasteText || '')}</textarea>
+          <button type="button" data-action="receipt-parse-text" class="w-full px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Rozpoznaj produkty</button>
+        </div>
+      `;
     }
 
     function renderReceiptPanel() {
@@ -4130,6 +4403,8 @@
 
       return `
         <div class="space-y-4">
+          ${renderReceiptBusyPanel()}
+          ${renderReceiptPastePanel()}
           ${renderReceiptPanel()}
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4142,6 +4417,11 @@
                   🧾 Wczytaj paragon
                   <input type="file" id="receipt-file-input" accept=".json,application/json,text/plain" multiple class="hidden">
                 </label>
+                <label class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 cursor-pointer">
+                  📷 Zdjęcie
+                  <input type="file" id="receipt-image-input" accept="image/*" class="hidden">
+                </label>
+                <button type="button" data-action="receipt-paste-open" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20">📋 Wklej tekst</button>
                 ${state.home.size > 0 ? `
                   <button type="button" data-action="smart-roll-from-home" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400 transition">
                     🎲 Ułóż dzień z zapasów
@@ -5735,6 +6015,28 @@
         return;
       }
 
+      if (action === 'receipt-paste-open') {
+        state.receiptPaste = true;
+        renderMain();
+        const ta = document.getElementById('receipt-paste-input');
+        if (ta) { try { ta.focus(); } catch (_) {} }
+        return;
+      }
+      if (action === 'receipt-paste-close') {
+        state.receiptPaste = false;
+        state.receiptPasteText = '';
+        renderMain();
+        return;
+      }
+      if (action === 'receipt-parse-text') {
+        const ta = document.getElementById('receipt-paste-input');
+        const lines = parseReceiptText(ta ? ta.value : '');
+        if (!lines.length) { showToast('Nie znaleziono pozycji w tekście paragonu'); return; }
+        state.receiptPaste = false;
+        state.receiptPasteText = '';
+        finishReceiptImport(lines, ['wklejony tekst'], 0);
+        return;
+      }
       if (action === 'receipt-toggle') {
         const it = state.receiptDraft && state.receiptDraft.items[Number(btn.dataset.i)];
         if (it && it.key) { it.checked = !it.checked; renderMain(); }
@@ -6037,6 +6339,12 @@
 
       document.addEventListener('change', (e) => {
         const target = e.target;
+        if (target && target.id === 'receipt-image-input' && target.files && target.files[0]) {
+          const f = target.files[0];
+          try { target.value = ''; } catch (_) {}
+          handleReceiptImage(f);
+          return;
+        }
         if (target && target.id === 'receipt-file-input' && target.files && target.files.length) {
           handleReceiptFiles(target.files);
           try { target.value = ''; } catch (_) {}
