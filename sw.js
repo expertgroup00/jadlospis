@@ -1,8 +1,11 @@
-// Zmień numer wersji (v2, v3...) przy większych zmianach, stary cache zostanie usunięty.
-const CACHE_NAME = 'jadlospis-offline-v2';
+// Zmień numer wersji (v3, v4...) przy większych zmianach, stary cache zostanie usunięty.
+const CACHE_NAME = 'jadlospis-offline-v3';
 const ASSETS = [
   './',
   './index.html',
+  './style.css',
+  './recipes.js',
+  './app.js',
   './manifest.json',
   './icon-180.png',
   './icon-512.png'
@@ -34,12 +37,14 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       if (cached) {
-        const isPage = event.request.mode === 'navigate' || /\/(index\.html)?$/.test(url.pathname);
+        const isCoreAsset =
+          event.request.mode === 'navigate' ||
+          /\/(index\.html|style\.css|recipes\.js|app\.js)?$/.test(url.pathname);
         const cachedCopy = cached.clone();
         const refresh = fetch(event.request, { cache: 'no-cache' }).then(async (fresh) => {
           if (!(fresh && fresh.ok)) return;
           let changed = false;
-          if (isPage) {
+          if (isCoreAsset) {
             try {
               const [a, b] = await Promise.all([cachedCopy.text(), fresh.clone().text()]);
               changed = a !== b;
@@ -48,7 +53,6 @@ self.addEventListener('fetch', (event) => {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(event.request, fresh);
           if (changed) {
-            // poczekaj aż strona się załaduje i zacznie nasłuchiwać
             await new Promise((r) => setTimeout(r, 1500));
             const clients = await self.clients.matchAll({ type: 'window' });
             clients.forEach((c) => c.postMessage({ type: 'UPDATE_AVAILABLE' }));
