@@ -397,6 +397,7 @@ const SWAP_GROUPS = {
  sharedMealFilter: 'picked',
  sharedSearch: '',
  activeDay: 0,
+ daysAnchorDate: '',
  days: [
  { s: null, o: null, k: null },
  { s: null, o: null, k: null },
@@ -466,6 +467,97 @@ const SWAP_GROUPS = {
  const p = portionMult();
  if (p === 'shared') return 'Wspólnie (1600 + 2200)';
  return `×${p}`;
+ }
+
+ // ===== Data, dzień, miesiąc, rok: Dzisiaj / Jutro / Pojutrze =====
+ const DAY_REL_LABELS = ['Dzisiaj', 'Jutro', 'Pojutrze'];
+
+ // Lokalna data urządzenia w formacie RRRR-MM-DD (bez przesunięć UTC jak w toISOString)
+ function localDateISO(dateObj) {
+ const d = dateObj instanceof Date ? dateObj : new Date();
+ return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+ }
+
+ function isoToLocalDate(iso) {
+ const [y, m, d] = String(iso || localDateISO()).split('-').map(Number);
+ return new Date(y || 1970, (m || 1) - 1, d || 1);
+ }
+
+ function capFirst(s) {
+ const str = String(s || '');
+ return str.charAt(0).toUpperCase() + str.slice(1);
+ }
+
+ function formatDatePL(iso, opts) {
+ return isoToLocalDate(iso).toLocaleDateString('pl-PL', opts || { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+ }
+
+ // idx 0/1/2 -> Dzisiaj / Jutro / Pojutrze (opcjonalnie z datą)
+ function relativeDayLabel(idx, { withDate = false, dateOnly = false } = {}) {
+ const i = Math.max(0, Math.min(2, Number(idx) || 0));
+ const d = new Date();
+ d.setDate(d.getDate() + i);
+ const shortDate = d.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
+ if (dateOnly) return shortDate;
+ const base = DAY_REL_LABELS[i];
+ return withDate ? `${base} (${shortDate})` : base;
+ }
+
+ // Gdy mija północ: Jutro -> Dzisiaj, Pojutrze -> Jutro, nowe Pojutrze jest puste.
+ // Zwraca true, jeśli plan został przesunięty.
+ function syncDaysWithCalendar() {
+ const today = localDateISO();
+ const anchor = /^\d{4}-\d{2}-\d{2}$/.test(state.daysAnchorDate || '') ? state.daysAnchorDate : '';
+ if (anchor === today) return false;
+ let shifted = false;
+ if (anchor) {
+ const diff = Math.round((isoToLocalDate(today) - isoToLocalDate(anchor)) / 86400000);
+ if (diff > 0) {
+ const old = Array.isArray(state.days) ? state.days : [];
+ state.days = [0, 1, 2].map(i => (old[i + diff] ? sanitizeDayObj(old[i + diff]) : { s: null, o: null, k: null }));
+ state.activeDay = 0;
+ shifted = true;
+ }
+ }
+ state.daysAnchorDate = today;
+ saveState();
+ return shifted;
+ }
+
+ // Wywoływane po powrocie do aplikacji i co minutę (gdy aplikacja jest otwarta o północy)
+ function checkCalendarRollover() {
+ const shifted = syncDaysWithCalendar();
+ const newDay = typeof PostepyApp !== 'undefined' && PostepyApp.checkNewDay ? PostepyApp.checkNewDay() : false;
+ if (shifted || newDay) {
+ render();
+ showToast(shifted ? 'Nowy dzień — plan przesunięty: Jutro → Dzisiaj' : 'Nowy dzień — Postępy zaktualizowane');
+ }
+ }
+
+ // Dane posiłku zapisywane w Postępach
+ function progressMealPayload(rec) {
+ const m = recipeMacros(rec);
+ const hm = recipeHomeMatch(rec);
+ return {
+ id: rec.id,
+ name: rec.name,
+ kcal: Math.round(m.kcal),
+ p: Math.round(m.b),
+ f: Math.round(m.t),
+ c: Math.round(m.w),
+ prepMin: Number(rec.min || 20),
+ fromPantry: hm.total > 0 && hm.effectiveHave >= Math.max(1, hm.total - 1)
+ };
+ }
+
+ function todayLogButtonHtml() {
+ if (state.activeDay !== 0) return '';
+ const plan = state.days[0] || {};
+ if (!['s', 'o', 'k'].some(m => plan[m])) return '';
+ const pending = typeof PostepyApp !== 'undefined' ? PostepyApp.pendingTodayCount() : 0;
+ return pending > 0
+ ? `<button type="button" onclick="PostepyApp.logTodayPlan()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950">✅ Zapisz plan w Postępach (${pending})</button>`
+ : '<span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">✓ Zapisane w Postępach</span>';
  }
 
  function currentDayPlan() {
@@ -812,6 +904,7 @@ const SWAP_GROUPS = {
  portions: portionMult(),
  filter: state.filter,
  activeDay: state.activeDay,
+ daysAnchorDate: state.daysAnchorDate,
  days: state.days,
  picked: day0,
  home: Array.from(state.home),
@@ -873,6 +966,7 @@ const SWAP_GROUPS = {
  o: day0.o,
  k: day0.k,
  ad: state.activeDay,
+ an: state.daysAnchorDate || '',
  days: state.days,
  kcal: state.kcal,
  p: portionMult(),
@@ -941,6 +1035,7 @@ const SWAP_GROUPS = {
  ];
  }
  state.activeDay = [0, 1, 2].includes(Number(parsed.ad)) ? Number(parsed.ad) : 0;
+ state.daysAnchorDate = /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.an || '')) ? parsed.an : '';
 
  state.home = new Set(Array.isArray(parsed.d) ? parsed.d.filter(x => typeof x === 'string' && x) : []);
  state.stock = sanitizeStock(parsed.sk);
@@ -1023,6 +1118,7 @@ const SWAP_GROUPS = {
  ];
  }
  if ([0, 1, 2].includes(Number(parsed.activeDay))) state.activeDay = Number(parsed.activeDay);
+ state.daysAnchorDate = /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.daysAnchorDate || '')) ? parsed.daysAnchorDate : '';
 
  if (Array.isArray(parsed.home)) {
  state.home = new Set(parsed.home.filter(x => typeof x === 'string' && x));
@@ -1753,7 +1849,7 @@ const SWAP_GROUPS = {
  }
  const entry = agg.get(key);
  entry.totalG += sr.g1600 + sr.g2200;
- entry.tags.add(`D${dayIdx + 1} · ${MEAL_LABEL[meal]}`);
+ entry.tags.add(`${relativeDayLabel(dayIdx)} · ${MEAL_LABEL[meal]}`);
  });
  } else {
  const rows = resolvedIngredients(rec);
@@ -1771,7 +1867,7 @@ const SWAP_GROUPS = {
  }
  const entry = agg.get(key);
  entry.totalG += r.g * mode;
- entry.tags.add(`D${dayIdx + 1} · ${MEAL_LABEL[meal]}`);
+ entry.tags.add(`${relativeDayLabel(dayIdx)} · ${MEAL_LABEL[meal]}`);
  });
  }
  });
@@ -1815,14 +1911,15 @@ const SWAP_GROUPS = {
  const active = state.activeDay === i;
  return `
  <button type="button" data-action="set-active-day" data-day="${i}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">
- Dzień ${i + 1} <span class="opacity-80">(${cnt}/3)</span>
+ ${esc(relativeDayLabel(i))} <span class="opacity-80">(${cnt}/3)</span><span class="block text-[10px] font-medium opacity-70">${esc(relativeDayLabel(i, { dateOnly: true }))}</span>
  </button>
  `;
  }).join('')}
  </div>
  <div class="flex items-center gap-1.5">
- <button type="button" data-action="copy-day-to-next" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Kopiuj na Dzień ${((state.activeDay + 1) % 3) + 1}</button>
+ <button type="button" data-action="copy-day-to-next" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Kopiuj na ${esc(relativeDayLabel((state.activeDay + 1) % 3))}</button>
  <button type="button" data-action="clear-day" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-rose-300 hover:bg-slate-700">Wyczyść dzień</button>
+ ${todayLogButtonHtml()}
  </div>
  </div>
  `;
@@ -1912,7 +2009,7 @@ const SWAP_GROUPS = {
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
  ${daySwitcherHtml}
  <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
- <h2 class="text-base font-bold text-white">Dzień ${state.activeDay + 1} · wybrane dania</h2>
+ <h2 class="text-base font-bold text-white">${esc(relativeDayLabel(state.activeDay, { withDate: true }))} · wybrane dania</h2>
  <span class="text-xs font-semibold text-amber-300">${Math.round(daySum.kcal)} kcal · B ${fmtNum(daySum.b)} g · T ${fmtNum(daySum.t)} g · W ${fmtNum(daySum.w)} g</span>
  </div>
  <div class="space-y-2.5">${cardsHtml}</div>
@@ -1921,7 +2018,7 @@ const SWAP_GROUPS = {
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
  <div class="flex flex-wrap items-center justify-between gap-2">
  <div>
- <h2 class="text-base font-bold text-white">Lista zakupów (Dzień 1–3)</h2>
+ <h2 class="text-base font-bold text-white">Lista zakupów (Dzisiaj–Pojutrze)</h2>
  <p class="text-xs text-slate-400">Suma z zaplanowanych dni: ${activeDays || 0} · ${portionMult() === 'shared' ? '<span class="text-emerald-300 font-semibold">Wspólnie (1600 + 2200)</span>' : `tryb ~${state.kcal} kcal · porcje: <span class="text-amber-300 font-semibold">×${portionMult()}</span>`}</p>
  </div>
  <div class="flex flex-wrap items-center gap-1.5">
@@ -3326,7 +3423,7 @@ const SWAP_GROUPS = {
  </button>
  ${showPickBtn ? `
  <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz do dnia" class="px-3 h-8 rounded-xl border text-xs font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400'}">
- ${isPicked ? `✓ Dzień ${state.activeDay + 1}` : `+ Dzień ${state.activeDay + 1}`}
+ ${isPicked ? `✓ ${relativeDayLabel(state.activeDay)}` : `+ ${relativeDayLabel(state.activeDay)}`}
  </button>
  ` : ''}
  </div>
@@ -3438,7 +3535,7 @@ const SWAP_GROUPS = {
  <div class="flex items-start justify-between gap-3">
  <div class="space-y-0.5">
  <h2 class="text-base sm:text-lg font-bold text-white tracking-tight">Losuj zestaw dnia</h2>
- <p class="text-xs text-slate-400">3 bębny · kaskadowe zatrzymanie · tryb ~${state.kcal} kcal · Dzień ${state.activeDay + 1}/3</p>
+ <p class="text-xs text-slate-400">3 bębny · kaskadowe zatrzymanie · tryb ~${state.kcal} kcal · ${esc(relativeDayLabel(state.activeDay))}</p>
  </div>
  <button type="button" data-action="toggle-roll-sound" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-950 hover:bg-slate-200 transition shrink-0">
  ${state.roll.sound ? 'Dźwięk: wł.' : 'Dźwięk: wył.'}
@@ -3499,7 +3596,7 @@ const SWAP_GROUPS = {
  ${state.roll.running ? '🎲 Losuję dzień...' : '🎲 Losuj dzień'}
  </button>
  <button type="button" data-action="accept-roll-all" class="py-3 px-5 rounded-2xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow shrink-0">
- ${allPreviewInDay ? `✓ Zapisano w Dniu ${state.activeDay + 1}` : 'Wrzuć do Wybrane'}
+ ${allPreviewInDay ? `✓ Zapisano: ${relativeDayLabel(state.activeDay)}` : 'Wrzuć do Wybrane'}
  </button>
  </div>
  </div>
@@ -3693,7 +3790,7 @@ const SWAP_GROUPS = {
  <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${numOf(rec)}. ${MEAL_LABEL[rec.meal]}</span>
  ${tasteBadge}
  <span class="text-[11px] text-slate-400">⏱ ${rec.min} min</span>
- ${isPicked ? `<span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">W Dniu ${state.activeDay + 1}</span>` : ''}
+ ${isPicked ? `<span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">W planie: ${relativeDayLabel(state.activeDay)}</span>` : ''}
  </div>
  <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${esc(rec.name)}</h3>
  <p class="text-xs text-amber-300 font-semibold">Suma 1600 + 2200: ${totalKcalBoth} kcal · B ${fmtNum(totalB)} g · T ${fmtNum(totalT)} g · W ${fmtNum(totalW)} g</p>
@@ -3729,7 +3826,7 @@ const SWAP_GROUPS = {
  }).join('') : `
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
  <p class="text-sm font-semibold text-white">Brak przepisów do wyświetlenia</p>
- <p class="text-xs text-slate-400">${state.sharedMealFilter === 'picked' ? `Nie wybrano jeszcze posiłków dla Dnia ${state.activeDay + 1}. Przełącz filtr na „Wszystkie” lub wybierz dania.` : 'Zmień filtr lub hasło wyszukiwania.'}</p>
+ <p class="text-xs text-slate-400">${state.sharedMealFilter === 'picked' ? `Nie wybrano jeszcze posiłków w planie (${relativeDayLabel(state.activeDay)}). Przełącz filtr na „Wszystkie” lub wybierz dania.` : 'Zmień filtr lub hasło wyszukiwania.'}</p>
  </div>
  `;
 
@@ -3738,14 +3835,14 @@ const SWAP_GROUPS = {
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
  <div class="flex flex-wrap items-center justify-between gap-2">
  <div>
- <h2 class="text-base font-bold text-white">Wspólnie · 1600 kcal + 2200 kcal (Dzień ${state.activeDay + 1})</h2>
+ <h2 class="text-base font-bold text-white">Wspólnie · 1600 kcal + 2200 kcal (${relativeDayLabel(state.activeDay)})</h2>
  <p class="text-xs text-slate-400">Zsumowane gramatury i kalorie z obu wariantów oraz przelicznik podziału porcji po przygotowaniu.</p>
  </div>
  </div>
 
  <div class="flex flex-wrap items-center gap-1.5 text-xs">
  ${[
- ['picked', `Wybrane (Dzień ${state.activeDay + 1})`],
+ ['picked', `Wybrane (${relativeDayLabel(state.activeDay)})`],
  ['all', 'Wszystkie'],
  ['s', 'Śniadania'],
  ['o', 'Obiady'],
@@ -3848,6 +3945,7 @@ const SWAP_GROUPS = {
          <div>
            <span class="pr-badge-streak" id="pr-streak">🔥 0 dni passy</span>
            <h2 class="pr-title">Twoje Postępy</h2>
+           <p class="pr-today-date" id="pr-today-date"></p>
          </div>
          <button type="button" class="pr-icon-btn" onclick="PostepyApp.toggleSettings()" title="Ustawienia celu">⚙️</button>
        </div>
@@ -3872,10 +3970,10 @@ const SWAP_GROUPS = {
 
        <div class="pr-weight-input-row">
          <div class="pr-input-group">
-           <input type="number" step="0.1" id="pr-weight-today" placeholder="Dzisiejsza waga (kg)">
+           <input type="number" step="0.1" inputmode="decimal" id="pr-weight-today" placeholder="Waga (kg)">
            <button type="button" class="pr-btn pr-btn-primary" onclick="PostepyApp.addWeight()">Zapisz</button>
          </div>
-         <div class="pr-week-diff" id="pr-week-diff">Brak danych z poprzedniego tyg.</div>
+         <div class="pr-week-diff" id="pr-week-diff">Brak pomiarów — wpisz wagę powyżej.</div>
        </div>
 
        <div class="pr-goal-wrap">
@@ -3910,14 +4008,22 @@ const SWAP_GROUPS = {
      <div class="pr-card">
        <div class="pr-header-row">
          <h3>Kalendarz konsekwencji</h3>
-         <span class="pr-sub-tag" id="pr-month-name">Miesiąc</span>
+         <div class="pr-month-nav">
+           <button type="button" class="pr-icon-btn" aria-label="Poprzedni miesiąc" onclick="PostepyApp.shiftMonth(-1)">‹</button>
+           <span class="pr-sub-tag" id="pr-month-name">Miesiąc</span>
+           <button type="button" class="pr-icon-btn" id="pr-month-next" aria-label="Następny miesiąc" onclick="PostepyApp.shiftMonth(1)">›</button>
+         </div>
        </div>
+       <div class="pr-heat-head"><span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>So</span><span>Nd</span></div>
        <div class="pr-heatmap" id="pr-heatmap"></div>
        <div class="pr-heatmap-legend">
          <span><i class="box hm-ok"></i> W celu (±10%)</span>
          <span><i class="box hm-warn"></i> Odchylenie</span>
          <span><i class="box hm-empty"></i> Brak wpisu</span>
+         <span><i class="box hm-empty hm-today"></i> Dziś</span>
        </div>
+
+       <div id="pr-day-card" class="pr-day-box"></div>
 
        <hr class="pr-divider">
 
@@ -4049,7 +4155,7 @@ const SWAP_GROUPS = {
  <div class="flex flex-wrap items-center justify-between gap-2">
  <div>
  <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Jadłospis</h1>
- <p class="text-xs text-slate-400">Śniadanie + obiad + kolacja · Dzień ${state.activeDay + 1}/3 · zaplanowane dni: <span class="text-emerald-300 font-semibold">${activeDays}</span> · dziś: <span class="text-amber-300 font-semibold">${Math.round(dayKcal)} kcal</span></p>
+ <p class="text-xs text-slate-400">${esc(capFirst(formatDatePL(localDateISO())))} · zaplanowane dni: <span class="text-emerald-300 font-semibold">${activeDays}</span> · ${esc(relativeDayLabel(state.activeDay).toLowerCase())}: <span class="text-amber-300 font-semibold">${Math.round(dayKcal)} kcal</span></p>
  </div>
 
  <div class="flex items-center gap-2">
@@ -4188,7 +4294,7 @@ const SWAP_GROUPS = {
  const items = [
  { id: 'all', icon: '📖', label: 'Przepisy', badge: '' },
  { id: 'roll', icon: '🎲', label: 'Losuj', badge: '' },
- { id: 'picked', icon: '🛒', label: `Dzień ${state.activeDay + 1}`, badge: pickedCount > 0 ? `${pickedCount}/3` : '' },
+ { id: 'picked', icon: '📅', label: 'Plan', badge: pickedCount > 0 ? `${pickedCount}/3` : '' },
  { id: 'home', icon: '🏠', label: 'W domu', badge: state.home.size > 0 ? String(state.home.size) : '' },
  { id: 'postepy', icon: '📈', label: 'Postępy', badge: '' }
  ];
@@ -4272,6 +4378,7 @@ const SWAP_GROUPS = {
  portions: portionMult(),
  filter: state.filter,
  activeDay: state.activeDay,
+ daysAnchorDate: state.daysAnchorDate,
  days: state.days,
  home: Array.from(state.home),
  bought: Array.from(state.bought),
@@ -4333,6 +4440,7 @@ const SWAP_GROUPS = {
  if (!rec) return;
  const rows = resolvedIngredients(rec);
  const mult = state.portions === 2 ? 2 : 1;
+ const progressPayload = progressMealPayload(rec);
  const need = new Map();
  rows.forEach(r => need.set(r.homeKey, (need.get(r.homeKey) || 0) + r.g * mult));
  const removedKeys = new Set();
@@ -4362,20 +4470,7 @@ const SWAP_GROUPS = {
  (rec.steps || []).forEach((_, idx) => state.doneSteps.delete(`${id}:${idx}`));
  rows.forEach(r => state.cookingCheckedIngs.delete(r.key));
  const mMacros = recipeMacros(rec);
- const hmMatch = recipeHomeMatch(rec);
- const fromPantry = hmMatch.total > 0 && hmMatch.effectiveHave >= Math.max(1, hmMatch.total - 1);
- if (typeof PostepyApp !== 'undefined' && PostepyApp.logMeal) {
-   PostepyApp.logMeal({
-     id: rec.id,
-     name: rec.name,
-     kcal: Math.round(mMacros.kcal),
-     p: Math.round(mMacros.b),
-     f: Math.round(mMacros.t),
-     c: Math.round(mMacros.w),
-     prepMin: Number(rec.min || 20),
-     fromPantry
-   });
- }
+ if (typeof PostepyApp !== 'undefined' && PostepyApp.logMeal) PostepyApp.logMeal(progressPayload);
  invalidateHomeShopCount();
  saveState();
  render();
@@ -4421,7 +4516,7 @@ const SWAP_GROUPS = {
  state.activeDay = dIdx;
  saveState();
  render();
- showToast(`Aktywny Dzień ${dIdx + 1}`);
+ showToast(`Aktywny dzień: ${relativeDayLabel(dIdx)}`);
  }
  return;
  }
@@ -4432,7 +4527,7 @@ const SWAP_GROUPS = {
  state.days[nextIdx] = { s: cur.s, o: cur.o, k: cur.k };
  saveState();
  render();
- showToast(`Skopiowano Dzień ${state.activeDay + 1} → Dzień ${nextIdx + 1}`);
+ showToast(`Skopiowano plan: ${relativeDayLabel(state.activeDay)} → ${relativeDayLabel(nextIdx)}`);
  return;
  }
 
@@ -4440,7 +4535,7 @@ const SWAP_GROUPS = {
  state.days[state.activeDay] = { s: null, o: null, k: null };
  saveState();
  render();
- showToast(`Wyczyszczono Dzień ${state.activeDay + 1}`);
+ showToast(`Wyczyszczono plan: ${relativeDayLabel(state.activeDay)}`);
  return;
  }
 
@@ -4451,10 +4546,10 @@ const SWAP_GROUPS = {
  if (!BY_ID.has(id) || !['s', 'o', 'k'].includes(meal)) return;
  if (dayPlan[meal] === id) {
  dayPlan[meal] = null;
- showToast(`Usunięto z Dnia ${state.activeDay + 1}`);
+ showToast(`Usunięto z planu: ${relativeDayLabel(state.activeDay)}`);
  } else {
  dayPlan[meal] = id;
- showToast(`Dodano do Dnia ${state.activeDay + 1}`);
+ showToast(`Dodano do planu: ${relativeDayLabel(state.activeDay)}`);
  }
  saveState();
  renderHeader();
@@ -4484,7 +4579,7 @@ const SWAP_GROUPS = {
  dayPlan[meal] = nextId;
  saveState();
  render();
- showToast(`Wylosowano ${MEAL_LABEL[meal].toLowerCase()} dla Dnia ${state.activeDay + 1}`);
+ showToast(`Wylosowano ${MEAL_LABEL[meal].toLowerCase()} na ${relativeDayLabel(state.activeDay).toLowerCase()}`);
  }
  return;
  }
@@ -5066,7 +5161,7 @@ const SWAP_GROUPS = {
  renderTabs();
  renderBottomNav();
  renderMain();
- showToast(added > 0 ? `Zapisano ${added} posiłki w Dniu ${state.activeDay + 1}` : 'Brak wylosowanych dań do zapisania');
+ showToast(added > 0 ? `Zapisano ${added} posiłki w planie: ${relativeDayLabel(state.activeDay)}` : 'Brak wylosowanych dań do zapisania');
  return;
  }
 
@@ -5198,6 +5293,7 @@ const SWAP_GROUPS = {
  state.days = [0, 1, 2].map(i => sanitizeDayObj(st.days[i]));
  }
  if ([0, 1, 2].includes(Number(st.activeDay))) state.activeDay = Number(st.activeDay);
+ state.daysAnchorDate = /^\d{4}-\d{2}-\d{2}$/.test(String(st.daysAnchorDate || '')) ? st.daysAnchorDate : '';
  state.home = new Set(Array.isArray(st.home) ? st.home : []);
  state.stock = sanitizeStock(st.sk || st.stock);
  state.bought = new Set(Array.isArray(st.bought) ? st.bought : []);
@@ -5246,6 +5342,7 @@ const SWAP_GROUPS = {
  });
 
  const onAppWakeOrInteract = () => {
+ checkCalendarRollover();
  syncKitchenTimer();
  if (state.timer && state.timer.running) {
  unlockIosAudioAndKeepAlive(true);
@@ -5272,14 +5369,19 @@ const SWAP_GROUPS = {
  loadSwaps();
  loadHomeShop();
  loadHomeShopBought();
+ const rolledOnLoad = syncDaysWithCalendar();
+ if (typeof PostepyApp !== 'undefined') PostepyApp.adoptKcalIfNew();
  bindEvents();
  render();
+ if (rolledOnLoad) showToast('Nowy dzień — plan przesunięty: Jutro → Dzisiaj');
+ setInterval(checkCalendarRollover, 60000);
  }
 
 const PostepyApp = (() => {
   const STORAGE_KEY = 'jadlospis_postepy_v1';
   const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 108;
   const AVG_TAKEOUT_SAVING_PLN = 24;
+  const TOP_EMPTY = '<li class="pr-muted">Odhaczaj posiłki w jadłospisie, aby zbudować ranking.</li>';
 
   let stateP = {
     settings: { startWeight: null, goalWeight: null, targetKcal: 1600 },
@@ -5287,190 +5389,360 @@ const PostepyApp = (() => {
     days: {},
     range: 14
   };
+  // Stan widoku (nie jest zapisywany): wybrany dzień i miesiąc w kalendarzu
+  const ui = { sel: '', month: '', lastToday: '' };
 
-  const todayISO = () => new Date().toISOString().slice(0, 10);
+  const $ = id => document.getElementById(id);
+  const todayISO = () => localDateISO();
+  const addDays = (iso, n) => { const d = isoToLocalDate(iso); d.setDate(d.getDate() + n); return localDateISO(d); };
+  const daysBetween = (a, b) => Math.round((isoToLocalDate(b) - isoToLocalDate(a)) / 86400000);
+  const fmtLong = iso => capFirst(formatDatePL(iso));
+  const fmtShort = iso => formatDatePL(iso, { day: 'numeric', month: 'short' });
+  const targetKcal = () => Number(stateP.settings.targetKcal) || 1600;
+  const toast = msg => { if (typeof showToast === 'function') showToast(msg); };
+
+  function resetUi() {
+    const t = todayISO();
+    ui.lastToday = t;
+    ui.sel = t;
+    ui.month = t.slice(0, 7);
+  }
 
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved) stateP = { ...stateP, ...saved, settings: { ...stateP.settings, ...(saved.settings || {}) } };
-      if (typeof state !== 'undefined' && (state.kcal === 1600 || state.kcal === 2200) && !saved) {
-        stateP.settings.targetKcal = state.kcal;
+      if (saved && typeof saved === 'object') {
+        stateP = { ...stateP, ...saved, settings: { ...stateP.settings, ...(saved.settings || {}) } };
+        if (!Array.isArray(stateP.weights)) stateP.weights = [];
+        if (!stateP.days || typeof stateP.days !== 'object') stateP.days = {};
       }
     } catch (e) { console.error('Błąd odczytu postępów:', e); }
+    resetUi();
+  }
+
+  function persist() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stateP)); } catch (_) {}
   }
 
   function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateP));
+    persist();
     render();
+  }
+
+  // Pierwsze uruchomienie: cel kcal z trybu wybranego w nagłówku aplikacji
+  function adoptKcalIfNew() {
+    try {
+      if (!localStorage.getItem(STORAGE_KEY) && typeof state !== 'undefined' && (state.kcal === 1600 || state.kcal === 2200)) {
+        stateP.settings.targetKcal = state.kcal;
+        persist();
+      }
+    } catch (_) {}
   }
 
   function syncTargetKcal(k) {
     if (k === 1600 || k === 2200) {
       stateP.settings.targetKcal = k;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateP));
-      if (document.getElementById('tab-postepy')) render();
+      persist();
+      if ($('tab-postepy')) render();
     }
   }
 
-  function logMeal(meal) {
-    const d = todayISO();
-    if (!stateP.days[d]) stateP.days[d] = { kcal: 0, p: 0, f: 0, c: 0, meals: [] };
-    const day = stateP.days[d];
-    day.kcal += Number(meal.kcal || 0);
-    day.p += Number(meal.p || 0);
-    day.f += Number(meal.f || 0);
-    day.c += Number(meal.c || 0);
-    day.meals.push({
-      id: meal.id || meal.name,
+  // Zwraca true, gdy od ostatniego sprawdzenia zmienił się dzień (np. minęła północ)
+  function checkNewDay() {
+    const t = todayISO();
+    if (t === ui.lastToday) return false;
+    resetUi();
+    return true;
+  }
+
+  // Makra pojedynczego wpisu (starsze wpisy bez kcal liczymy z przepisu)
+  function mealMacros(m) {
+    if (m && m.kcal != null) {
+      return { kcal: Number(m.kcal) || 0, p: Number(m.p) || 0, f: Number(m.f) || 0, c: Number(m.c) || 0 };
+    }
+    try {
+      const rec = typeof BY_ID !== 'undefined' ? BY_ID.get(Number(m && m.id)) : null;
+      if (rec) {
+        const x = recipeMacros(rec);
+        return { kcal: x.kcal, p: x.b, f: x.t, c: x.w };
+      }
+    } catch (_) {}
+    return { kcal: 0, p: 0, f: 0, c: 0 };
+  }
+
+  function pushMeal(meal, iso) {
+    if (!stateP.days[iso]) stateP.days[iso] = { kcal: 0, p: 0, f: 0, c: 0, meals: [] };
+    const day = stateP.days[iso];
+    const entry = {
+      id: meal.id != null ? meal.id : meal.name,
       name: meal.name,
       prepMin: Number(meal.prepMin || 20),
-      fromPantry: Boolean(meal.fromPantry)
-    });
+      fromPantry: Boolean(meal.fromPantry),
+      kcal: Number(meal.kcal || 0),
+      p: Number(meal.p || 0),
+      f: Number(meal.f || 0),
+      c: Number(meal.c || 0),
+      manual: Boolean(meal.manual)
+    };
+    day.kcal += entry.kcal;
+    day.p += entry.p;
+    day.f += entry.f;
+    day.c += entry.c;
+    day.meals.push(entry);
+  }
+
+  // Posiłek zjedziony teraz -> zawsze wpada do dzisiejszej daty urządzenia
+  function logMeal(meal) {
+    pushMeal(meal, todayISO());
     save();
+  }
+
+  function plannedTodayRecipes() {
+    const plan = (typeof state !== 'undefined' && state.days && state.days[0]) || {};
+    return ['s', 'o', 'k'].map(m => (plan[m] ? BY_ID.get(plan[m]) : null)).filter(Boolean);
+  }
+
+  function loggedIdsToday() {
+    const entry = stateP.days[todayISO()];
+    return new Set(((entry && entry.meals) || []).map(m => String(m.id)));
+  }
+
+  function pendingTodayCount() {
+    const logged = loggedIdsToday();
+    return plannedTodayRecipes().filter(r => !logged.has(String(r.id))).length;
+  }
+
+  // Zapisuje w Postępach cały plan „Dzisiaj” (bez dubli już zapisanych dań)
+  function logTodayPlan() {
+    const logged = loggedIdsToday();
+    const today = todayISO();
+    let n = 0;
+    plannedTodayRecipes().forEach(rec => {
+      if (logged.has(String(rec.id))) return;
+      pushMeal(progressMealPayload(rec), today);
+      logged.add(String(rec.id));
+      n++;
+    });
+    if (!n) { toast('Plan na dziś jest już zapisany w Postępach'); return; }
+    save();
+    if (typeof state !== 'undefined' && state.tab !== 'postepy' && typeof renderMain === 'function') renderMain();
+    toast(`Zapisano w Postępach: ${n} ${plPlural(n, 'posiłek', 'posiłki', 'posiłków')} (${fmtShort(today)})`);
+  }
+
+  function removeMeal(iso, idx) {
+    const day = stateP.days[iso];
+    if (!day || !day.meals[idx]) return;
+    const removed = day.meals.splice(idx, 1)[0];
+    const mm = mealMacros(removed);
+    day.kcal = Math.max(0, day.kcal - mm.kcal);
+    day.p = Math.max(0, day.p - mm.p);
+    day.f = Math.max(0, day.f - mm.f);
+    day.c = Math.max(0, day.c - mm.c);
+    if (!day.meals.length) delete stateP.days[iso];
+    save();
+    toast(`Usunięto wpis z dnia ${fmtShort(iso)}`);
+  }
+
+  function addManual() {
+    const nameEl = $('pr-manual-name');
+    const kcalEl = $('pr-manual-kcal');
+    const kcal = Math.round(parseFloat(String(kcalEl ? kcalEl.value : '').replace(',', '.')));
+    if (!(kcal > 0 && kcal <= 5000)) { toast('Podaj kalorie (1–5000)'); return; }
+    const name = (nameEl ? nameEl.value : '').trim().slice(0, 60) || 'Wpis ręczny';
+    pushMeal({ id: `manual:${Date.now()}`, name, kcal, p: 0, f: 0, c: 0, prepMin: 99, manual: true }, ui.sel);
+    save();
+    toast(`Dodano ${kcal} kcal do dnia ${fmtShort(ui.sel)}`);
+  }
+
+  function selectDay(iso) {
+    if (!iso || iso > todayISO()) return;
+    ui.sel = iso;
+    ui.month = iso.slice(0, 7);
+    render();
+  }
+
+  function shiftMonth(delta) {
+    const [y, m] = ui.month.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (next > todayISO().slice(0, 7)) return;
+    ui.month = next;
+    render();
   }
 
   function toggleSettings() {
-    const box = document.getElementById('pr-settings-box');
+    const box = $('pr-settings-box');
     if (!box) return;
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
-    document.getElementById('pr-set-start').value = stateP.settings.startWeight || '';
-    document.getElementById('pr-set-goal').value = stateP.settings.goalWeight || '';
-    document.getElementById('pr-set-kcal').value = stateP.settings.targetKcal || 1600;
+    $('pr-set-start').value = stateP.settings.startWeight || '';
+    $('pr-set-goal').value = stateP.settings.goalWeight || '';
+    $('pr-set-kcal').value = stateP.settings.targetKcal || 1600;
   }
 
   function saveSettings() {
-    const s = parseFloat(document.getElementById('pr-set-start').value);
-    const g = parseFloat(document.getElementById('pr-set-goal').value);
-    const k = parseInt(document.getElementById('pr-set-kcal').value, 10);
+    const s = parseFloat($('pr-set-start').value);
+    const g = parseFloat($('pr-set-goal').value);
+    const k = parseInt($('pr-set-kcal').value, 10);
     if (s > 0) stateP.settings.startWeight = s;
     if (g > 0) stateP.settings.goalWeight = g;
     if (k > 0) stateP.settings.targetKcal = k;
-    const box = document.getElementById('pr-settings-box');
+    const box = $('pr-settings-box');
     if (box) box.style.display = 'none';
     save();
-    if (typeof showToast === 'function') showToast('Zapisano ustawienia celu');
+    toast('Zapisano ustawienia celu');
   }
 
+  // Waga trafia do wybranego dnia w kalendarzu (domyślnie: dzisiaj)
   function addWeight() {
-    const input = document.getElementById('pr-weight-today');
+    const input = $('pr-weight-today');
     if (!input) return;
     const val = parseFloat(String(input.value).replace(',', '.'));
-    if (!val || val < 30 || val > 300) return;
+    if (!val || val < 30 || val > 300) { toast('Podaj wagę w kg (30–300)'); return; }
 
-    const d = todayISO();
+    const d = ui.sel || todayISO();
     const idx = stateP.weights.findIndex(w => w.date === d);
     if (idx >= 0) stateP.weights[idx].kg = val;
     else stateP.weights.push({ date: d, kg: val });
 
     stateP.weights.sort((a, b) => a.date.localeCompare(b.date));
-    if (!stateP.settings.startWeight) stateP.settings.startWeight = val;
+    if (!stateP.settings.startWeight) stateP.settings.startWeight = stateP.weights[0].kg;
     input.value = '';
     save();
-    if (typeof showToast === 'function') showToast(`Zapisano wagę: ${val.toFixed(1)} kg`);
+    toast(`Zapisano wagę ${val.toFixed(1)} kg (${fmtShort(d)})`);
+  }
+
+  function removeWeight(iso) {
+    stateP.weights = stateP.weights.filter(w => w.date !== iso);
+    save();
+    toast(`Usunięto pomiar wagi z ${fmtShort(iso)}`);
   }
 
   function setRange(days, btn) {
     stateP.range = days;
+    persist();
     document.querySelectorAll('.pr-pill').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
     renderWeightChart();
   }
 
+  // Passa: kolejne dni w zakresie ±10% celu (liczone po lokalnej dacie)
   function calcStreak() {
+    const target = targetKcal();
+    const today = todayISO();
     let streak = 0;
-    const target = stateP.settings.targetKcal;
-    const cursor = new Date();
-    while (true) {
-      const iso = cursor.toISOString().slice(0, 10);
+    let iso = today;
+    for (let i = 0; i < 3650; i++) {
       const entry = stateP.days[iso];
-      if (entry && entry.kcal >= target * 0.85 && entry.kcal <= target * 1.15) {
+      if (entry && entry.kcal >= target * 0.9 && entry.kcal <= target * 1.1) {
         streak++;
-        cursor.setDate(cursor.getDate() - 1);
-      } else if (iso === todayISO() && (!entry || entry.kcal === 0)) {
-        cursor.setDate(cursor.getDate() - 1);
-      } else {
-        break;
+      } else if (!(iso === today && (!entry || entry.kcal === 0))) {
+        break; // dzisiejszy pusty dzień jeszcze nie przerywa passy
       }
+      iso = addDays(iso, -1);
     }
     return streak;
   }
 
   function renderHero() {
-    const streakEl = document.getElementById('pr-streak');
+    const streakEl = $('pr-streak');
     if (!streakEl) return;
+    const today = todayISO();
     streakEl.textContent = `🔥 ${calcStreak()} dni passy`;
+    $('pr-today-date').textContent = fmtLong(today);
+
+    const wInput = $('pr-weight-today');
+    if (wInput) wInput.placeholder = ui.sel === today ? 'Waga dzisiaj (kg)' : `Waga z ${fmtShort(ui.sel)} (kg)`;
 
     const weights = stateP.weights;
-    const latest = weights.length ? weights[weights.length - 1].kg : null;
-    const weekAgoEntry = weights.length >= 2 ? weights[Math.max(0, weights.length - 8)] : null;
-
-    const diffEl = document.getElementById('pr-week-diff');
-    if (latest && weekAgoEntry && latest !== weekAgoEntry.kg) {
-      const diff = (latest - weekAgoEntry.kg).toFixed(1);
-      diffEl.textContent = `Zmiana względem poprzedniego okresu: ${diff > 0 ? '+' : ''}${diff} kg`;
-    } else if (latest) {
-      diffEl.textContent = `Ostatni pomiar: ${latest.toFixed(1)} kg`;
+    const latest = weights.length ? weights[weights.length - 1] : null;
+    const diffEl = $('pr-week-diff');
+    if (!latest) {
+      diffEl.textContent = 'Brak pomiarów — wpisz wagę powyżej.';
+    } else {
+      const target = addDays(latest.date, -7);
+      let ref = null;
+      weights.forEach(w => { if (w.date <= target) ref = w; });
+      if (!ref && weights.length > 1) ref = weights[0];
+      if (ref && ref.date !== latest.date) {
+        const diff = latest.kg - ref.kg;
+        diffEl.textContent = `Zmiana od ${fmtShort(ref.date)}: ${diff > 0 ? '+' : ''}${diff.toFixed(1)} kg · ostatni pomiar ${fmtShort(latest.date)}: ${latest.kg.toFixed(1)} kg`;
+      } else {
+        diffEl.textContent = `Ostatni pomiar (${fmtShort(latest.date)}): ${latest.kg.toFixed(1)} kg`;
+      }
     }
 
     const { startWeight, goalWeight } = stateP.settings;
+    $('pr-lbl-start').textContent = `Start: ${startWeight ? startWeight : '--'} kg`;
+    $('pr-lbl-goal').textContent = `Cel: ${goalWeight ? goalWeight : '--'} kg`;
     if (startWeight && goalWeight && latest) {
       const totalDiff = startWeight - goalWeight;
-      const currentDiff = startWeight - latest;
+      const currentDiff = startWeight - latest.kg;
       const pct = totalDiff !== 0 ? Math.min(100, Math.max(0, Math.round((currentDiff / totalDiff) * 100))) : 0;
-      const left = Math.max(0, (latest - goalWeight)).toFixed(1);
-
-      document.getElementById('pr-lbl-start').textContent = `Start: ${startWeight} kg`;
-      document.getElementById('pr-lbl-goal').textContent = `Cel: ${goalWeight} kg`;
-      document.getElementById('pr-lbl-pct').textContent = `${pct}%`;
-      document.getElementById('pr-goal-bar').style.width = `${pct}%`;
-      document.getElementById('pr-lbl-left').textContent = left > 0 ? `Do celu zostało: ${left} kg` : '🎉 Cel osiągnięty!';
+      const left = Math.abs(latest.kg - goalWeight);
+      const reached = totalDiff > 0 ? latest.kg <= goalWeight : latest.kg >= goalWeight;
+      $('pr-lbl-pct').textContent = `${pct}%`;
+      $('pr-goal-bar').style.width = `${pct}%`;
+      $('pr-lbl-left').textContent = reached ? '🎉 Cel osiągnięty!' : `Do celu zostało: ${left.toFixed(1)} kg`;
+    } else {
+      $('pr-lbl-pct').textContent = '0%';
+      $('pr-goal-bar').style.width = '0%';
+      $('pr-lbl-left').textContent = 'Ustaw wagę startową i docelową w ⚙️';
     }
   }
 
   function renderWeightChart() {
-    const canvas = document.getElementById('pr-weight-canvas');
+    const canvas = $('pr-weight-canvas');
     if (!canvas) return;
+    document.querySelectorAll('.pr-pill').forEach(b => b.classList.toggle('active', Number(b.dataset.range) === stateP.range));
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
-    canvas.width = (rect.width || 340) * dpr;
-    canvas.height = 200 * dpr;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
-
     const W = rect.width || 340;
     const H = 200;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, W, H);
 
+    const today = todayISO();
     let data = [...stateP.weights];
-    if (stateP.range > 0 && data.length > stateP.range) {
-      data = data.slice(-stateP.range);
+    if (stateP.range > 0) {
+      const from = addDays(today, -(stateP.range - 1));
+      data = data.filter(d => d.date >= from);
     }
 
     if (data.length === 0) {
       ctx.fillStyle = '#64748b';
       ctx.font = '13px system-ui';
       ctx.textAlign = 'center';
-      ctx.fillText('Dodaj pierwszy pomiar wagi powyżej, aby zobaczyć wykres', W / 2, H / 2);
+      ctx.fillText('Brak pomiarów w tym okresie — dodaj wagę powyżej', W / 2, H / 2);
       return;
     }
 
-    const movingAvg = data.map((_, idx) => {
-      const slice = data.slice(Math.max(0, idx - 6), idx + 1);
-      return slice.reduce((s, x) => s + x.kg, 0) / slice.length;
-    });
+    // Średnia z 7 dni kalendarzowych (nie z 7 ostatnich pomiarów)
+    const avgFor = iso => {
+      const from = addDays(iso, -6);
+      const s = stateP.weights.filter(x => x.date >= from && x.date <= iso);
+      return s.reduce((a, x) => a + x.kg, 0) / s.length;
+    };
+    const avgs = data.map(d => avgFor(d.date));
 
-    const allVals = data.map(d => d.kg);
+    const t0 = stateP.range > 0 ? addDays(today, -(stateP.range - 1)) : data[0].date;
+    const t1 = stateP.range > 0 ? today : data[data.length - 1].date;
+    const span = daysBetween(t0, t1);
+
+    const allVals = data.map(d => d.kg).concat(avgs);
     const minVal = Math.min(...allVals) - 0.5;
     const maxVal = Math.max(...allVals) + 0.5;
-    const pad = { top: 20, right: 16, bottom: 26, left: 38 };
+    const pad = { top: 20, right: 16, bottom: 28, left: 38 };
     const plotW = W - pad.left - pad.right;
     const plotH = H - pad.top - pad.bottom;
 
-    const getX = i => pad.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
+    const getX = iso => pad.left + (span <= 0 ? plotW / 2 : (daysBetween(t0, iso) / span) * plotW);
     const getY = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
 
     ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1;
     ctx.fillStyle = '#94a3b8';
     ctx.font = '11px system-ui';
     ctx.textAlign = 'right';
@@ -5484,54 +5756,129 @@ const PostepyApp = (() => {
       ctx.fillText(val.toFixed(1), pad.left - 6, y + 4);
     }
 
+    // Etykiety dat na osi X
+    ctx.fillStyle = '#64748b';
+    ctx.textAlign = 'left';
+    ctx.fillText(fmtShort(t0), pad.left, H - 8);
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtShort(t1), W - pad.right, H - 8);
+
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    movingAvg.forEach((v, i) => {
-      const x = getX(i), y = getY(v);
+    data.forEach((d, i) => {
+      const x = getX(d.date), y = getY(avgs[i]);
       i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     });
     ctx.stroke();
 
-    data.forEach((d, i) => {
-      const x = getX(i), y = getY(d.kg);
+    data.forEach(d => {
       ctx.fillStyle = '#cbd5e1';
       ctx.beginPath();
-      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.arc(getX(d.date), getY(d.kg), 3.5, 0, Math.PI * 2);
       ctx.fill();
     });
   }
 
-  function renderHeatmapAndMacros() {
-    const grid = document.getElementById('pr-heatmap');
+  function renderHeatmap() {
+    const grid = $('pr-heatmap');
     if (!grid) return;
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const target = stateP.settings.targetKcal;
+    const today = todayISO();
+    const [vy, vm] = ui.month.split('-').map(Number);
+    const daysInMonth = new Date(vy, vm, 0).getDate();
+    const offset = (new Date(vy, vm - 1, 1).getDay() + 6) % 7; // tydzień od poniedziałku
+    const target = targetKcal();
 
-    document.getElementById('pr-month-name').textContent = now.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
-    grid.innerHTML = '';
+    $('pr-month-name').textContent = capFirst(new Date(vy, vm - 1, 1).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }));
+    const nextBtn = $('pr-month-next');
+    if (nextBtn) nextBtn.disabled = ui.month >= today.slice(0, 7);
 
+    let html = '<span class="hm-blank"></span>'.repeat(offset);
     for (let day = 1; day <= daysInMonth; day++) {
-      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const iso = `${vy}-${String(vm).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const entry = stateP.days[iso];
       let cls = 'hm-empty';
       if (entry && entry.kcal > 0) {
         cls = (entry.kcal >= target * 0.9 && entry.kcal <= target * 1.1) ? 'hm-ok' : 'hm-warn';
       }
-      const cell = document.createElement('div');
-      cell.className = `hm-cell ${cls}`;
-      cell.textContent = day;
-      grid.appendChild(cell);
+      const future = iso > today;
+      const classes = ['hm-cell', cls, iso === today ? 'hm-today' : '', iso === ui.sel ? 'hm-sel' : '', future ? 'hm-future' : ''].filter(Boolean).join(' ');
+      html += `<button type="button" class="${classes}" ${future ? 'disabled' : ''} aria-label="${esc(fmtLong(iso))}" onclick="PostepyApp.selectDay('${iso}')">${day}</button>`;
+    }
+    grid.innerHTML = html;
+  }
+
+  function renderDayCard() {
+    const slot = $('pr-day-card');
+    if (!slot) return;
+    const today = todayISO();
+    const iso = ui.sel || today;
+    const isToday = iso === today;
+    const entry = stateP.days[iso];
+    const target = targetKcal();
+    const eaten = entry ? Math.round(entry.kcal) : 0;
+    const pct = Math.min(100, Math.round((eaten / target) * 100));
+    const over = eaten > target * 1.1;
+    const w = stateP.weights.find(x => x.date === iso);
+
+    const mealsHtml = entry && entry.meals.length
+      ? `<ul class="pr-day-meals">${entry.meals.map((m, i) => `
+          <li>
+            <span class="pr-meal-name">${esc(m.name)}${m.manual ? ' <em>(ręcznie)</em>' : ''}</span>
+            <span class="pr-meal-kcal">${Math.round(mealMacros(m).kcal)} kcal</span>
+            <button type="button" class="pr-x" aria-label="Usuń wpis" onclick="PostepyApp.removeMeal('${iso}', ${i})">✕</button>
+          </li>`).join('')}</ul>`
+      : '<p class="pr-muted pr-day-empty">Brak zapisanych posiłków z tego dnia.</p>';
+
+    let planHtml = '';
+    if (isToday) {
+      const planned = plannedTodayRecipes();
+      if (planned.length) {
+        const pending = pendingTodayCount();
+        const planKcal = planned.reduce((s, r) => s + recipeMacros(r).kcal, 0);
+        planHtml = `
+          <div class="pr-plan-row">
+            <span>Plan „Dzisiaj”: ${planned.length}/3 dań · ${Math.round(planKcal)} kcal</span>
+            ${pending > 0
+              ? `<button type="button" class="pr-mini-btn" onclick="PostepyApp.logTodayPlan()">Zapisz plan (${pending})</button>`
+              : '<span class="pr-green">✓ zapisany</span>'}
+          </div>`;
+      } else {
+        planHtml = '<div class="pr-plan-row"><span class="pr-muted">Plan „Dzisiaj” jest pusty — wybierz dania w zakładce Plan.</span></div>';
+      }
     }
 
+    const weightHtml = w
+      ? `<div class="pr-plan-row"><span>⚖️ Waga: <strong>${w.kg.toFixed(1)} kg</strong></span><button type="button" class="pr-x" aria-label="Usuń pomiar" onclick="PostepyApp.removeWeight('${iso}')">✕</button></div>`
+      : '';
+
+    slot.innerHTML = `
+      <div class="pr-day-head">
+        <div>
+          <strong class="pr-day-title">${esc(fmtLong(iso))}</strong>
+          ${isToday ? '<span class="pr-today-tag">dziś</span>' : ''}
+        </div>
+        <span class="pr-muted">${eaten} / ${target} kcal</span>
+      </div>
+      <div class="pr-day-bar"><div class="${over ? 'over' : ''}" style="width:${pct}%"></div></div>
+      ${weightHtml}
+      ${mealsHtml}
+      ${planHtml}
+      <div class="pr-manual-row">
+        <input type="text" id="pr-manual-name" placeholder="Dopisz coś zjedzonego (opcjonalnie)" maxlength="60">
+        <input type="number" id="pr-manual-kcal" inputmode="numeric" placeholder="kcal" min="1" max="5000">
+        <button type="button" class="pr-mini-btn" onclick="PostepyApp.addManual()">Dodaj</button>
+      </div>
+      <p class="pr-muted pr-day-hint">Wybierz dzień w kalendarzu, aby podejrzeć go lub poprawić. Waga z pola u góry zapisze się na ten dzień.</p>
+    `;
+  }
+
+  function renderSummary() {
+    if (!$('pr-avg-kcal')) return;
+    const today = todayISO();
     let sumKcal = 0, sumP = 0, sumF = 0, sumC = 0, activeDays = 0;
     for (let i = 0; i < 7; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const entry = stateP.days[d.toISOString().slice(0, 10)];
+      const entry = stateP.days[addDays(today, -i)];
       if (entry && entry.kcal > 0) {
         sumKcal += entry.kcal; sumP += entry.p; sumF += entry.f; sumC += entry.c;
         activeDays++;
@@ -5543,21 +5890,21 @@ const PostepyApp = (() => {
     const avgF = activeDays ? Math.round(sumF / activeDays) : 0;
     const avgC = activeDays ? Math.round(sumC / activeDays) : 0;
 
-    document.getElementById('pr-avg-kcal').textContent = `${avgKcal} kcal`;
-    document.getElementById('pr-target-kcal').textContent = `${target} kcal`;
-    document.getElementById('pr-m-p').textContent = `🥩 Białko: ${avgP}g`;
-    document.getElementById('pr-m-f').textContent = `🥑 Tłuszcze: ${avgF}g`;
-    document.getElementById('pr-m-c').textContent = `🍚 Węgle: ${avgC}g`;
+    $('pr-avg-kcal').textContent = `${avgKcal} kcal`;
+    $('pr-target-kcal').textContent = `${targetKcal()} kcal`;
+    $('pr-m-p').textContent = `🥩 Białko: ${avgP}g`;
+    $('pr-m-f').textContent = `🥑 Tłuszcze: ${avgF}g`;
+    $('pr-m-c').textContent = `🍚 Węgle: ${avgC}g`;
 
     const totalMacroKcal = (avgP * 4 + avgF * 9 + avgC * 4) || 1;
-    const bar = document.getElementById('pr-macro-bar').children;
+    const bar = $('pr-macro-bar').children;
     bar[0].style.width = `${Math.round((avgP * 4 / totalMacroKcal) * 100)}%`;
     bar[1].style.width = `${Math.round((avgF * 9 / totalMacroKcal) * 100)}%`;
     bar[2].style.width = `${Math.round((avgC * 4 / totalMacroKcal) * 100)}%`;
   }
 
   function renderKitchenStats() {
-    const recipesCountEl = document.getElementById('pr-recipes-count');
+    const recipesCountEl = $('pr-recipes-count');
     if (!recipesCountEl) return;
     const uniqueRecipes = new Set();
     const counts = {};
@@ -5566,6 +5913,7 @@ const PostepyApp = (() => {
 
     Object.values(stateP.days).forEach(day => {
       (day.meals || []).forEach(m => {
+        if (m.manual) return; // wpisy ręczne nie są przepisami
         uniqueRecipes.add(m.id);
         counts[m.name] = (counts[m.name] || 0) + 1;
         if (m.fromPantry) pantryMeals++;
@@ -5575,17 +5923,15 @@ const PostepyApp = (() => {
 
     const tested = uniqueRecipes.size;
     recipesCountEl.textContent = `${tested} / ${TOTAL_RECIPES}`;
-    document.getElementById('pr-recipes-bar').style.width = `${Math.min(100, Math.round((tested / TOTAL_RECIPES) * 100))}%`;
-    document.getElementById('pr-zw-count').textContent = `${pantryMeals} dań`;
-    document.getElementById('pr-zw-saved').textContent = `~${pantryMeals * AVG_TAKEOUT_SAVING_PLN} zł oszczędności`;
+    $('pr-recipes-bar').style.width = `${Math.min(100, Math.round((tested / TOTAL_RECIPES) * 100))}%`;
+    $('pr-zw-count').textContent = `${pantryMeals} dań`;
+    $('pr-zw-saved').textContent = `~${pantryMeals * AVG_TAKEOUT_SAVING_PLN} zł oszczędności`;
 
-    const topEl = document.getElementById('pr-top-recipes');
+    const topEl = $('pr-top-recipes');
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    if (sorted.length) {
-      topEl.innerHTML = sorted.map(([name, cnt], idx) =>
-        `<li><span>${idx + 1}. ${esc(name)}</span><strong>${cnt}x</strong></li>`
-      ).join('');
-    }
+    topEl.innerHTML = sorted.length
+      ? sorted.map(([name, cnt], idx) => `<li><span>${idx + 1}. ${esc(name)}</span><strong>${cnt}x</strong></li>`).join('')
+      : TOP_EMPTY;
 
     const streak = calcStreak();
     const badges = [
@@ -5595,7 +5941,7 @@ const PostepyApp = (() => {
       { title: '🧭 Odkrywca smaków', desc: '25 różnych przepisów', ok: tested >= 25 }
     ];
 
-    document.getElementById('pr-badges').innerHTML = badges.map(b =>
+    $('pr-badges').innerHTML = badges.map(b =>
       `<div class="pr-badge-item ${b.ok ? 'unlocked' : ''}">
         <strong>${b.title}</strong>${b.desc}
       </div>`
@@ -5619,7 +5965,7 @@ const PostepyApp = (() => {
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '20px system-ui';
-    ctx.fillText(new Date().toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }).toUpperCase(), 50, 120);
+    ctx.fillText(fmtLong(todayISO()), 50, 120);
 
     const wStart = stateP.settings.startWeight;
     const wNow = stateP.weights.length ? stateP.weights[stateP.weights.length - 1].kg : null;
@@ -5651,6 +5997,7 @@ const PostepyApp = (() => {
     link.href = URL.createObjectURL(blob);
     link.download = `kopia-postepow-${todayISO()}.json`;
     link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   function importJSON(e) {
@@ -5661,29 +6008,43 @@ const PostepyApp = (() => {
       try {
         const parsed = JSON.parse(ev.target.result);
         if (parsed && parsed.settings) {
-          stateP = parsed;
+          stateP = {
+            settings: { startWeight: null, goalWeight: null, targetKcal: 1600, ...parsed.settings },
+            weights: Array.isArray(parsed.weights) ? parsed.weights : [],
+            days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
+            range: Number(parsed.range) >= 0 ? Number(parsed.range) : 14
+          };
+          resetUi();
           save();
-          if (typeof showToast === 'function') showToast('Kopia postępów wczytana pomyślnie.');
-          else alert('Kopia postępów wczytana pomyślnie.');
+          toast('Kopia postępów wczytana pomyślnie.');
+        } else {
+          toast('Nieprawidłowy plik kopii zapasowej.');
         }
       } catch {
-        if (typeof showToast === 'function') showToast('Nieprawidłowy plik kopii zapasowej.');
-        else alert('Nieprawidłowy plik kopii zapasowej.');
+        toast('Nieprawidłowy plik kopii zapasowej.');
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   }
 
   function render() {
     renderHero();
     renderWeightChart();
-    renderHeatmapAndMacros();
+    renderHeatmap();
+    renderDayCard();
+    renderSummary();
     renderKitchenStats();
   }
 
   load();
   window.addEventListener('resize', renderWeightChart);
-  return { render, addWeight, toggleSettings, saveSettings, setRange, logMeal, syncTargetKcal, exportSummaryCard, exportJSON, importJSON };
+  return {
+    render, addWeight, removeWeight, toggleSettings, saveSettings, setRange,
+    logMeal, logTodayPlan, pendingTodayCount, addManual, removeMeal,
+    selectDay, shiftMonth, checkNewDay, syncTargetKcal, adoptKcalIfNew,
+    exportSummaryCard, exportJSON, importJSON
+  };
 })();
 
 window.switchTab = function(t) {

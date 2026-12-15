@@ -502,3 +502,43 @@
 .pr-badge-item { padding: 0.65rem; border-radius: 0.75rem; background: #020617; border: 1px solid #1e293b; font-size: 0.75rem; color: #94a3b8; opacity: 0.5; }
 .pr-badge-item.unlocked { opacity: 1; background: rgba(220, 38, 38, 0.14); border-color: rgba(248, 113, 113, 0.45); color: #e2e8f0; }
 .pr-badge-item strong { display: block; margin-bottom: 0.15rem; color: #ffffff; }
+
+/* === POSTĘPY: data, kalendarz miesiąca, szczegóły dnia === */
+.pr-today-date { margin: 0.15rem 0 0; font-size: 0.8rem; color: #94a3b8; font-weight: 600; }
+.pr-month-nav { display: flex; align-items: center; gap: 0.4rem; }
+.pr-month-nav .pr-icon-btn { padding: 0.25rem 0.6rem; font-size: 1.05rem; line-height: 1.2; }
+.pr-month-nav .pr-icon-btn:disabled { opacity: 0.35; cursor: default; }
+.pr-month-nav .pr-sub-tag { min-width: 7.5rem; text-align: center; }
+.pr-heat-head { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; margin-bottom: 0.3rem; text-align: center; font-size: 0.68rem; font-weight: 700; color: #64748b; }
+.pr-heatmap .hm-blank { aspect-ratio: 1; }
+button.hm-cell { padding: 0; font-family: inherit; cursor: pointer; }
+button.hm-cell:disabled { cursor: default; }
+.hm-future { opacity: 0.3; }
+.hm-today { box-shadow: 0 0 0 2px #f59e0b; }
+.hm-sel { background-image: linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14)); border-color: #f8fafc; color: #ffffff; }
+.pr-heatmap-legend .box.hm-today { box-shadow: 0 0 0 1.5px #f59e0b; }
+
+.pr-day-box { margin-top: 0.85rem; padding: 0.75rem; background: #020617; border: 1px solid #1e293b; border-radius: 0.85rem; }
+.pr-day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.45rem; }
+.pr-day-title { font-size: 0.9rem; color: #f8fafc; }
+.pr-today-tag { margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.65rem; font-weight: 700; background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+.pr-day-bar { height: 0.4rem; background: #1e293b; border-radius: 999px; overflow: hidden; margin-bottom: 0.6rem; }
+.pr-day-bar div { height: 100%; background: #10b981; transition: width 0.3s ease; }
+.pr-day-bar div.over { background: #f59e0b; }
+.pr-day-meals { list-style: none; padding: 0; margin: 0 0 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.pr-day-meals li { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; background: rgba(15, 23, 42, 0.95); border: 1px solid #1e293b; border-radius: 0.6rem; font-size: 0.78rem; color: #e2e8f0; }
+.pr-meal-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-meal-name em { color: #94a3b8; font-style: normal; font-size: 0.7rem; }
+.pr-meal-kcal { color: #fbbf24; font-weight: 700; font-size: 0.75rem; white-space: nowrap; }
+.pr-x { background: transparent; border: 0; color: #94a3b8; font-size: 0.85rem; padding: 0.2rem 0.4rem; cursor: pointer; border-radius: 0.4rem; }
+.pr-x:hover { color: #fda4af; background: #1e293b; }
+.pr-day-empty { margin: 0 0 0.5rem; }
+.pr-plan-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.4rem 0; font-size: 0.78rem; color: #cbd5e1; }
+.pr-mini-btn { background: #10b981; color: #022c22; border: 0; border-radius: 0.6rem; padding: 0.4rem 0.7rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pr-mini-btn:active { transform: scale(0.97); }
+.pr-manual-row { display: flex; gap: 0.4rem; margin-top: 0.4rem; padding-top: 0.6rem; border-top: 1px solid #1e293b; }
+.pr-manual-row input { min-width: 0; padding: 0.5rem 0.6rem; border: 1px solid #334155; border-radius: 0.65rem; background: #0f172a; color: #f8fafc; font-size: 16px; outline: none; box-sizing: border-box; }
+.pr-manual-row input:focus { border-color: #f59e0b; }
+.pr-manual-row input[type="text"] { flex: 1; }
+.pr-manual-row input[type="number"] { width: 4.5rem; flex: none; }
+.pr-day-hint { margin: 0.55rem 0 0; font-size: 0.68rem; line-height: 1.35; }
