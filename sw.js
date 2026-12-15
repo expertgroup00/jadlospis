@@ -1,5 +1,5 @@
 // Zmień numer wersji (v4, v5...) przy większych zmianach, stary cache zostanie usunięty.
-const CACHE_NAME = 'jadlospis-offline-v4';
+const CACHE_NAME = 'jadlospis-offline-v5';
 const ASSETS = [
   './',
   './index.html',

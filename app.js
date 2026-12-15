@@ -3352,13 +3352,13 @@ const SWAP_GROUPS = {
  <ol class="space-y-1.5">${stepsHtml}</ol>
  </div>
 
- ${rows.some(r => state.home.has(r.homeKey) && (!HOME_STAPLES.includes(r.homeKey) || stockOf(r.homeKey) > 0)) ? `
  <div class="pt-1">
  <button type="button" data-action="consume-cooked-recipe" data-id="${rec.id}" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition">
- ✅ Zjedzone / Ugotowane — odejmij z „W domu”
+ ${rows.some(r => state.home.has(r.homeKey) && (!HOME_STAPLES.includes(r.homeKey) || stockOf(r.homeKey) > 0))
+   ? '✅ Zjedzone / Ugotowane — zapisz i odejmij z „W domu”'
+   : '✅ Zjedzone — zapisz w Postępach'}
  </button>
  </div>
- ` : ''}
 
  <div class="pt-1 flex items-center justify-between text-[11px] text-slate-500">
  <span>Przepis: ${MEAL_LABEL[rec.meal].toLowerCase()} ${numOf(rec)} · tryb ~${state.kcal} kcal</span>
@@ -3839,12 +3839,163 @@ const SWAP_GROUPS = {
  `;
  }
 
+ function renderPostepyView() {
+ return `
+ <section id="tab-postepy" class="tab-content">
+   <div class="pr-container">
+     <div class="pr-card pr-hero">
+       <div class="pr-header-row">
+         <div>
+           <span class="pr-badge-streak" id="pr-streak">🔥 0 dni passy</span>
+           <h2 class="pr-title">Twoje Postępy</h2>
+         </div>
+         <button type="button" class="pr-icon-btn" onclick="PostepyApp.toggleSettings()" title="Ustawienia celu">⚙️</button>
+       </div>
+
+       <div id="pr-settings-box" class="pr-settings" style="display:none;">
+         <div class="pr-grid-3">
+           <label>Start (kg)
+             <input type="number" step="0.1" id="pr-set-start" placeholder="82.0">
+           </label>
+           <label>Cel (kg)
+             <input type="number" step="0.1" id="pr-set-goal" placeholder="76.0">
+           </label>
+           <label>Tryb kcal
+             <select id="pr-set-kcal">
+               <option value="1600">1600 kcal</option>
+               <option value="2200">2200 kcal</option>
+             </select>
+           </label>
+         </div>
+         <button type="button" class="pr-btn pr-btn-secondary" onclick="PostepyApp.saveSettings()">Zapisz ustawienia</button>
+       </div>
+
+       <div class="pr-weight-input-row">
+         <div class="pr-input-group">
+           <input type="number" step="0.1" id="pr-weight-today" placeholder="Dzisiejsza waga (kg)">
+           <button type="button" class="pr-btn pr-btn-primary" onclick="PostepyApp.addWeight()">Zapisz</button>
+         </div>
+         <div class="pr-week-diff" id="pr-week-diff">Brak danych z poprzedniego tyg.</div>
+       </div>
+
+       <div class="pr-goal-wrap">
+         <div class="pr-goal-labels">
+           <span id="pr-lbl-start">Start: -- kg</span>
+           <strong id="pr-lbl-pct">0%</strong>
+           <span id="pr-lbl-goal">Cel: -- kg</span>
+         </div>
+         <div class="pr-progress-track">
+           <div class="pr-progress-fill" id="pr-goal-bar" style="width: 0%;"></div>
+         </div>
+         <div class="pr-goal-sub" id="pr-lbl-left">Ustaw wagę startową i docelową w ⚙️</div>
+       </div>
+     </div>
+
+     <div class="pr-card">
+       <div class="pr-header-row">
+         <h3>Waga i trend (7-dniowa średnia)</h3>
+         <div class="pr-range-tabs">
+           <button type="button" class="pr-pill active" data-range="14" onclick="PostepyApp.setRange(14, this)">14d</button>
+           <button type="button" class="pr-pill" data-range="30" onclick="PostepyApp.setRange(30, this)">30d</button>
+           <button type="button" class="pr-pill" data-range="0" onclick="PostepyApp.setRange(0, this)">Całość</button>
+         </div>
+       </div>
+       <div class="pr-legend">
+         <span><i class="dot dot-raw"></i> Pomiar dnia</span>
+         <span><i class="dot dot-avg"></i> Średnia 7-dniowa</span>
+       </div>
+       <canvas id="pr-weight-canvas" height="200"></canvas>
+     </div>
+
+     <div class="pr-card">
+       <div class="pr-header-row">
+         <h3>Kalendarz konsekwencji</h3>
+         <span class="pr-sub-tag" id="pr-month-name">Miesiąc</span>
+       </div>
+       <div class="pr-heatmap" id="pr-heatmap"></div>
+       <div class="pr-heatmap-legend">
+         <span><i class="box hm-ok"></i> W celu (±10%)</span>
+         <span><i class="box hm-warn"></i> Odchylenie</span>
+         <span><i class="box hm-empty"></i> Brak wpisu</span>
+       </div>
+
+       <hr class="pr-divider">
+
+       <div class="pr-kcal-summary">
+         <div>
+           <span class="pr-muted">Średnia 7 dni</span>
+           <div class="pr-big-num" id="pr-avg-kcal">0 kcal</div>
+         </div>
+         <div>
+           <span class="pr-muted">Cel dzienny</span>
+           <div class="pr-big-num" id="pr-target-kcal">1600 kcal</div>
+         </div>
+       </div>
+
+       <div class="pr-macros">
+         <div class="pr-macro-bar" id="pr-macro-bar">
+           <div class="m-p" style="width:33%"></div>
+           <div class="m-f" style="width:33%"></div>
+           <div class="m-c" style="width:34%"></div>
+         </div>
+         <div class="pr-macro-labels">
+           <span id="pr-m-p">🥩 Białko: 0g</span>
+           <span id="pr-m-f">🥑 Tłuszcze: 0g</span>
+           <span id="pr-m-c">🍚 Węgle: 0g</span>
+         </div>
+       </div>
+     </div>
+
+     <div class="pr-card">
+       <h3>Kuchnia i Zero-Waste</h3>
+       <div class="pr-grid-2" style="margin-top:0.65rem;">
+         <div class="pr-stat-box">
+           <span class="pr-muted">Odkryte przepisy</span>
+           <strong id="pr-recipes-count">0 / 108</strong>
+           <div class="pr-mini-bar"><div id="pr-recipes-bar" style="width:0%"></div></div>
+         </div>
+         <div class="pr-stat-box">
+           <span class="pr-muted">Posiłki ze spiżarni</span>
+           <strong id="pr-zw-count">0 dań</strong>
+           <small class="pr-green" id="pr-zw-saved">~0 zł oszczędności</small>
+         </div>
+       </div>
+
+       <h4 class="pr-subhead">🏆 TOP 5 najczęstszych posiłków</h4>
+       <ul class="pr-top-list" id="pr-top-recipes">
+         <li class="pr-muted">Odhaczaj posiłki w jadłospisie, aby zbudować ranking.</li>
+       </ul>
+
+       <h4 class="pr-subhead">🎖️ Osiągnięcia</h4>
+       <div class="pr-badges-grid" id="pr-badges"></div>
+     </div>
+
+     <div class="pr-card pr-actions-card">
+       <button type="button" class="pr-btn pr-btn-accent" onclick="PostepyApp.exportSummaryCard()">
+         📸 Pobierz kartę podsumowania (PNG)
+       </button>
+       <div class="pr-grid-2" style="margin-top:0.65rem;">
+         <button type="button" class="pr-btn pr-btn-secondary" onclick="PostepyApp.exportJSON()">
+           💾 Eksportuj kopię (JSON)
+         </button>
+         <label class="pr-btn pr-btn-secondary pr-file-lbl">
+           📂 Wczytaj kopię
+           <input type="file" accept=".json" onchange="PostepyApp.importJSON(event)" hidden>
+         </label>
+       </div>
+     </div>
+   </div>
+ </section>
+ `;
+ }
+
  function buildMainHtml() {
  if (state.tab === 'picked') return renderPickedView();
  if (state.tab === 'home') return renderHomeView();
  if (state.tab === 'homeshop') return renderHomeShopView();
  if (state.tab === 'roll') return renderRollView();
  if (state.tab === 'shared') return renderSharedScaleView();
+ if (state.tab === 'postepy') return renderPostepyView();
  return renderAllRecipesView();
  }
 
@@ -3852,6 +4003,9 @@ const SWAP_GROUPS = {
  const main = document.getElementById('main-content');
  if (!main) return;
  main.innerHTML = buildMainHtml();
+ if (state.tab === 'postepy' && typeof PostepyApp !== 'undefined') {
+   PostepyApp.render();
+ }
  }
 
  // Podczas pisania w wyszukiwarce odświeżamy tylko wyniki, a pole tekstowe zostaje nietknięte
@@ -4035,7 +4189,8 @@ const SWAP_GROUPS = {
  { id: 'all', icon: '📖', label: 'Przepisy', badge: '' },
  { id: 'roll', icon: '🎲', label: 'Losuj', badge: '' },
  { id: 'picked', icon: '🛒', label: `Dzień ${state.activeDay + 1}`, badge: pickedCount > 0 ? `${pickedCount}/3` : '' },
- { id: 'home', icon: '🏠', label: 'W domu', badge: state.home.size > 0 ? String(state.home.size) : '' }
+ { id: 'home', icon: '🏠', label: 'W domu', badge: state.home.size > 0 ? String(state.home.size) : '' },
+ { id: 'postepy', icon: '📈', label: 'Postępy', badge: '' }
  ];
 
  nav.innerHTML = `
@@ -4150,6 +4305,9 @@ const SWAP_GROUPS = {
  const k = Number(btn.dataset.kcal);
  if (k === 1600 || k === 2200) {
  state.kcal = k;
+ if (typeof PostepyApp !== 'undefined' && PostepyApp.syncTargetKcal) {
+   PostepyApp.syncTargetKcal(k);
+ }
  saveState();
  render();
  showToast(`Tryb ~${k} kcal`);
@@ -4203,15 +4361,30 @@ const SWAP_GROUPS = {
  }
  (rec.steps || []).forEach((_, idx) => state.doneSteps.delete(`${id}:${idx}`));
  rows.forEach(r => state.cookingCheckedIngs.delete(r.key));
+ const mMacros = recipeMacros(rec);
+ const hmMatch = recipeHomeMatch(rec);
+ const fromPantry = hmMatch.total > 0 && hmMatch.effectiveHave >= Math.max(1, hmMatch.total - 1);
+ if (typeof PostepyApp !== 'undefined' && PostepyApp.logMeal) {
+   PostepyApp.logMeal({
+     id: rec.id,
+     name: rec.name,
+     kcal: Math.round(mMacros.kcal),
+     p: Math.round(mMacros.b),
+     f: Math.round(mMacros.t),
+     c: Math.round(mMacros.w),
+     prepMin: Number(rec.min || 20),
+     fromPantry
+   });
+ }
  invalidateHomeShopCount();
  saveState();
  render();
  if (usedNotes.length) {
- showToast('Odjęto: ' + usedNotes.slice(0, 4).join('; ') + (usedNotes.length > 4 ? ` i ${usedNotes.length - 4} więcej` : ''));
+ showToast('Zapisano w Postępach · Odjęto: ' + usedNotes.slice(0, 3).join('; ') + (usedNotes.length > 3 ? ` i ${usedNotes.length - 3} więcej` : ''));
  } else if (removedKeys.size > 0) {
- showToast(`Usunięto ${removedKeys.size} ${plPlural(removedKeys.size, 'zużyty składnik', 'zużyte składniki', 'zużytych składników')} ze spiżarni`);
+ showToast(`Zapisano w Postępach · Usunięto ${removedKeys.size} ${plPlural(removedKeys.size, 'składnik', 'składniki', 'składników')} ze spiżarni`);
  } else {
- showToast('Brak świeżych składników do odjęcia (podstawy zostają w domu)');
+ showToast(`✅ Zapisano w Postępach (+${Math.round(mMacros.kcal)} kcal)`);
  }
  return;
  }
@@ -5102,5 +5275,423 @@ const SWAP_GROUPS = {
  bindEvents();
  render();
  }
+
+const PostepyApp = (() => {
+  const STORAGE_KEY = 'jadlospis_postepy_v1';
+  const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 108;
+  const AVG_TAKEOUT_SAVING_PLN = 24;
+
+  let stateP = {
+    settings: { startWeight: null, goalWeight: null, targetKcal: 1600 },
+    weights: [],
+    days: {},
+    range: 14
+  };
+
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved) stateP = { ...stateP, ...saved, settings: { ...stateP.settings, ...(saved.settings || {}) } };
+      if (typeof state !== 'undefined' && (state.kcal === 1600 || state.kcal === 2200) && !saved) {
+        stateP.settings.targetKcal = state.kcal;
+      }
+    } catch (e) { console.error('Błąd odczytu postępów:', e); }
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateP));
+    render();
+  }
+
+  function syncTargetKcal(k) {
+    if (k === 1600 || k === 2200) {
+      stateP.settings.targetKcal = k;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateP));
+      if (document.getElementById('tab-postepy')) render();
+    }
+  }
+
+  function logMeal(meal) {
+    const d = todayISO();
+    if (!stateP.days[d]) stateP.days[d] = { kcal: 0, p: 0, f: 0, c: 0, meals: [] };
+    const day = stateP.days[d];
+    day.kcal += Number(meal.kcal || 0);
+    day.p += Number(meal.p || 0);
+    day.f += Number(meal.f || 0);
+    day.c += Number(meal.c || 0);
+    day.meals.push({
+      id: meal.id || meal.name,
+      name: meal.name,
+      prepMin: Number(meal.prepMin || 20),
+      fromPantry: Boolean(meal.fromPantry)
+    });
+    save();
+  }
+
+  function toggleSettings() {
+    const box = document.getElementById('pr-settings-box');
+    if (!box) return;
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    document.getElementById('pr-set-start').value = stateP.settings.startWeight || '';
+    document.getElementById('pr-set-goal').value = stateP.settings.goalWeight || '';
+    document.getElementById('pr-set-kcal').value = stateP.settings.targetKcal || 1600;
+  }
+
+  function saveSettings() {
+    const s = parseFloat(document.getElementById('pr-set-start').value);
+    const g = parseFloat(document.getElementById('pr-set-goal').value);
+    const k = parseInt(document.getElementById('pr-set-kcal').value, 10);
+    if (s > 0) stateP.settings.startWeight = s;
+    if (g > 0) stateP.settings.goalWeight = g;
+    if (k > 0) stateP.settings.targetKcal = k;
+    const box = document.getElementById('pr-settings-box');
+    if (box) box.style.display = 'none';
+    save();
+    if (typeof showToast === 'function') showToast('Zapisano ustawienia celu');
+  }
+
+  function addWeight() {
+    const input = document.getElementById('pr-weight-today');
+    if (!input) return;
+    const val = parseFloat(String(input.value).replace(',', '.'));
+    if (!val || val < 30 || val > 300) return;
+
+    const d = todayISO();
+    const idx = stateP.weights.findIndex(w => w.date === d);
+    if (idx >= 0) stateP.weights[idx].kg = val;
+    else stateP.weights.push({ date: d, kg: val });
+
+    stateP.weights.sort((a, b) => a.date.localeCompare(b.date));
+    if (!stateP.settings.startWeight) stateP.settings.startWeight = val;
+    input.value = '';
+    save();
+    if (typeof showToast === 'function') showToast(`Zapisano wagę: ${val.toFixed(1)} kg`);
+  }
+
+  function setRange(days, btn) {
+    stateP.range = days;
+    document.querySelectorAll('.pr-pill').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderWeightChart();
+  }
+
+  function calcStreak() {
+    let streak = 0;
+    const target = stateP.settings.targetKcal;
+    const cursor = new Date();
+    while (true) {
+      const iso = cursor.toISOString().slice(0, 10);
+      const entry = stateP.days[iso];
+      if (entry && entry.kcal >= target * 0.85 && entry.kcal <= target * 1.15) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      } else if (iso === todayISO() && (!entry || entry.kcal === 0)) {
+        cursor.setDate(cursor.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function renderHero() {
+    const streakEl = document.getElementById('pr-streak');
+    if (!streakEl) return;
+    streakEl.textContent = `🔥 ${calcStreak()} dni passy`;
+
+    const weights = stateP.weights;
+    const latest = weights.length ? weights[weights.length - 1].kg : null;
+    const weekAgoEntry = weights.length >= 2 ? weights[Math.max(0, weights.length - 8)] : null;
+
+    const diffEl = document.getElementById('pr-week-diff');
+    if (latest && weekAgoEntry && latest !== weekAgoEntry.kg) {
+      const diff = (latest - weekAgoEntry.kg).toFixed(1);
+      diffEl.textContent = `Zmiana względem poprzedniego okresu: ${diff > 0 ? '+' : ''}${diff} kg`;
+    } else if (latest) {
+      diffEl.textContent = `Ostatni pomiar: ${latest.toFixed(1)} kg`;
+    }
+
+    const { startWeight, goalWeight } = stateP.settings;
+    if (startWeight && goalWeight && latest) {
+      const totalDiff = startWeight - goalWeight;
+      const currentDiff = startWeight - latest;
+      const pct = totalDiff !== 0 ? Math.min(100, Math.max(0, Math.round((currentDiff / totalDiff) * 100))) : 0;
+      const left = Math.max(0, (latest - goalWeight)).toFixed(1);
+
+      document.getElementById('pr-lbl-start').textContent = `Start: ${startWeight} kg`;
+      document.getElementById('pr-lbl-goal').textContent = `Cel: ${goalWeight} kg`;
+      document.getElementById('pr-lbl-pct').textContent = `${pct}%`;
+      document.getElementById('pr-goal-bar').style.width = `${pct}%`;
+      document.getElementById('pr-lbl-left').textContent = left > 0 ? `Do celu zostało: ${left} kg` : '🎉 Cel osiągnięty!';
+    }
+  }
+
+  function renderWeightChart() {
+    const canvas = document.getElementById('pr-weight-canvas');
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = (rect.width || 340) * dpr;
+    canvas.height = 200 * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const W = rect.width || 340;
+    const H = 200;
+    ctx.clearRect(0, 0, W, H);
+
+    let data = [...stateP.weights];
+    if (stateP.range > 0 && data.length > stateP.range) {
+      data = data.slice(-stateP.range);
+    }
+
+    if (data.length === 0) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '13px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('Dodaj pierwszy pomiar wagi powyżej, aby zobaczyć wykres', W / 2, H / 2);
+      return;
+    }
+
+    const movingAvg = data.map((_, idx) => {
+      const slice = data.slice(Math.max(0, idx - 6), idx + 1);
+      return slice.reduce((s, x) => s + x.kg, 0) / slice.length;
+    });
+
+    const allVals = data.map(d => d.kg);
+    const minVal = Math.min(...allVals) - 0.5;
+    const maxVal = Math.max(...allVals) + 0.5;
+    const pad = { top: 20, right: 16, bottom: 26, left: 38 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const getX = i => pad.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
+    const getY = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
+
+    ctx.strokeStyle = '#1e293b';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px system-ui';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 3; i++) {
+      const val = minVal + ((maxVal - minVal) * i) / 3;
+      const y = getY(val);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(W - pad.right, y);
+      ctx.stroke();
+      ctx.fillText(val.toFixed(1), pad.left - 6, y + 4);
+    }
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    movingAvg.forEach((v, i) => {
+      const x = getX(i), y = getY(v);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    data.forEach((d, i) => {
+      const x = getX(i), y = getY(d.kg);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function renderHeatmapAndMacros() {
+    const grid = document.getElementById('pr-heatmap');
+    if (!grid) return;
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const target = stateP.settings.targetKcal;
+
+    document.getElementById('pr-month-name').textContent = now.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+    grid.innerHTML = '';
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const entry = stateP.days[iso];
+      let cls = 'hm-empty';
+      if (entry && entry.kcal > 0) {
+        cls = (entry.kcal >= target * 0.9 && entry.kcal <= target * 1.1) ? 'hm-ok' : 'hm-warn';
+      }
+      const cell = document.createElement('div');
+      cell.className = `hm-cell ${cls}`;
+      cell.textContent = day;
+      grid.appendChild(cell);
+    }
+
+    let sumKcal = 0, sumP = 0, sumF = 0, sumC = 0, activeDays = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const entry = stateP.days[d.toISOString().slice(0, 10)];
+      if (entry && entry.kcal > 0) {
+        sumKcal += entry.kcal; sumP += entry.p; sumF += entry.f; sumC += entry.c;
+        activeDays++;
+      }
+    }
+
+    const avgKcal = activeDays ? Math.round(sumKcal / activeDays) : 0;
+    const avgP = activeDays ? Math.round(sumP / activeDays) : 0;
+    const avgF = activeDays ? Math.round(sumF / activeDays) : 0;
+    const avgC = activeDays ? Math.round(sumC / activeDays) : 0;
+
+    document.getElementById('pr-avg-kcal').textContent = `${avgKcal} kcal`;
+    document.getElementById('pr-target-kcal').textContent = `${target} kcal`;
+    document.getElementById('pr-m-p').textContent = `🥩 Białko: ${avgP}g`;
+    document.getElementById('pr-m-f').textContent = `🥑 Tłuszcze: ${avgF}g`;
+    document.getElementById('pr-m-c').textContent = `🍚 Węgle: ${avgC}g`;
+
+    const totalMacroKcal = (avgP * 4 + avgF * 9 + avgC * 4) || 1;
+    const bar = document.getElementById('pr-macro-bar').children;
+    bar[0].style.width = `${Math.round((avgP * 4 / totalMacroKcal) * 100)}%`;
+    bar[1].style.width = `${Math.round((avgF * 9 / totalMacroKcal) * 100)}%`;
+    bar[2].style.width = `${Math.round((avgC * 4 / totalMacroKcal) * 100)}%`;
+  }
+
+  function renderKitchenStats() {
+    const recipesCountEl = document.getElementById('pr-recipes-count');
+    if (!recipesCountEl) return;
+    const uniqueRecipes = new Set();
+    const counts = {};
+    let pantryMeals = 0;
+    let fastMeals = 0;
+
+    Object.values(stateP.days).forEach(day => {
+      (day.meals || []).forEach(m => {
+        uniqueRecipes.add(m.id);
+        counts[m.name] = (counts[m.name] || 0) + 1;
+        if (m.fromPantry) pantryMeals++;
+        if (m.prepMin <= 15) fastMeals++;
+      });
+    });
+
+    const tested = uniqueRecipes.size;
+    recipesCountEl.textContent = `${tested} / ${TOTAL_RECIPES}`;
+    document.getElementById('pr-recipes-bar').style.width = `${Math.min(100, Math.round((tested / TOTAL_RECIPES) * 100))}%`;
+    document.getElementById('pr-zw-count').textContent = `${pantryMeals} dań`;
+    document.getElementById('pr-zw-saved').textContent = `~${pantryMeals * AVG_TAKEOUT_SAVING_PLN} zł oszczędności`;
+
+    const topEl = document.getElementById('pr-top-recipes');
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if (sorted.length) {
+      topEl.innerHTML = sorted.map(([name, cnt], idx) =>
+        `<li><span>${idx + 1}. ${esc(name)}</span><strong>${cnt}x</strong></li>`
+      ).join('');
+    }
+
+    const streak = calcStreak();
+    const badges = [
+      { title: '🔥 Tydzień na planie', desc: '7 dni passy kalorycznej', ok: streak >= 7 },
+      { title: '♻️ Zero marnowania', desc: '10 posiłków ze spiżarni', ok: pantryMeals >= 10 },
+      { title: '⚡ Szybki kucharz', desc: '10 dań poniżej 15 min', ok: fastMeals >= 10 },
+      { title: '🧭 Odkrywca smaków', desc: '25 różnych przepisów', ok: tested >= 25 }
+    ];
+
+    document.getElementById('pr-badges').innerHTML = badges.map(b =>
+      `<div class="pr-badge-item ${b.ok ? 'unlocked' : ''}">
+        <strong>${b.title}</strong>${b.desc}
+      </div>`
+    ).join('');
+  }
+
+  function exportSummaryCard() {
+    const c = document.createElement('canvas');
+    c.width = 800; c.height = 500;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 800, 500);
+
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, 800, 14);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px system-ui';
+    ctx.fillText('PODSUMOWANIE POSTĘPÓW', 50, 85);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '20px system-ui';
+    ctx.fillText(new Date().toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }).toUpperCase(), 50, 120);
+
+    const wStart = stateP.settings.startWeight;
+    const wNow = stateP.weights.length ? stateP.weights[stateP.weights.length - 1].kg : null;
+    const diff = (wStart && wNow) ? (wNow - wStart).toFixed(1) : '0.0';
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 46px system-ui';
+    ctx.fillText(`${diff > 0 ? '+' : ''}${diff} kg`, 50, 220);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '18px system-ui';
+    ctx.fillText('Zmiana masy ciała', 50, 250);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 46px system-ui';
+    ctx.fillText(`🔥 ${calcStreak()} dni`, 430, 220);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '18px system-ui';
+    ctx.fillText('Aktualna passa', 430, 250);
+
+    const link = document.createElement('a');
+    link.download = `postepy-${todayISO()}.png`;
+    link.href = c.toDataURL('image/png');
+    link.click();
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(stateP, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `kopia-postepow-${todayISO()}.json`;
+    link.click();
+  }
+
+  function importJSON(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        if (parsed && parsed.settings) {
+          stateP = parsed;
+          save();
+          if (typeof showToast === 'function') showToast('Kopia postępów wczytana pomyślnie.');
+          else alert('Kopia postępów wczytana pomyślnie.');
+        }
+      } catch {
+        if (typeof showToast === 'function') showToast('Nieprawidłowy plik kopii zapasowej.');
+        else alert('Nieprawidłowy plik kopii zapasowej.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function render() {
+    renderHero();
+    renderWeightChart();
+    renderHeatmapAndMacros();
+    renderKitchenStats();
+  }
+
+  load();
+  window.addEventListener('resize', renderWeightChart);
+  return { render, addWeight, toggleSettings, saveSettings, setRange, logMeal, syncTargetKcal, exportSummaryCard, exportJSON, importJSON };
+})();
+
+window.switchTab = function(t) {
+  if (typeof state !== 'undefined' && t) {
+    state.tab = t;
+    if (t === 'roll' && typeof ensureRollPreview === 'function') ensureRollPreview();
+    if (typeof render === 'function') render();
+  }
+};
 
  init();
