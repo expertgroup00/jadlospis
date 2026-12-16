@@ -2802,12 +2802,19 @@ const SWAP_GROUPS = {
  let info = null, failed = false;
  try { info = await lookupBarcode(code); } catch (_) { failed = true; }
  if (!_scan) return;
+ try {
  const it = addScannedProduct(code, info);
  if (it) {
  if (info) scanSetStatus(`✓ ${info.n}${it.key ? ' → ' + prettyHomeLabel(it.key) : ' (wybierz składnik na liście)'}`, it.key ? 'ok' : 'warn');
  else scanSetStatus(failed ? `Brak połączenia z bazą. Dodano „Kod ${code}”, wybierz składnik ręcznie` : `Kodu ${code} nie ma w bazie. Dodano go do listy, wybierz składnik ręcznie`, 'warn');
+ } else {
+ scanSetStatus(`Kod ${code}: nie udało się dodać produktu`, 'warn');
  }
- _scan.busy = false;
+ } catch (err) {
+ scanSetStatus(`Błąd dodawania kodu ${code}: ${err && err.message ? err.message : err}`, 'warn');
+ } finally {
+ if (_scan) _scan.busy = false;
+ }
  }
 
  async function openBarcodeScanner() {
@@ -2850,7 +2857,12 @@ const SWAP_GROUPS = {
  video.srcObject = stream;
  try { await video.play(); } catch (_) {}
  } catch (err) {
- scanSetStatus('Brak dostępu do kamery (zezwól w ustawieniach przeglądarki). Możesz wpisać kod ręcznie.', 'warn');
+ const nm = err && err.name ? err.name : '';
+ let msg = 'Nie udało się uruchomić kamery';
+ if (nm === 'NotAllowedError' || nm === 'SecurityError') msg = 'Brak zgody na kamerę — zezwól w ustawieniach telefonu/przeglądarki dla tej strony';
+ else if (nm === 'NotFoundError' || nm === 'OverconstrainedError') msg = 'Nie znaleziono kamery w tym urządzeniu';
+ else if (nm === 'NotReadableError') msg = 'Kamera jest zajęta przez inną aplikację — zamknij ją i spróbuj ponownie';
+ scanSetStatus(`${msg}${nm ? ' (' + nm + ')' : ''}. Możesz wpisać kod ręcznie.`, 'warn');
  return;
  }
  scanSetStatus('Skieruj kamerę na kod kreskowy');
@@ -2881,7 +2893,7 @@ const SWAP_GROUPS = {
  });
  }
  } catch (err) {
- scanSetStatus('Nie udało się uruchomić skanowania (potrzebny internet za pierwszym razem). Wpisz kod ręcznie.', 'warn');
+ scanSetStatus(`Nie udało się uruchomić skanowania${err && err.message ? ' (' + err.message + ')' : ''} — potrzebny internet za pierwszym razem. Wpisz kod ręcznie.`, 'warn');
  }
  }
 

@@ -1,5 +1,5 @@
-// Zmień numer wersji (v4, v5...) przy większych zmianach, stary cache zostanie usunięty.
-const CACHE_NAME = 'jadlospis-offline-v5';
+// Zmień numer wersji (v6, v7...) przy większych zmianach, stary cache zostanie usunięty.
+const CACHE_NAME = 'jadlospis-offline-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,12 @@ const ASSETS = [
   './icon-180.png',
   './icon-512.png'
 ];
+const CORE = /\/(index\.html|style\.css|recipes\.js|app\.js)?$/;
+
+// Jeden klucz cache na plik (bez ?query), żeby nie powstawały duplikaty wpisów
+function keyFor(url) {
+  return new Request(url.origin + url.pathname);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -37,25 +43,23 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  const key = keyFor(url);
 
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(key);
       if (cached) {
-        const isCoreAsset =
-          event.request.mode === 'navigate' ||
-          /\/(index\.html|style\.css|recipes\.js|app\.js)?$/.test(url.pathname);
-        const cachedCopy = cached.clone();
-        const refresh = fetch(event.request, { cache: 'no-cache' }).then(async (fresh) => {
+        const isCore = event.request.mode === 'navigate' || CORE.test(url.pathname);
+        const refresh = fetch(key.url, { cache: 'no-cache' }).then(async (fresh) => {
           if (!(fresh && fresh.ok)) return;
           let changed = false;
-          if (isCoreAsset) {
+          if (isCore) {
             try {
-              const [a, b] = await Promise.all([cachedCopy.text(), fresh.clone().text()]);
+              const [a, b] = await Promise.all([cached.clone().text(), fresh.clone().text()]);
               changed = a !== b;
             } catch (_) {}
           }
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(event.request, fresh);
+          await cache.put(key, fresh);
           if (changed) {
             await new Promise((r) => setTimeout(r, 1500));
             const clients = await self.clients.matchAll({ type: 'window' });
@@ -65,13 +69,13 @@ self.addEventListener('fetch', (event) => {
         event.waitUntil(refresh);
         return cached;
       }
-      return fetch(event.request).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
+      try {
+        const res = await fetch(event.request);
+        if (res && res.ok) await cache.put(key, res.clone());
         return res;
-      }).catch(() => caches.match('./index.html'));
+      } catch (_) {
+        return (await cache.match(new Request(self.location.origin + new URL('./index.html', self.location).pathname))) || Response.error();
+      }
     })
   );
 });
