@@ -2814,16 +2814,15 @@ const SWAP_GROUPS = {
  if (_scan) return;
  state.tab = 'home';
  const el = document.createElement('div');
- el.className = 'flex flex-col gap-2';
- el.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,.97);padding:calc(var(--sat, 0px) + 12px) 12px calc(var(--sab, 0px) + 12px);';
+ el.className = 'scan-overlay';
  el.innerHTML = `
  <div class="flex items-center justify-between">
  <p class="text-sm font-bold text-white">🔎 Skaner kodów <span class="text-slate-400 font-normal">· na liście: <span data-scan-count>0</span></span></p>
  <button type="button" data-scan-close class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Gotowe</button>
  </div>
- <div class="relative flex-1 min-h-0 rounded-2xl overflow-hidden bg-black">
- <video data-scan-video playsinline muted autoplay class="w-full h-full object-cover"></video>
- <div class="absolute inset-x-6 top-1/2 -translate-y-1/2 h-24 border-2 border-emerald-400/80 rounded-xl pointer-events-none"></div>
+ <div class="scan-view">
+ <video data-scan-video playsinline webkit-playsinline muted autoplay class="scan-video"></video>
+ <div class="scan-frame"></div>
  </div>
  <p data-scan-status class="text-xs text-center text-slate-300">Uruchamiam kamerę…</p>
  <div class="flex gap-2">
@@ -2869,11 +2868,16 @@ const SWAP_GROUPS = {
  scanSetStatus('Ładuję moduł skanowania…');
  const Z = await loadZXing();
  if (!_scan) return;
- const reader = new Z.BrowserMultiFormatReader();
+ const hints = new Map();
+ hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+ hints.set(Z.DecodeHintType.TRY_HARDER, true);
+ const reader = new Z.BrowserMultiFormatReader(hints, 250);
  _scan.reader = reader;
  scanSetStatus('Skieruj kamerę na kod kreskowy');
- reader.decodeFromVideoElement(video, (result) => {
+ reader.decodeFromVideoElementContinuously(video, (result) => {
  if (result && result.getText) handleScannedCode(result.getText());
+ }).catch(() => {
+ scanSetStatus('Nie udało się uruchomić skanowania. Wpisz kod ręcznie.', 'warn');
  });
  }
  } catch (err) {
