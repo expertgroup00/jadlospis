@@ -2699,13 +2699,20 @@ const SWAP_GROUPS = {
  function loadZXing() {
  if (window.ZXing) return Promise.resolve(window.ZXing);
  if (_zxingLoading) return _zxingLoading;
- _zxingLoading = new Promise((resolve, reject) => {
+ const sources = [
+ 'zxing.min.js',
+ 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
+ 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'
+ ];
+ const tryLoad = (i) => new Promise((resolve, reject) => {
+ if (i >= sources.length) { reject(new Error('nie udało się pobrać modułu skanowania')); return; }
  const sc = document.createElement('script');
- sc.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
- sc.onload = () => (window.ZXing ? resolve(window.ZXing) : reject(new Error('lib')));
- sc.onerror = () => { _zxingLoading = null; reject(new Error('offline')); };
+ sc.src = sources[i];
+ sc.onload = () => (window.ZXing ? resolve(window.ZXing) : tryLoad(i + 1).then(resolve, reject));
+ sc.onerror = () => { try { sc.remove(); } catch (_) {} tryLoad(i + 1).then(resolve, reject); };
  document.head.appendChild(sc);
  });
+ _zxingLoading = tryLoad(0).catch((e) => { _zxingLoading = null; throw e; });
  return _zxingLoading;
  }
 
@@ -2851,11 +2858,20 @@ const SWAP_GROUPS = {
  return;
  }
  try {
- const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+ const stream = await navigator.mediaDevices.getUserMedia({
+ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+ audio: false
+ });
  if (!_scan) { stream.getTracks().forEach(t => t.stop()); return; }
  _scan.stream = stream;
  video.srcObject = stream;
- try { await video.play(); } catch (_) {}
+ try { video.setAttribute('playsinline', ''); video.muted = true; await video.play(); } catch (_) {}
+ // Ciągły autofokus, jeśli telefon go wspiera (ułatwia czytanie małych kodów)
+ try {
+ const track = stream.getVideoTracks()[0];
+ const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+ if (caps.focusMode && caps.focusMode.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+ } catch (_) {}
  } catch (err) {
  const nm = err && err.name ? err.name : '';
  let msg = 'Nie udało się uruchomić kamery';
@@ -2865,35 +2881,67 @@ const SWAP_GROUPS = {
  scanSetStatus(`${msg}${nm ? ' (' + nm + ')' : ''}. Możesz wpisać kod ręcznie.`, 'warn');
  return;
  }
- scanSetStatus('Skieruj kamerę na kod kreskowy');
- try {
+
+ // Wycinek obrazu odpowiadający zielonej ramce (uwzględnia object-fit: cover)
+ const grabFrame = (canvas) => {
+ const vw = video.videoWidth, vh = video.videoHeight;
+ if (!vw || !vh) return false;
+ const r = video.getBoundingClientRect();
+ const sc = Math.max((r.width || vw) / vw, (r.height || vh) / vh);
+ const visW = (r.width || vw) / sc, visH = (r.height || vh) / sc;
+ const offX = (vw - visW) / 2, offY = (vh - visH) / 2;
+ const sx = offX + visW * 0.04, sw = visW * 0.92, sy = offY + visH * 0.28, sh = visH * 0.44;
+ const outW = Math.min(1280, Math.round(sw));
+ const outH = Math.max(1, Math.round(sh * (outW / sw)));
+ canvas.width = outW; canvas.height = outH;
+ canvas.getContext('2d', { willReadFrequently: true }).drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+ return true;
+ };
+
+ let detector = null;
  if ('BarcodeDetector' in window) {
- const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
- _scan.timer = setInterval(async () => {
- if (!_scan || _scan.busy || video.readyState < 2) return;
  try {
- const found = await det.detect(video);
- if (found && found[0] && found[0].rawValue) handleScannedCode(found[0].rawValue);
- } catch (_) {}
- }, 300);
- } else {
+ const supported = typeof window.BarcodeDetector.getSupportedFormats === 'function' ? await window.BarcodeDetector.getSupportedFormats() : ['ean_13'];
+ const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e'].filter(f => supported.includes(f));
+ if (want.length) detector = new window.BarcodeDetector({ formats: want });
+ } catch (_) { detector = null; }
+ }
+
+ try {
+ let Z = null;
+ let multi = null;
+ if (!detector) {
  scanSetStatus('Ładuję moduł skanowania…');
- const Z = await loadZXing();
+ Z = await loadZXing();
  if (!_scan) return;
  const hints = new Map();
  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
  hints.set(Z.DecodeHintType.TRY_HARDER, true);
- const reader = new Z.BrowserMultiFormatReader(hints, 250);
- _scan.reader = reader;
- scanSetStatus('Skieruj kamerę na kod kreskowy');
- reader.decodeFromVideoElementContinuously(video, (result) => {
- if (result && result.getText) handleScannedCode(result.getText());
- }).catch(() => {
- scanSetStatus('Nie udało się uruchomić skanowania. Wpisz kod ręcznie.', 'warn');
- });
+ multi = new Z.MultiFormatReader();
+ multi.setHints(hints);
  }
+ const canvas = document.createElement('canvas');
+ scanSetStatus(`Skieruj kamerę na kod kreskowy (tryb: ${detector ? 'wbudowany' : 'ZXing'})`);
+ let busyTick = false;
+ _scan.timer = setInterval(async () => {
+ if (!_scan || _scan.busy || busyTick || video.readyState < 2) return;
+ busyTick = true;
+ try {
+ if (detector) {
+ const found = await detector.detect(video);
+ if (found && found[0] && found[0].rawValue) handleScannedCode(found[0].rawValue);
+ } else if (grabFrame(canvas)) {
+ try {
+ const bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
+ const res = multi.decode(bmp);
+ if (res && res.getText) handleScannedCode(res.getText());
+ } catch (_) { /* brak kodu w kadrze */ }
+ }
+ } catch (_) {}
+ busyTick = false;
+ }, detector ? 300 : 220);
  } catch (err) {
- scanSetStatus(`Nie udało się uruchomić skanowania${err && err.message ? ' (' + err.message + ')' : ''} — potrzebny internet za pierwszym razem. Wpisz kod ręcznie.`, 'warn');
+ scanSetStatus(`Nie udało się uruchomić skanowania${err && err.message ? ' (' + err.message + ')' : ''}. Wpisz kod ręcznie.`, 'warn');
  }
  }
 
