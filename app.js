@@ -640,15 +640,30 @@ const SWAP_GROUPS = {
  return timers;
  }
 
- function showToast(msg) {
+ function showToast(msg, opts) {
  const el = document.getElementById('toast');
  if (!el) return;
- el.textContent = msg;
- el.classList.remove('hidden');
  clearTimeout(showToast._t);
- showToast._t = setTimeout(() => {
- el.classList.add('hidden');
- }, 2200);
+ el.innerHTML = '';
+ const span = document.createElement('span');
+ span.textContent = msg;
+ el.appendChild(span);
+ const hasAction = opts && typeof opts.onAction === 'function';
+ if (hasAction) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'toast-undo-btn';
+  btn.textContent = opts.actionLabel || 'Cofnij';
+  btn.addEventListener('click', () => {
+   clearTimeout(showToast._t);
+   el.classList.add('hidden');
+   try { opts.onAction(); } catch (_) {}
+  });
+  el.appendChild(btn);
+ }
+ el.classList.remove('hidden');
+ const dur = (opts && Number(opts.duration) > 0) ? Number(opts.duration) : (hasAction ? 6000 : 2200);
+ showToast._t = setTimeout(() => { el.classList.add('hidden'); }, dur);
  }
 
  function readRawCookie(key) {
@@ -665,66 +680,88 @@ const SWAP_GROUPS = {
  return '';
  }
 
+ function clearLegacyCookies(name) {
+ try {
+ const n = Number(readRawCookie(name + '_n') || 0);
+ document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/; SameSite=Lax`;
+ document.cookie = `${encodeURIComponent(name + '_n')}=; max-age=0; path=/; SameSite=Lax`;
+ for (let i = 0; i < Math.min(20, Math.max(0, n)); i++) {
+ document.cookie = `${encodeURIComponent(`${name}_c${i}`)}=; max-age=0; path=/; SameSite=Lax`;
+ }
+ } catch (_) {}
+ }
  function getCookie(name) {
  try {
  const lsVal = window.localStorage ? window.localStorage.getItem(name) : null;
  if (typeof lsVal === 'string' && lsVal) return lsVal;
  } catch (_) {}
+ let migrated = '';
  try {
  const ssVal = window.sessionStorage ? window.sessionStorage.getItem(name) : null;
- if (typeof ssVal === 'string' && ssVal) return ssVal;
+ if (typeof ssVal === 'string' && ssVal) migrated = ssVal;
  } catch (_) {}
+ if (!migrated) {
  const direct = readRawCookie(name);
- if (direct) return direct;
+ if (direct) migrated = direct;
+ }
+ if (!migrated) {
  const chunksCount = Number(readRawCookie(name + '_n') || 0);
  if (chunksCount > 0 && chunksCount <= 20) {
  let combined = '';
+ let ok = true;
  for (let i = 0; i < chunksCount; i++) {
  const part = readRawCookie(`${name}_c${i}`);
- if (!part) return '';
+ if (!part) { ok = false; break; }
  combined += part;
  }
- return combined;
+ if (ok) migrated = combined;
+ }
+ }
+ if (migrated) {
+ try { if (window.localStorage) window.localStorage.setItem(name, migrated); } catch (_) {}
+ clearLegacyCookies(name);
+ return migrated;
  }
  return '';
  }
-
- function setCookie(name, value, days = 180) {
+ function setCookie(name, value) {
  const str = String(value ?? '');
- try {
- if (window.localStorage) window.localStorage.setItem(name, str);
- } catch (_) {}
- try {
- if (window.sessionStorage) window.sessionStorage.setItem(name, str);
- } catch (_) {}
- try {
- const maxAge = Math.max(1, Math.round(Number(days || 180) * 86400));
- const enc = encodeURIComponent(str);
- if (enc.length <= 3500) {
- document.cookie = `${encodeURIComponent(name)}=${enc}; max-age=${maxAge}; path=/; SameSite=Lax`;
- document.cookie = `${encodeURIComponent(name + '_n')}=0; max-age=0; path=/; SameSite=Lax`;
- } else {
- const chunkSize = 3200;
- const totalChunks = Math.ceil(str.length / chunkSize);
- document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/; SameSite=Lax`;
- document.cookie = `${encodeURIComponent(name + '_n')}=${totalChunks}; max-age=${maxAge}; path=/; SameSite=Lax`;
- for (let i = 0; i < totalChunks; i++) {
- const slice = str.slice(i * chunkSize, (i + 1) * chunkSize);
- document.cookie = `${encodeURIComponent(`${name}_c${i}`)}=${encodeURIComponent(slice)}; max-age=${maxAge}; path=/; SameSite=Lax`;
+ try { if (window.localStorage) window.localStorage.setItem(name, str); } catch (_) {}
  }
- }
- } catch (_) {}
- }
-
  function syncHashBackup() {
+ // Zapis wyłącznie w localStorage (bez nadpisywania URL i ciasteczek)
+ }
+ function requestPersistentStorage() {
  try {
- const code = encodeBackupCode();
- if (window.history && typeof window.history.replaceState === 'function') {
- window.history.replaceState(null, '', '#' + code);
- } else {
- window.location.hash = code;
+ if (navigator.storage && typeof navigator.storage.persist === 'function') {
+ navigator.storage.persist().catch(() => {});
  }
  } catch (_) {}
+ }
+ const LAST_BACKUP_KEY = 'jadlospis_last_backup';
+ function markBackupDone(iso) {
+ try { localStorage.setItem(LAST_BACKUP_KEY, iso || new Date().toISOString()); } catch (_) {}
+ }
+ function getLastBackupDays() {
+ try {
+ const raw = localStorage.getItem(LAST_BACKUP_KEY);
+ if (!raw) return null;
+ const ms = Date.now() - Date.parse(raw);
+ if (!Number.isFinite(ms) || ms < 0) return 0;
+ return Math.floor(ms / 86400000);
+ } catch (_) { return null; }
+ }
+ function backupReminderHtml() {
+ const days = getLastBackupDays();
+ const hasData = (state.home && state.home.size > 0) || state.days.some(d => d && (d.s || d.o || d.k)) || (typeof PostepyApp !== 'undefined' && PostepyApp.getData && Object.keys(PostepyApp.getData().days || {}).length > 0);
+ if (!hasData) return '';
+ if (days === null) {
+ return `<p class="text-[11px] text-amber-300/90 pt-0.5">💾 Nie zapisywałeś jeszcze pełnej kopii pliku .json (zawiera też Postępy i kody EAN).</p>`;
+ }
+ if (days >= 14) {
+ return `<p class="text-[11px] text-amber-300 pt-0.5">⏰ Ostatnia kopia zapisana ${days} dni temu — warto pobrać nowy plik .json.</p>`;
+ }
+ return `<p class="text-[11px] text-slate-500 pt-0.5">✓ Ostatnia kopia: ${days === 0 ? 'dziś' : `${days} dni temu`}.</p>`;
  }
 
  function readHashBackup() {
@@ -2097,6 +2134,7 @@ const SWAP_GROUPS = {
  <input type="text" id="jm1-code-input" placeholder="Wklej kod JM2-... lub JM1-... aby wczytać" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500/60">
  <button type="button" data-action="import-jm1" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">Wczytaj</button>
  </div>
+ ${backupReminderHtml()}
  ${isEmbedded ? `
  <p class="text-[11px] text-amber-300 pt-1">
  ⚠ Strona otwarta wewnątrz ramki (np. Witryny Google) — przeglądarka czyści jej pamięć po odświeżeniu. Użyj bezpośredniego linku GitHub Pages, żeby zapisywało automatycznie.
@@ -2719,8 +2757,65 @@ const SWAP_GROUPS = {
  function loadEanCache() {
  try { return JSON.parse(localStorage.getItem('jadlospis_ean_cache') || '{}') || {}; } catch (_) { return {}; }
  }
- function saveEanCache(map) {
- try { localStorage.setItem('jadlospis_ean_cache', JSON.stringify(map)); } catch (_) {}
+ function saveEanCache(map) { try { localStorage.setItem('jadlospis_ean_cache', JSON.stringify(map)); } catch (_) {} }
+ const EAN_MAP_KEY = 'jadlospis_ean_map';
+ const SCAN_AUTO_KEY = 'jadlospis_scan_auto';
+ function loadEanMap() {
+ try {
+ const raw = JSON.parse(localStorage.getItem(EAN_MAP_KEY) || '{}');
+ return raw && typeof raw === 'object' ? raw : {};
+ } catch (_) { return {}; }
+ }
+ function saveEanMap(map) {
+ try { localStorage.setItem(EAN_MAP_KEY, JSON.stringify(map || {})); } catch (_) {}
+ }
+ function loadScanAuto() {
+ try { return localStorage.getItem(SCAN_AUTO_KEY) === '1'; } catch (_) { return false; }
+ }
+ function saveScanAuto(val) {
+ try { localStorage.setItem(SCAN_AUTO_KEY, val ? '1' : '0'); } catch (_) {}
+ }
+ function rememberEanMapping(code, key, grams) {
+ const clean = String(code || '').replace(/\D/g, '');
+ if (clean.length < 6) return;
+ const map = loadEanMap();
+ if (key) {
+ const g = parseDecimalAmount(grams);
+ map[clean] = { key, grams: Number.isFinite(g) && g > 0 ? Math.min(100000, Math.round(g * 10) / 10) : 0 };
+ } else {
+ delete map[clean];
+ }
+ saveEanMap(map);
+ }
+ function autoAddRememberedEan(code, mapped) {
+ const key = mapped.key;
+ const wasInHome = state.home.has(key);
+ const prevStock = Object.prototype.hasOwnProperty.call(state.stock, key) ? state.stock[key] : undefined;
+ state.home.add(key);
+ const g = parseDecimalAmount(mapped.grams);
+ let addedG = 0;
+ if (Number.isFinite(g) && g > 0) {
+ addedG = g;
+ state.stock[key] = Math.min(100000, Math.round((stockOf(key) + g) * 10) / 10);
+ }
+ saveState();
+ invalidateHomeShopCount();
+ renderTabs();
+ renderBottomNav();
+ const label = prettyHomeLabel(key);
+ showToast(`✓ Dodano od razu: ${label}${addedG ? ` (+${addedG} g)` : ''}`, {
+ actionLabel: 'Cofnij',
+ onAction: () => {
+ if (!wasInHome) state.home.delete(key);
+ if (prevStock === undefined) delete state.stock[key];
+ else state.stock[key] = prevStock;
+ saveState();
+ invalidateHomeShopCount();
+ renderTabs();
+ renderBottomNav();
+ renderMain();
+ }
+ });
  }
 
  async function lookupBarcode(code) {
@@ -2766,6 +2861,14 @@ const SWAP_GROUPS = {
  if (info.g > 0 && info.g !== it.grams && !it.wGrams && !it.pack) it.grams = Math.round(info.g);
  }
  it.ean = code;
+ const eanMap = loadEanMap();
+ const mapped = eanMap && eanMap[code];
+ if (mapped && mapped.key) {
+ it.key = mapped.key;
+ it.checked = true;
+ it.manual = false;
+ if (Number(mapped.grams) > 0) it.grams = Math.round(Number(mapped.grams));
+ }
  if (!state.receiptDraft || !state.receiptDraft.items) state.receiptDraft = { files: ['kody'], items: [] };
  const same = state.receiptDraft.items.find(x => x.spaced === it.spaced);
  if (same) {
@@ -2865,6 +2968,15 @@ const SWAP_GROUPS = {
  if (_scan.busy || (code === _scan.lastCode && now - _scan.lastAt < 4000)) return;
  _scan.busy = true; _scan.lastCode = code; _scan.lastAt = now;
  try { if (navigator.vibrate) navigator.vibrate(60); } catch (_) {}
+ const eanMapNow = loadEanMap();
+ const known = eanMapNow && eanMapNow[code];
+ if (loadScanAuto() && known && known.key) {
+ autoAddRememberedEan(code, known);
+ scanFlash();
+ scanSetStatus(`✓ Dodano od razu: ${prettyHomeLabel(known.key)}${known.grams ? ` (+${known.grams} g)` : ''} · skanuj następny`, 'ok');
+ _scan.busy = false;
+ return;
+ }
  scanSetStatus(`Kod ${code}: szukam produktu…`);
  let info = null, failed = false;
  try { info = await lookupBarcode(code); } catch (_) { failed = true; }
@@ -2900,6 +3012,10 @@ const SWAP_GROUPS = {
  <div class="scan-frame"></div>
  </div>
  <p data-scan-status class="text-xs text-center text-slate-300">Uruchamiam kamerę…</p>
+ <label class="scan-auto-toggle">
+ <input type="checkbox" data-scan-auto ${loadScanAuto() ? 'checked' : ''}>
+ <span>Dodawaj od razu rozpoznane produkty (zapamiętane kody EAN)</span>
+ </label>
  <div class="scan-list" data-scan-list></div>
  <button type="button" data-scan-commit class="scan-commit">Dodaj do „W domu” i skanuj dalej</button>
  <div class="flex gap-2">
@@ -2933,6 +3049,11 @@ const SWAP_GROUPS = {
  });
  el.addEventListener('change', (e) => {
  const t = e.target;
+ if (t && t.dataset && t.dataset.scanAuto !== undefined) {
+ saveScanAuto(Boolean(t.checked));
+ scanSetStatus(t.checked ? 'Tryb „Dodawaj od razu” włączony dla znanych kodów EAN' : 'Produkty będą trafiać na listę do zatwierdzenia', 'ok');
+ return;
+ }
  if (!_scan || !t || !t.dataset || t.dataset.scanSelect === undefined) return;
  e.stopPropagation();
  const it = state.receiptDraft && state.receiptDraft.items[Number(t.dataset.scanSelect)];
@@ -2941,6 +3062,10 @@ const SWAP_GROUPS = {
  it.checked = Boolean(it.key);
  it.manual = true;
  if (!it.gEdited) it.grams = estimateReceiptGrams(it) * (it.qty || 1);
+ if (it.ean) {
+ const unitG = it.grams ? (it.grams / Math.max(1, it.qty || 1)) : 0;
+ rememberEanMapping(it.ean, it.key || '', unitG);
+ }
  try { t.blur(); } catch (_) {}
  renderScanList();
  });
@@ -3053,6 +3178,10 @@ const SWAP_GROUPS = {
  d.items.forEach(it => {
  const ak = receiptAliasKey(it.spaced || it.name);
  if (it.manual && ak) aliases[ak] = it.key || '';
+ if (it.ean && it.key) {
+ const unitG = it.grams ? (parseDecimalAmount(it.grams) / Math.max(1, it.qty || 1)) : 0;
+ rememberEanMapping(it.ean, it.key, unitG);
+ }
  if (it.checked && it.key) {
  if (!state.home.has(it.key)) added++;
  state.home.add(it.key);
@@ -4114,19 +4243,26 @@ const SWAP_GROUPS = {
        </div>
 
        <div id="pr-settings-box" class="pr-settings" style="display:none;">
-         <div class="pr-grid-3">
+         <div class="pr-grid-2">
            <label>Start (kg)
              <input type="number" step="0.1" id="pr-set-start" placeholder="82.0">
            </label>
            <label>Cel (kg)
              <input type="number" step="0.1" id="pr-set-goal" placeholder="76.0">
            </label>
-           <label>Tryb kcal
-             <select id="pr-set-kcal">
-               <option value="1600">1600 kcal</option>
-               <option value="2200">2200 kcal</option>
-             </select>
+         </div>
+         <div class="pr-grid-2" style="margin-top:0.5rem; margin-bottom:0.5rem;">
+           <label>Cel kalorii (kcal)
+             <input type="number" inputmode="numeric" min="800" max="6000" id="pr-set-kcal" placeholder="1600">
            </label>
+           <label>Cel białka (g)
+             <input type="number" inputmode="numeric" min="20" max="400" id="pr-set-protein" placeholder="np. 120">
+           </label>
+         </div>
+         <div class="pr-preset-row">
+           <button type="button" class="pr-pill" onclick="PostepyApp.pickPresetKcal(1600)">1600 kcal</button>
+           <button type="button" class="pr-pill" onclick="PostepyApp.pickPresetKcal(2200)">2200 kcal</button>
+           <span class="pr-muted" style="font-size:0.7rem;">Własna wartość nie nadpisze się przy zmianie trybu u góry.</span>
          </div>
          <button type="button" class="pr-btn pr-btn-secondary" onclick="PostepyApp.saveSettings()">Zapisz ustawienia</button>
        </div>
@@ -4211,6 +4347,13 @@ const SWAP_GROUPS = {
            <span id="pr-m-p">🥩 Białko: 0g</span>
            <span id="pr-m-f">🥑 Tłuszcze: 0g</span>
            <span id="pr-m-c">🍚 Węgle: 0g</span>
+         </div>
+         <div id="pr-protein-goal-wrap" class="pr-protein-goal" style="display:none;">
+           <div class="pr-protein-goal-head">
+             <span class="pr-muted">Postęp białka (śr. 7 dni)</span>
+             <strong id="pr-protein-goal-lbl">0 / 0 g</strong>
+           </div>
+           <div class="pr-mini-bar"><div id="pr-protein-goal-bar" style="width:0%"></div></div>
          </div>
        </div>
      </div>
@@ -4533,9 +4676,16 @@ const SWAP_GROUPS = {
 
  function exportJsonBackup() {
  try {
+ const exportedAt = new Date().toISOString();
+ const postepyData = (typeof PostepyApp !== 'undefined' && typeof PostepyApp.getData === 'function') ? PostepyApp.getData() : null;
+ const eanMapData = loadEanMap();
+ const aliasesData = loadReceiptAliases();
  const data = {
- exportedAt: new Date().toISOString(),
+ exportedAt,
  code: encodeBackupCode(),
+ postepy: postepyData,
+ eanMap: eanMapData,
+ receiptAliases: aliasesData,
  state: {
  kcal: state.kcal,
  portions: portionMult(),
@@ -4545,7 +4695,8 @@ const SWAP_GROUPS = {
  days: state.days,
  home: Array.from(state.home),
  stock: sanitizeStock(state.stock),
- receiptAliases: loadReceiptAliases(),
+ receiptAliases: aliasesData,
+ eanMap: eanMapData,
  bought: Array.from(state.bought),
  favs: Array.from(state.favs),
  hidden: Array.from(state.hidden),
@@ -4554,6 +4705,7 @@ const SWAP_GROUPS = {
  homeShopBought: Array.from(state.homeShopBought)
  }
  };
+ markBackupDone(exportedAt);
  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
  const url = URL.createObjectURL(blob);
  const a = document.createElement('a');
@@ -4697,10 +4849,21 @@ const SWAP_GROUPS = {
  }
 
  if (action === 'clear-day') {
- state.days[state.activeDay] = { s: null, o: null, k: null };
+ const idx = state.activeDay;
+ const prev = sanitizeDayObj(state.days[idx]);
+ const label = relativeDayLabel(idx);
+ state.days[idx] = { s: null, o: null, k: null };
  saveState();
  render();
- showToast(`Wyczyszczono plan: ${relativeDayLabel(state.activeDay)}`);
+ showToast(`Wyczyszczono plan: ${label}`, {
+ actionLabel: 'Cofnij',
+ onAction: () => {
+ state.days[idx] = prev;
+ saveState();
+ render();
+ showToast(`Przywrócono plan: ${label}`);
+ }
+ });
  return;
  }
 
@@ -5084,13 +5247,26 @@ const SWAP_GROUPS = {
  }
 
  if (action === 'clear-home') {
+ const prevHome = new Set(state.home);
+ const prevStock = Object.assign({}, state.stock);
  state.home.clear();
  state.stock = {};
  saveState();
  renderTabs();
  renderBottomNav();
  renderMain();
- showToast('Wyczyszczono listę „W domu”');
+ showToast('Wyczyszczono listę „W domu”', {
+ actionLabel: 'Cofnij',
+ onAction: () => {
+ state.home = prevHome;
+ state.stock = prevStock;
+ saveState();
+ renderTabs();
+ renderBottomNav();
+ renderMain();
+ showToast('Przywrócono listę „W domu”');
+ }
+ });
  return;
  }
 
@@ -5194,13 +5370,26 @@ const SWAP_GROUPS = {
  }
 
  if (action === 'clear-homeshop') {
+ const prevShop = new Map(Array.from(state.homeShop.entries()).map(([k, v]) => [k, v.slice()]));
+ const prevBought = new Set(state.homeShopBought);
  state.homeShop.clear();
  state.homeShopBought.clear();
  saveHomeShop();
  saveHomeShopBought();
  renderTabs();
  renderMain();
- showToast('Wyczyszczono listę zakupów z domu');
+ showToast('Wyczyszczono listę zakupów z domu', {
+ actionLabel: 'Cofnij',
+ onAction: () => {
+ state.homeShop = prevShop;
+ state.homeShopBought = prevBought;
+ saveHomeShop();
+ saveHomeShopBought();
+ renderTabs();
+ renderMain();
+ showToast('Przywrócono listę zakupów z domu');
+ }
+ });
  return;
  }
 
@@ -5444,9 +5633,32 @@ const SWAP_GROUPS = {
  try {
  const raw = String(reader.result || '');
  const parsed = JSON.parse(raw);
+ const restoreExtras = () => {
+ const incAliases = (parsed && parsed.receiptAliases && typeof parsed.receiptAliases === 'object')
+  ? parsed.receiptAliases
+  : (parsed && parsed.state && (parsed.state.receiptAliases || parsed.state.ra));
+ if (incAliases && typeof incAliases === 'object') {
+  saveReceiptAliases(Object.assign({}, loadReceiptAliases(), incAliases));
+ }
+ const incEan = (parsed && parsed.eanMap && typeof parsed.eanMap === 'object')
+  ? parsed.eanMap
+  : (parsed && parsed.state && parsed.state.eanMap);
+ if (incEan && typeof incEan === 'object') {
+  saveEanMap(Object.assign({}, loadEanMap(), incEan));
+ }
+ const incPostepy = (parsed && parsed.postepy && typeof parsed.postepy === 'object')
+  ? parsed.postepy
+  : (parsed && parsed.state && parsed.state.postepy);
+ if (incPostepy && typeof PostepyApp !== 'undefined' && typeof PostepyApp.loadData === 'function') {
+  PostepyApp.loadData(incPostepy);
+ }
+ if (parsed && parsed.exportedAt) markBackupDone(parsed.exportedAt);
+ else markBackupDone();
+ };
  if (parsed && typeof parsed.code === 'string' && applyBackupCode(parsed.code, { silent: true })) {
+ restoreExtras();
  render();
- showToast('Wczytano kopię z pliku .json');
+ showToast('Wczytano pełną kopię z pliku .json');
  return;
  }
  if (parsed && parsed.state && typeof parsed.state === 'object') {
@@ -5479,12 +5691,13 @@ const SWAP_GROUPS = {
  }
  invalidateHomeShopCount();
  state.homeShopBought = new Set(Array.isArray(st.homeShopBought) ? st.homeShopBought : []);
+ restoreExtras();
  saveState();
  saveSwaps();
  saveHomeShop();
  saveHomeShopBought();
  render();
- showToast('Wczytano stan z pliku .json');
+ showToast('Wczytano pełny stan z pliku .json');
  return;
  }
  showToast('Nie rozpoznano formatu pliku');
@@ -5527,10 +5740,7 @@ const SWAP_GROUPS = {
  }, { passive: true });
  }
 
- function init() {
- setupIosPwaMeta();
- registerServiceWorker();
- loadState();
+ function init() { setupIosPwaMeta(); registerServiceWorker(); requestPersistentStorage(); loadState(); ['jadlospis_stan', 'jadlospis_zamienniki', 'jadlospis_lista_dom', 'jadlospis_lista_dom_kupione'].forEach(clearLegacyCookies);
  loadSwaps();
  loadHomeShop();
  loadHomeShopBought();
@@ -5549,7 +5759,7 @@ const PostepyApp = (() => {
   const TOP_EMPTY = '<li class="pr-muted">Odhaczaj posiłki w jadłospisie, aby zbudować ranking.</li>';
 
   let stateP = {
-    settings: { startWeight: null, goalWeight: null, targetKcal: 1600 },
+    settings: { startWeight: null, goalWeight: null, targetKcal: 1600, customKcal: false, targetProtein: null },
     weights: [],
     days: {},
     range: 14
@@ -5564,7 +5774,23 @@ const PostepyApp = (() => {
   const fmtLong = iso => capFirst(formatDatePL(iso));
   const fmtShort = iso => formatDatePL(iso, { day: 'numeric', month: 'short' });
   const targetKcal = () => Number(stateP.settings.targetKcal) || 1600;
-  const toast = msg => { if (typeof showToast === 'function') showToast(msg); };
+  const targetProtein = () => { const v = Number(stateP.settings.targetProtein); return v > 0 ? Math.round(v) : 0; };
+  const toast = (msg, opts) => { if (typeof showToast === 'function') showToast(msg, opts); };
+  function getData() {
+    try { return JSON.parse(JSON.stringify(stateP)); } catch (_) { return stateP; }
+  }
+  function loadData(raw) {
+    if (!raw || typeof raw !== 'object') return false;
+    stateP = {
+      settings: { startWeight: null, goalWeight: null, targetKcal: 1600, customKcal: false, targetProtein: null, ...(raw.settings || {}) },
+      weights: Array.isArray(raw.weights) ? raw.weights : [],
+      days: raw.days && typeof raw.days === 'object' ? raw.days : {},
+      range: Number(raw.range) >= 0 ? Number(raw.range) : 14
+    };
+    resetUi();
+    persist();
+    return true;
+  }
 
   function resetUi() {
     const t = todayISO();
@@ -5605,6 +5831,7 @@ const PostepyApp = (() => {
   }
 
   function syncTargetKcal(k) {
+    if (stateP.settings.customKcal) return;
     if (k === 1600 || k === 2200) {
       stateP.settings.targetKcal = k;
       persist();
@@ -5705,18 +5932,36 @@ const PostepyApp = (() => {
     day.c = Math.max(0, day.c - mm.c);
     if (!day.meals.length) delete stateP.days[iso];
     save();
-    toast(`Usunięto wpis z dnia ${fmtShort(iso)}`);
+    toast(`Usunięto wpis z dnia ${fmtShort(iso)}`, {
+      actionLabel: 'Cofnij',
+      onAction: () => {
+        if (!stateP.days[iso]) stateP.days[iso] = { kcal: 0, p: 0, f: 0, c: 0, meals: [] };
+        const d = stateP.days[iso];
+        d.meals.splice(Math.min(idx, d.meals.length), 0, removed);
+        d.kcal += mm.kcal; d.p += mm.p; d.f += mm.f; d.c += mm.c;
+        save();
+        toast(`Przywrócono wpis z dnia ${fmtShort(iso)}`);
+      }
+    });
   }
-
   function addManual() {
     const nameEl = $('pr-manual-name');
     const kcalEl = $('pr-manual-kcal');
+    const pEl = $('pr-manual-p');
+    const fEl = $('pr-manual-f');
+    const cEl = $('pr-manual-c');
     const kcal = Math.round(parseFloat(String(kcalEl ? kcalEl.value : '').replace(',', '.')));
     if (!(kcal > 0 && kcal <= 5000)) { toast('Podaj kalorie (1–5000)'); return; }
+    const numOpt = (el) => {
+      const v = parseFloat(String(el ? el.value : '').replace(',', '.'));
+      return Number.isFinite(v) && v >= 0 && v <= 1000 ? Math.round(v * 10) / 10 : 0;
+    };
+    const p = numOpt(pEl), f = numOpt(fEl), c = numOpt(cEl);
     const name = (nameEl ? nameEl.value : '').trim().slice(0, 60) || 'Wpis ręczny';
-    pushMeal({ id: `manual:${Date.now()}`, name, kcal, p: 0, f: 0, c: 0, prepMin: 99, manual: true }, ui.sel);
+    pushMeal({ id: `manual:${Date.now()}`, name, kcal, p, f, c, prepMin: 99, manual: true }, ui.sel);
     save();
-    toast(`Dodano ${kcal} kcal do dnia ${fmtShort(ui.sel)}`);
+    const macroTxt = (p || f || c) ? ` (B:${p} T:${f} W:${c})` : '';
+    toast(`Dodano ${kcal} kcal${macroTxt} do dnia ${fmtShort(ui.sel)}`);
   }
 
   function selectDay(iso) {
@@ -5742,15 +5987,27 @@ const PostepyApp = (() => {
     $('pr-set-start').value = stateP.settings.startWeight || '';
     $('pr-set-goal').value = stateP.settings.goalWeight || '';
     $('pr-set-kcal').value = stateP.settings.targetKcal || 1600;
+    const pIn = $('pr-set-protein');
+    if (pIn) pIn.value = stateP.settings.targetProtein || '';
   }
-
+  function pickPresetKcal(k) {
+    const el = $('pr-set-kcal');
+    if (el) el.value = String(k);
+    stateP.settings.customKcal = false;
+  }
   function saveSettings() {
     const s = parseFloat($('pr-set-start').value);
     const g = parseFloat($('pr-set-goal').value);
     const k = parseInt($('pr-set-kcal').value, 10);
+    const pRaw = $('pr-set-protein') ? $('pr-set-protein').value : '';
+    const pVal = parseInt(pRaw, 10);
     if (s > 0) stateP.settings.startWeight = s;
     if (g > 0) stateP.settings.goalWeight = g;
-    if (k > 0) stateP.settings.targetKcal = k;
+    if (k >= 800 && k <= 6000) {
+      stateP.settings.targetKcal = k;
+      stateP.settings.customKcal = (k !== 1600 && k !== 2200) || (typeof state !== 'undefined' && k !== state.kcal);
+    }
+    stateP.settings.targetProtein = (pRaw !== '' && pVal >= 20 && pVal <= 400) ? pVal : null;
     const box = $('pr-settings-box');
     if (box) box.style.display = 'none';
     save();
@@ -5777,9 +6034,19 @@ const PostepyApp = (() => {
   }
 
   function removeWeight(iso) {
+    const prev = stateP.weights.find(w => w.date === iso);
+    if (!prev) return;
     stateP.weights = stateP.weights.filter(w => w.date !== iso);
     save();
-    toast(`Usunięto pomiar wagi z ${fmtShort(iso)}`);
+    toast(`Usunięto pomiar wagi z ${fmtShort(iso)}`, {
+      actionLabel: 'Cofnij',
+      onAction: () => {
+        stateP.weights.push(prev);
+        stateP.weights.sort((a, b) => a.date.localeCompare(b.date));
+        save();
+        toast(`Przywrócono pomiar z ${fmtShort(iso)}`);
+      }
+    });
   }
 
   function setRange(days, btn) {
@@ -5987,12 +6254,16 @@ const PostepyApp = (() => {
     const w = stateP.weights.find(x => x.date === iso);
 
     const mealsHtml = entry && entry.meals.length
-      ? `<ul class="pr-day-meals">${entry.meals.map((m, i) => `
+      ? `<ul class="pr-day-meals">${entry.meals.map((m, i) => {
+          const mm = mealMacros(m);
+          const mHint = m.manual && (mm.p || mm.f || mm.c) ? ` · B:${Math.round(mm.p)} T:${Math.round(mm.f)} W:${Math.round(mm.c)}` : '';
+          return `
           <li>
-            <span class="pr-meal-name">${esc(m.name)}${m.manual ? ' <em>(ręcznie)</em>' : ''}</span>
-            <span class="pr-meal-kcal">${Math.round(mealMacros(m).kcal)} kcal</span>
+            <span class="pr-meal-name">${esc(m.name)}${m.manual ? ` <em>(ręcznie${mHint})</em>` : ''}</span>
+            <span class="pr-meal-kcal">${Math.round(mm.kcal)} kcal</span>
             <button type="button" class="pr-x" aria-label="Usuń wpis" onclick="PostepyApp.removeMeal('${iso}', ${i})">✕</button>
-          </li>`).join('')}</ul>`
+          </li>`;
+        }).join('')}</ul>`
       : '<p class="pr-muted pr-day-empty">Brak zapisanych posiłków z tego dnia.</p>';
 
     let planHtml = '';
@@ -6026,6 +6297,13 @@ const PostepyApp = (() => {
         <span class="pr-muted">${eaten} / ${target} kcal</span>
       </div>
       <div class="pr-day-bar"><div class="${over ? 'over' : ''}" style="width:${pct}%"></div></div>
+      ${isToday && (!entry || !entry.meals.length) && new Date().getHours() >= 18 ? `
+      <div class="pr-reminder-banner">
+        <span>⏰ Dzisiaj nie zapisano jeszcze żadnego posiłku.</span>
+        ${pendingTodayCount() > 0
+          ? `<button type="button" class="pr-mini-btn" onclick="PostepyApp.logTodayPlan()">Zapisz plan (${pendingTodayCount()})</button>`
+          : `<button type="button" class="pr-mini-btn" onclick="const el=document.getElementById('pr-manual-name'); if(el) el.focus();">Dopisz ręcznie</button>`}
+      </div>` : ''}
       ${weightHtml}
       ${mealsHtml}
       ${planHtml}
@@ -6033,6 +6311,11 @@ const PostepyApp = (() => {
         <input type="text" id="pr-manual-name" placeholder="Dopisz coś zjedzonego (opcjonalnie)" maxlength="60">
         <input type="number" id="pr-manual-kcal" inputmode="numeric" placeholder="kcal" min="1" max="5000">
         <button type="button" class="pr-mini-btn" onclick="PostepyApp.addManual()">Dodaj</button>
+      </div>
+      <div class="pr-manual-macros">
+        <input type="number" id="pr-manual-p" inputmode="decimal" placeholder="B (g)" min="0" max="1000" step="0.1" aria-label="Białko w gramach (opcjonalnie)">
+        <input type="number" id="pr-manual-f" inputmode="decimal" placeholder="T (g)" min="0" max="1000" step="0.1" aria-label="Tłuszcze w gramach (opcjonalnie)">
+        <input type="number" id="pr-manual-c" inputmode="decimal" placeholder="W (g)" min="0" max="1000" step="0.1" aria-label="Węglowodany w gramach (opcjonalnie)">
       </div>
       <p class="pr-muted pr-day-hint">Wybierz dzień w kalendarzu, aby podejrzeć go lub poprawić. Waga z pola u góry zapisze się na ten dzień.</p>
     `;
@@ -6066,6 +6349,18 @@ const PostepyApp = (() => {
     bar[0].style.width = `${Math.round((avgP * 4 / totalMacroKcal) * 100)}%`;
     bar[1].style.width = `${Math.round((avgF * 9 / totalMacroKcal) * 100)}%`;
     bar[2].style.width = `${Math.round((avgC * 4 / totalMacroKcal) * 100)}%`;
+    const pGoalWrap = $('pr-protein-goal-wrap');
+    const tp = targetProtein();
+    if (pGoalWrap) {
+      if (tp > 0) {
+        pGoalWrap.style.display = 'block';
+        $('pr-m-p').textContent = `🥩 Białko: ${avgP} / ${tp}g`;
+        $('pr-protein-goal-lbl').textContent = `${avgP} / ${tp} g (${Math.min(100, Math.round((avgP / tp) * 100))}%)`;
+        $('pr-protein-goal-bar').style.width = `${Math.min(100, Math.round((avgP / tp) * 100))}%`;
+      } else {
+        pGoalWrap.style.display = 'none';
+      }
+    }
   }
 
   function renderKitchenStats() {
@@ -6171,10 +6466,11 @@ const PostepyApp = (() => {
     const reader = new FileReader();
     reader.onload = ev => {
       try {
-        const parsed = JSON.parse(ev.target.result);
+        const rawParsed = JSON.parse(ev.target.result);
+        const parsed = (rawParsed && rawParsed.postepy && rawParsed.postepy.settings) ? rawParsed.postepy : rawParsed;
         if (parsed && parsed.settings) {
           stateP = {
-            settings: { startWeight: null, goalWeight: null, targetKcal: 1600, ...parsed.settings },
+            settings: { startWeight: null, goalWeight: null, targetKcal: 1600, customKcal: false, targetProtein: null, ...parsed.settings },
             weights: Array.isArray(parsed.weights) ? parsed.weights : [],
             days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
             range: Number(parsed.range) >= 0 ? Number(parsed.range) : 14
@@ -6205,9 +6501,10 @@ const PostepyApp = (() => {
   load();
   window.addEventListener('resize', renderWeightChart);
   return {
-    render, addWeight, removeWeight, toggleSettings, saveSettings, setRange,
+    render, addWeight, removeWeight, toggleSettings, saveSettings, pickPresetKcal, setRange,
     logMeal, logTodayPlan, pendingTodayCount, addManual, removeMeal,
     selectDay, shiftMonth, checkNewDay, syncTargetKcal, adoptKcalIfNew,
+    getData, loadData,
     exportSummaryCard, exportJSON, importJSON
   };
 })();

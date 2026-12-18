@@ -89,9 +89,7 @@
  font-weight: 600;
  color: #ffffff;
  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
- max-width: calc(100% - 2rem);
- text-align: center;
- }
+ max-width: calc(100% - 2rem); text-align: center; display: flex; align-items: center; gap: 0.6rem; }
  .hidden { display: none !important; }
 
  .block { display: block; }
@@ -565,3 +563,15 @@ button.hm-cell:disabled { cursor: default; }
 .scan-x { flex-shrink: 0; width: 1.7rem; height: 1.7rem; border-radius: 0.5rem; color: #94a3b8; font-size: 0.85rem; }
 .scan-commit { width: 100%; padding: 0.75rem 1rem; border-radius: 0.85rem; background: #10b981; color: #022c22; font-size: 0.85rem; font-weight: 800; }
 .scan-commit:disabled { background: #1e293b; color: #64748b; }
+
+.toast-undo-btn { background: #f59e0b; color: #020617; border: none; border-radius: 0.5rem; padding: 0.25rem 0.6rem; font-size: 0.72rem; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.toast-undo-btn:hover { background: #fbbf24; }
+.scan-auto-toggle { display: flex; align-items: center; gap: 0.5rem; font-size: 0.74rem; color: #cbd5e1; background: #0f172a; border: 1px solid #1e293b; border-radius: 0.75rem; padding: 0.45rem 0.65rem; cursor: pointer; }
+.scan-auto-toggle input { width: 1rem; height: 1rem; accent-color: #10b981; flex-shrink: 0; }
+.pr-preset-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
+.pr-manual-macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin-top: 0.35rem; }
+.pr-manual-macros input { min-width: 0; padding: 0.4rem 0.5rem; border: 1px solid #1e293b; border-radius: 0.55rem; background: #0f172a; color: #e2e8f0; font-size: 14px; outline: none; box-sizing: border-box; }
+.pr-manual-macros input:focus { border-color: #f59e0b; }
+.pr-reminder-banner { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.55rem; padding: 0.55rem 0.7rem; border-radius: 0.7rem; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 0.75rem; color: #fde68a; }
+.pr-protein-goal { margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px solid #1e293b; }
+.pr-protein-goal-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; margin-bottom: 0.3rem; color: #cbd5e1; }
