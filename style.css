@@ -103,7 +103,7 @@
  .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
  @media (min-width: 640px) {
  .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
- .sm\:grid-cols-4 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+ .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
  .sm\:col-span-2 { grid-column: span 2 / span 2; }
  }
  .flex-col { flex-direction: column; }
@@ -497,7 +497,7 @@
 .pr-subhead { font-size: 0.85rem; font-weight: 700; color: #e2e8f0; margin: 1rem 0 0.5rem; }
 .pr-top-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .pr-top-list li { background: #020617; border: 1px solid #1e293b; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; color: #e2e8f0; display: flex; justify-content: space-between; gap: 0.5rem; }
-.pr-top-list li strong { color: #fbbf24; shrink: 0; }
+.pr-top-list li strong { color: #fbbf24; flex-shrink: 0; }
 .pr-badges-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
 .pr-badge-item { padding: 0.65rem; border-radius: 0.75rem; background: #020617; border: 1px solid #1e293b; font-size: 0.75rem; color: #94a3b8; opacity: 0.5; }
 .pr-badge-item.unlocked { opacity: 1; background: rgba(220, 38, 38, 0.14); border-color: rgba(248, 113, 113, 0.45); color: #e2e8f0; }

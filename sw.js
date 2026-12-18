@@ -1,11 +1,12 @@
 // Zmień numer wersji (v6, v7...) przy większych zmianach, stary cache zostanie usunięty.
-const CACHE_NAME = 'jadlospis-offline-v8';
+const CACHE_NAME = 'jadlospis-offline-v9';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './recipes.js',
   './app.js',
+  './zxing.min.js',
   './manifest.json',
   './icon-180.png',
   './icon-512.png'

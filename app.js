@@ -4220,7 +4220,7 @@ const SWAP_GROUPS = {
        <div class="pr-grid-2" style="margin-top:0.65rem;">
          <div class="pr-stat-box">
            <span class="pr-muted">Odkryte przepisy</span>
-           <strong id="pr-recipes-count">0 / 108</strong>
+           <strong id="pr-recipes-count">0 / 113</strong>
            <div class="pr-mini-bar"><div id="pr-recipes-bar" style="width:0%"></div></div>
          </div>
          <div class="pr-stat-box">
@@ -4544,6 +4544,8 @@ const SWAP_GROUPS = {
  daysAnchorDate: state.daysAnchorDate,
  days: state.days,
  home: Array.from(state.home),
+ stock: sanitizeStock(state.stock),
+ receiptAliases: loadReceiptAliases(),
  bought: Array.from(state.bought),
  favs: Array.from(state.favs),
  hidden: Array.from(state.hidden),
@@ -5542,7 +5544,7 @@ const SWAP_GROUPS = {
 
 const PostepyApp = (() => {
   const STORAGE_KEY = 'jadlospis_postepy_v1';
-  const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 108;
+  const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 113;
   const AVG_TAKEOUT_SAVING_PLN = 24;
   const TOP_EMPTY = '<li class="pr-muted">Odhaczaj posiłki w jadłospisie, aby zbudować ranking.</li>';
 
