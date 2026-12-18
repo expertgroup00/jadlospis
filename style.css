@@ -545,6 +545,23 @@ button.hm-cell:disabled { cursor: default; }
 
 /* === SKANER KODÓW === */
 .scan-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; gap: 0.5rem; background: rgba(2, 6, 23, 0.97); padding: calc(var(--sat, 0px) + 12px) 12px calc(var(--sab, 0px) + 12px); }
-.scan-view { position: relative; flex: 1 1 0; min-height: 0; border-radius: 1rem; overflow: hidden; background: #000; }
+.scan-view { position: relative; flex: 0 0 32vh; flex-basis: 32dvh; min-height: 150px; border-radius: 1rem; overflow: hidden; background: #000; }
 .scan-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scan-frame { position: absolute; left: 4%; right: 4%; top: 28%; height: 44%; border: 2px solid rgba(52, 211, 153, 0.85); border-radius: 0.75rem; pointer-events: none; box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.35); }
+
+.scan-overlay { overflow: hidden; }
+.scan-frame.hit { border-color: #ffffff; box-shadow: 0 0 0 9999px rgba(16, 185, 129, 0.35); }
+.scan-list { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 0.4rem; }
+.scan-empty { margin: auto; padding: 0.75rem; text-align: center; font-size: 0.75rem; color: #94a3b8; }
+.scan-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.55rem; background: #0f172a; border: 1px solid #1e293b; border-radius: 0.8rem; }
+.scan-row.is-new { border-color: #34d399; background: rgba(16, 185, 129, 0.12); }
+.scan-row.is-missing { border-color: rgba(245, 158, 11, 0.6); }
+.scan-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.scan-row-name { margin: 0; font-size: 0.75rem; font-weight: 600; color: #f1f5f9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-select { width: 100%; background: #020617; border: 1px solid #334155; border-radius: 0.5rem; padding: 0.3rem 0.4rem; font-size: 13px; color: #e2e8f0; }
+.scan-qty { display: flex; align-items: center; gap: 0.15rem; flex-shrink: 0; }
+.scan-qty button { width: 1.7rem; height: 1.7rem; border-radius: 0.5rem; background: #1e293b; color: #f1f5f9; font-size: 1rem; font-weight: 700; line-height: 1; }
+.scan-qty span { min-width: 1.7rem; text-align: center; font-size: 0.78rem; font-weight: 700; color: #fbbf24; }
+.scan-x { flex-shrink: 0; width: 1.7rem; height: 1.7rem; border-radius: 0.5rem; color: #94a3b8; font-size: 0.85rem; }
+.scan-commit { width: 100%; padding: 0.75rem 1rem; border-radius: 0.85rem; background: #10b981; color: #022c22; font-size: 0.85rem; font-weight: 800; }
+.scan-commit:disabled { background: #1e293b; color: #64748b; }

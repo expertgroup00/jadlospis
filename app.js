@@ -2798,6 +2798,66 @@ const SWAP_GROUPS = {
  if (cnt) cnt.textContent = String(state.receiptDraft ? state.receiptDraft.items.length : 0);
  }
 
+ function renderScanList() {
+ if (!_scan) return;
+ const box = _scan.el.querySelector('[data-scan-list]');
+ if (!box) return;
+ const ae = document.activeElement;
+ if (ae && box.contains(ae) && ae.tagName === 'SELECT') { _scan.listDirty = true; return; }
+ _scan.listDirty = false;
+ const items = state.receiptDraft && state.receiptDraft.items ? state.receiptDraft.items : [];
+ const options = Array.from(new Set(allHomeKeys().concat(RECEIPT_EXTRA_KEYS))).sort((a, b) => a.localeCompare(b, 'pl'));
+ const optHtml = options.map(k => `<option value="${esc(k)}">${esc(prettyHomeLabel(k))}</option>`).join('');
+ const rows = items.map((it, i) => {
+ const sel = it.key ? optHtml.replace(`value="${esc(it.key)}">`, `value="${esc(it.key)}" selected>`) : optHtml;
+ return `
+ <div class="scan-row ${it === _scan.hitItem ? 'is-new' : ''} ${it.key ? '' : 'is-missing'}">
+ <div class="scan-row-main">
+ <p class="scan-row-name">${esc(it.name)}</p>
+ <select data-scan-select="${i}" class="scan-select"><option value="">${it.key ? '— pomiń —' : '⚠ wybierz składnik'}</option>${sel}</select>
+ </div>
+ <div class="scan-qty">
+ <button type="button" data-scan-qty="${i}" data-d="-1" aria-label="Mniej">−</button>
+ <span>×${it.qty || 1}</span>
+ <button type="button" data-scan-qty="${i}" data-d="1" aria-label="Więcej">+</button>
+ </div>
+ <button type="button" data-scan-remove="${i}" class="scan-x" aria-label="Usuń">✕</button>
+ </div>`;
+ }).reverse().join('');
+ box.innerHTML = rows || '<p class="scan-empty">Zeskanowane produkty pojawią się tutaj. Możesz skanować kolejne bez zamykania skanera.</p>';
+ const ready = items.filter(it => it.checked && it.key).length;
+ const missing = items.filter(it => !it.key).length;
+ const btn = _scan.el.querySelector('[data-scan-commit]');
+ if (btn) {
+ btn.disabled = !ready;
+ btn.textContent = ready ? `✓ Dodaj do „W domu” (${ready}) i skanuj dalej${missing ? ` · ${missing} do przypisania` : ''}` : (missing ? `${missing} ${missing === 1 ? 'produkt czeka' : 'produkty czekają'} na wybór składnika` : 'Zeskanuj produkt, aby dodać go do „W domu”');
+ }
+ const cnt = _scan.el.querySelector('[data-scan-count]');
+ if (cnt) cnt.textContent = String(items.length);
+ }
+
+ function scanFlash() {
+ if (!_scan) return;
+ const f = _scan.el.querySelector('.scan-frame');
+ if (!f) return;
+ f.classList.add('hit');
+ setTimeout(() => f.classList.remove('hit'), 700);
+ }
+
+ // Dodaje zeskanowane produkty do „W domu” bez zamykania skanera
+ function commitScanned() {
+ const d = state.receiptDraft;
+ if (!_scan || !d || !d.items) return;
+ const ready = d.items.filter(it => it.checked && it.key).length;
+ if (!ready) { scanSetStatus('Najpierw wybierz składnik dla zeskanowanych produktów', 'warn'); return; }
+ const leftover = d.items.filter(it => !it.key && !it.manual);
+ applyReceiptDraft();
+ state.receiptDraft = leftover.length ? { files: ['kody'], items: leftover } : null;
+ _scan.hitItem = null;
+ renderScanList();
+ scanSetStatus(`✓ Dodano ${ready} do „W domu”${leftover.length ? ` · ${leftover.length} czeka na przypisanie` : ''} · skanuj następne`, 'ok');
+ }
+
  async function handleScannedCode(rawCode) {
  const code = String(rawCode || '').replace(/\D/g, '');
  if (!_scan || code.length < 6) return;
@@ -2812,7 +2872,8 @@ const SWAP_GROUPS = {
  try {
  const it = addScannedProduct(code, info);
  if (it) {
- if (info) scanSetStatus(`✓ ${info.n}${it.key ? ' → ' + prettyHomeLabel(it.key) : ' (wybierz składnik na liście)'}`, it.key ? 'ok' : 'warn');
+ _scan.hitItem = it; scanFlash(); renderScanList();
+ if (info) scanSetStatus(`✓ ${info.n}${it.key ? ' → ' + prettyHomeLabel(it.key) : ' (wybierz składnik poniżej)'} · skanuj następny`, it.key ? 'ok' : 'warn');
  else scanSetStatus(failed ? `Brak połączenia z bazą. Dodano „Kod ${code}”, wybierz składnik ręcznie` : `Kodu ${code} nie ma w bazie. Dodano go do listy, wybierz składnik ręcznie`, 'warn');
  } else {
  scanSetStatus(`Kod ${code}: nie udało się dodać produktu`, 'warn');
@@ -2832,20 +2893,58 @@ const SWAP_GROUPS = {
  el.innerHTML = `
  <div class="flex items-center justify-between">
  <p class="text-sm font-bold text-white">🔎 Skaner kodów <span class="text-slate-400 font-normal">· na liście: <span data-scan-count>0</span></span></p>
- <button type="button" data-scan-close class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Gotowe</button>
+ <button type="button" data-scan-close class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-100">Gotowe</button>
  </div>
  <div class="scan-view">
  <video data-scan-video playsinline webkit-playsinline muted autoplay class="scan-video"></video>
  <div class="scan-frame"></div>
  </div>
  <p data-scan-status class="text-xs text-center text-slate-300">Uruchamiam kamerę…</p>
+ <div class="scan-list" data-scan-list></div>
+ <button type="button" data-scan-commit class="scan-commit">Dodaj do „W domu” i skanuj dalej</button>
  <div class="flex gap-2">
  <input type="text" inputmode="numeric" data-scan-manual placeholder="Albo wpisz kod EAN (13 cyfr)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 placeholder-slate-500">
  <button type="button" data-scan-add class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-100">Dodaj</button>
  </div>`;
  document.body.appendChild(el);
- _scan = { el, stop: false, busy: false, lastCode: '', lastAt: 0, stream: null, timer: null, reader: null };
+ _scan = { el, stop: false, busy: false, lastCode: '', lastAt: 0, stream: null, timer: null, reader: null, hitItem: null, listDirty: false };
  scanSetStatus('Uruchamiam kamerę…');
+ renderScanList();
+ el.addEventListener('click', (e) => {
+ if (!_scan) return;
+ const d = state.receiptDraft;
+ const items = d && d.items ? d.items : [];
+ const rm = e.target.closest('[data-scan-remove]');
+ if (rm) { items.splice(Number(rm.dataset.scanRemove), 1); if (!items.length) state.receiptDraft = null; renderScanList(); return; }
+ const q = e.target.closest('[data-scan-qty]');
+ if (q) {
+ const it = items[Number(q.dataset.scanQty)];
+ if (it) {
+ const cur = it.qty || 1;
+ const next = Math.max(1, Math.min(99, cur + Number(q.dataset.d)));
+ const unit = it.grams ? it.grams / cur : 0;
+ it.qty = next;
+ if (!it.gEdited && unit) it.grams = Math.round(unit * next);
+ renderScanList();
+ }
+ return;
+ }
+ if (e.target.closest('[data-scan-commit]')) commitScanned();
+ });
+ el.addEventListener('change', (e) => {
+ const t = e.target;
+ if (!_scan || !t || !t.dataset || t.dataset.scanSelect === undefined) return;
+ e.stopPropagation();
+ const it = state.receiptDraft && state.receiptDraft.items[Number(t.dataset.scanSelect)];
+ if (!it) return;
+ it.key = t.value || null;
+ it.checked = Boolean(it.key);
+ it.manual = true;
+ if (!it.gEdited) it.grams = estimateReceiptGrams(it) * (it.qty || 1);
+ try { t.blur(); } catch (_) {}
+ renderScanList();
+ });
+ el.addEventListener('focusout', () => { setTimeout(() => { if (_scan && _scan.listDirty) renderScanList(); }, 80); });
  const manual = el.querySelector('[data-scan-manual]');
  const submitManual = () => { const v = manual.value; manual.value = ''; if (v) { _scan && (_scan.lastCode = ''); handleScannedCode(v); } };
  el.querySelector('[data-scan-add]').addEventListener('click', submitManual);
