@@ -115,7 +115,8 @@
  110: { 0: 95, 1: 150, 2: 30, 3: 40, 4: 12, 5: 60, 6: 5, 7: 6, 8: 8 }, // Fit Mac and Cheese
  111: { 0: 215, 1: 90, 2: 180, 3: 140, 4: 18, 5: 55, 6: 8, 7: 8 }, // Fit Sałatka Cezar
  112: { 0: 180, 1: 80, 2: 150, 3: 90, 4: 60, 5: 45, 6: 10, 7: 7 }, // Sałatka z kurczakiem w ziołach i mozzarellą
- 113: { 0: 165, 1: 90, 2: 150, 3: 55, 4: 65, 5: 15, 6: 50, 7: 10, 8: 2 } // Zielona sałatka ze szpinakiem i jajkiem
+ 113: { 0: 165, 1: 90, 2: 150, 3: 55, 4: 65, 5: 15, 6: 50, 7: 10, 8: 2 }, // Zielona sałatka ze szpinakiem i jajkiem
+ 114: { 0: 100, 1: 35, 2: 14, 3: 7, 4: 5, 5: 80, 6: 14, 7: 35, 8: 30, 9: 20 } // Buldak Carbonara
  };
 
  function ingredientGramsForKcal(rec, idx, targetKcal) {
@@ -791,7 +792,7 @@ const SWAP_GROUPS = {
  if (key.includes('kurczak') || key.includes('indyk') || key.includes('szynk')) return 'Mięso i wędliny';
  if (key.includes('skyr') || key.includes('twaróg') || key.includes('mleko') || key.includes('jogurt') || key.includes('jaj') || key.includes('ser') || key.includes('mozzarella') || key.includes('parmezan')) return 'Nabiał i jaja';
  if (key.includes('makaron') || key.includes('ryż') || key.includes('chleb') || key.includes('bułk') || key.includes('grahamk') || key.includes('bajgiel') || key.includes('tortill') || key.includes('płatki') || key.includes('ziemniak') || key.includes('gnocchi') || key.includes('mąk')) return 'Zboża, pieczywo i ziemniaki';
- if (key.includes('tłuszcz') || key.includes('masło') || key.includes('orzech') || key.includes('migdał') || key.includes('pestki') || key.includes('musztard') || key.includes('passat') || key.includes('kakao')) return 'Tłuszcze i dodatki';
+ if (key.includes('tłuszcz') || key.includes('masło') || key.includes('orzech') || key.includes('migdał') || key.includes('pestki') || key.includes('musztard') || key.includes('passat') || key.includes('kakao') || key.includes('gochujang') || key.includes('erytrytol') || key.includes('sos sojowy') || key.includes('olej sezamowy')) return 'Tłuszcze i dodatki';
  return 'Warzywa i owoce';
  }
 
@@ -4363,7 +4364,7 @@ const SWAP_GROUPS = {
        <div class="pr-grid-2" style="margin-top:0.65rem;">
          <div class="pr-stat-box">
            <span class="pr-muted">Odkryte przepisy</span>
-           <strong id="pr-recipes-count">0 / 113</strong>
+           <strong id="pr-recipes-count">0 / 114</strong>
            <div class="pr-mini-bar"><div id="pr-recipes-bar" style="width:0%"></div></div>
          </div>
          <div class="pr-stat-box">
@@ -5754,7 +5755,7 @@ const SWAP_GROUPS = {
 
 const PostepyApp = (() => {
   const STORAGE_KEY = 'jadlospis_postepy_v1';
-  const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 113;
+  const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 114;
   const AVG_TAKEOUT_SAVING_PLN = 24;
   const TOP_EMPTY = '<li class="pr-muted">Odhaczaj posiłki w jadłospisie, aby zbudować ranking.</li>';
 
