@@ -117,7 +117,7 @@
  112: { 0: 180, 1: 80, 2: 150, 3: 90, 4: 60, 5: 45, 6: 10, 7: 7 }, // Sałatka z kurczakiem w ziołach i mozzarellą
  113: { 0: 165, 1: 90, 2: 150, 3: 55, 4: 65, 5: 15, 6: 50, 7: 10, 8: 2 }, // Zielona sałatka ze szpinakiem i jajkiem
  114: { 0: 100, 1: 35, 2: 14, 3: 7, 4: 5, 5: 80, 6: 14, 7: 35, 8: 30, 9: 20 }, // Buldak Carbonara
- 115: { 0: 110, 1: 110, 2: 85, 3: 20, 4: 95, 5: 80, 6: 25, 7: 25, 8: 55 }, // Pizza po polsku fit
+ 115: { 0: 110, 1: 110, 2: 85, 3: 20, 4: 95, 5: 80, 6: 16, 7: 25, 8: 55, 9: 50 }, // Pizza po polsku fit
  116: { 0: 90, 1: 240, 2: 16, 3: 22, 4: 14, 5: 40, 6: 120 } // Czekoladowy krem fit Nutella
  };
 
@@ -349,6 +349,8 @@ const SWAP_GROUPS = {
  fatMild: ['Oliwa z oliwek łagodna', 'Olej z awokado rafinowany', 'Oliwa z oliwek'],
  poultry: ['Pierś z kurczaka surowa', 'Pierś z indyka surowa'],
  ham: ['Szynka z piersi indyka', 'Szynka z piersi kurczaka'],
+ hamPizza: ['Szynka z piersi kurczaka', 'Szynka z piersi indyka', 'Pepperoni'],
+ cheesePizza: ['Mozzarella light', 'Ser feta'],
  nuts: ['Orzechy włoskie', 'Migdały', 'Pestki dyni'],
  nutsSoft: ['Orzechy włoskie', 'Migdały'],
  breadFull: ['Bułka orkiszowa', 'Grahamka', 'Chleb żytni na zakwasie', 'Bajgiel pszenny', 'Chleb tostowy pełnoziarnisty'],
@@ -365,6 +367,8 @@ const SWAP_GROUPS = {
  greensCold: ['Rukola', 'Szpinak świeży']
  };
 
+ // Pizza (id 115): ser feta za mozzarellę light oraz pepperoni za szynkę (zamienniki o tej samej kaloryczności).
+ const PIZZA_SWAP_IDS = new Set([115]);
  const COLD_FRUIT_IDS = new Set([5, 15, 16, 30, 45, 62, 65, 75]);
  const BERRY_ONLY_FRUIT_IDS = new Set([47, 50, 79, 92, 108]);
  const COLD_GREENS_IDS = new Set([23, 33, 59, 73, 82, 93, 112, 113]);
@@ -587,6 +591,9 @@ const SWAP_GROUPS = {
  });
  }
 
+ // Zamienniki, których nie ma jako składnik bazowy w żadnym przepisie (np. do pizzy), też muszą być do wyboru w „W domu”.
+ const EXTRA_HOME_KEYS = ['ser feta', 'pepperoni'];
+
  function allHomeKeys() {
  if (Array.isArray(_cachedHomeKeys)) return _cachedHomeKeys;
  const set = new Set();
@@ -596,6 +603,7 @@ const SWAP_GROUPS = {
  if (hk) set.add(hk);
  });
  });
+ EXTRA_HOME_KEYS.forEach(k => set.add(k));
  _cachedHomeKeys = Array.from(set).sort((a, b) => a.localeCompare(b, 'pl'));
  return _cachedHomeKeys;
  }
@@ -791,7 +799,7 @@ const SWAP_GROUPS = {
  }
 
  function homeDept(key) {
- if (key.includes('kurczak') || key.includes('indyk') || key.includes('szynk')) return 'Mięso i wędliny';
+ if (key.includes('kurczak') || key.includes('indyk') || key.includes('szynk') || key.includes('pepperoni')) return 'Mięso i wędliny';
  if (key.includes('skyr') || key.includes('twaróg') || key.includes('mleko') || key.includes('jogurt') || key.includes('jaj') || key.includes('ser') || key.includes('mozzarella') || key.includes('parmezan')) return 'Nabiał i jaja';
  if (key.includes('makaron') || key.includes('ryż') || key.includes('chleb') || key.includes('bułk') || key.includes('grahamk') || key.includes('bajgiel') || key.includes('tortill') || key.includes('płatki') || key.includes('ziemniak') || key.includes('gnocchi') || key.includes('mąk')) return 'Zboża, pieczywo i ziemniaki';
  if (key.includes('tłuszcz') || key.includes('masło') || key.includes('orzech') || key.includes('migdał') || key.includes('pestki') || key.includes('musztard') || key.includes('ketchup') || key.includes('passat') || key.includes('kakao') || key.includes('gochujang') || key.includes('erytrytol') || key.includes('sos sojowy') || key.includes('olej sezamowy')) return 'Tłuszcze i dodatki';
@@ -828,7 +836,9 @@ const SWAP_GROUPS = {
  } else if (SWAP_GROUPS.poultry.includes(baseName)) {
  group = SWAP_GROUPS.poultry;
  } else if (SWAP_GROUPS.ham.includes(baseName)) {
- group = SWAP_GROUPS.ham;
+ group = PIZZA_SWAP_IDS.has(recId) ? SWAP_GROUPS.hamPizza : SWAP_GROUPS.ham;
+ } else if (baseName === 'Mozzarella light' && PIZZA_SWAP_IDS.has(recId)) {
+ group = SWAP_GROUPS.cheesePizza;
  } else if (SWAP_GROUPS.nuts.includes(baseName)) {
  group = BERRY_ONLY_FRUIT_IDS.has(recId) || recId === 92 || recId === 108 ? SWAP_GROUPS.nutsSoft : SWAP_GROUPS.nuts;
  } else if (SWAP_GROUPS.breadFull.includes(baseName)) {
@@ -921,7 +931,8 @@ const SWAP_GROUPS = {
  t,
  w,
  hasBaseInHome,
- availableSwapInHome
+ availableSwapInHome,
+ label: item.label || ''
  };
  });
  }
@@ -2259,6 +2270,8 @@ const SWAP_GROUPS = {
  [/skyr/, 'skyr naturalny'],
  [/twarog|twarozek/, 'twaróg chudy'],
  [/jogurt/, (t) => /truskaw|malin|brzoskw|owoc|wanil|czekol|mango|borowk|pitny|waniliow/.test(t) ? null : 'jogurt naturalny 2%'],
+ [/pepperoni/, 'pepperoni'],
+ [/\bfeta\b|\bser.*feta/, 'ser feta'],
  [/mozzarella/, 'mozzarella light'],
  [/parmezan|grana padano/, 'parmezan'],
  [/almette/, 'serek almette lekki naturalny'],
@@ -3665,6 +3678,7 @@ const SWAP_GROUPS = {
  ${homeTag}
  </div>
  ${r.isSwapped ? `<p class="text-[10px] text-slate-400">zamiast: ${esc(r.baseName)}</p>` : ''}
+ ${r.label ? `<p class="text-[10px] text-sky-300">${esc(r.label)}</p>` : ''}
  ${swapPickerHtml}
  </td>
  <td class="py-1.5 px-1.5 text-xs text-slate-300 text-right whitespace-nowrap align-top">${esc(r.unitLabel)}</td>
@@ -4019,6 +4033,7 @@ const SWAP_GROUPS = {
  ${swapBtnHtml}
  </div>
  ${sr.isSwapped ? `<p class="text-[10px] text-slate-400">zamiast: ${esc(sr.baseName)}</p>` : ''}
+ ${item.label ? `<p class="text-[10px] text-sky-300">${esc(item.label)}</p>` : ''}
  ${swapPickerHtml}
  </td>
  <td class="py-1.5 px-1.5 text-xs text-slate-300 text-right whitespace-nowrap align-top">${sr.g1600} g</td>
