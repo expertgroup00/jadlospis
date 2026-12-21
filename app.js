@@ -118,6 +118,7 @@
  113: { 0: 165, 1: 90, 2: 150, 3: 55, 4: 65, 5: 15, 6: 50, 7: 10, 8: 2 }, // Zielona sałatka ze szpinakiem i jajkiem
  114: { 0: 100, 1: 35, 2: 14, 3: 7, 4: 5, 5: 80, 6: 14, 7: 35, 8: 30, 9: 20 }, // Buldak Carbonara
  115: { 0: 110, 1: 110, 2: 85, 3: 20, 4: 95, 5: 80, 6: 16, 7: 25, 8: 55, 9: 50 }, // Pizza po polsku fit
+ 117: { 0: 270, 1: 55, 2: 70, 3: 70, 4: 85, 5: 75 }, // Pizza na serku wiejskim: serek 270 g, jajko 1 szt., mąka 70 g, passata 70 g, szynka 85 g, mozzarella 75 g
  116: { 0: 90, 1: 240, 2: 16, 3: 22, 4: 14, 5: 40, 6: 120 } // Czekoladowy krem fit Nutella
  };
 
@@ -351,6 +352,7 @@ const SWAP_GROUPS = {
  ham: ['Szynka z piersi indyka', 'Szynka z piersi kurczaka'],
  hamPizza: ['Szynka z piersi kurczaka', 'Szynka z piersi indyka', 'Pepperoni'],
  cheesePizza: ['Mozzarella light', 'Ser feta'],
+ cheesePizzaFull: ['Mozzarella', 'Mozzarella light', 'Ser feta'],
  nuts: ['Orzechy włoskie', 'Migdały', 'Pestki dyni'],
  nutsSoft: ['Orzechy włoskie', 'Migdały'],
  breadFull: ['Bułka orkiszowa', 'Grahamka', 'Chleb żytni na zakwasie', 'Bajgiel pszenny', 'Chleb tostowy pełnoziarnisty'],
@@ -368,7 +370,7 @@ const SWAP_GROUPS = {
  };
 
  // Pizza (id 115): ser feta za mozzarellę light oraz pepperoni za szynkę (zamienniki o tej samej kaloryczności).
- const PIZZA_SWAP_IDS = new Set([115]);
+ const PIZZA_SWAP_IDS = new Set([115, 117]);
  const COLD_FRUIT_IDS = new Set([5, 15, 16, 30, 45, 62, 65, 75]);
  const BERRY_ONLY_FRUIT_IDS = new Set([47, 50, 79, 92, 108]);
  const COLD_GREENS_IDS = new Set([23, 33, 59, 73, 82, 93, 112, 113]);
@@ -837,6 +839,8 @@ const SWAP_GROUPS = {
  group = SWAP_GROUPS.poultry;
  } else if (SWAP_GROUPS.ham.includes(baseName)) {
  group = PIZZA_SWAP_IDS.has(recId) ? SWAP_GROUPS.hamPizza : SWAP_GROUPS.ham;
+ } else if (baseName === 'Mozzarella' && PIZZA_SWAP_IDS.has(recId)) {
+ group = SWAP_GROUPS.cheesePizzaFull;
  } else if (baseName === 'Mozzarella light' && PIZZA_SWAP_IDS.has(recId)) {
  group = SWAP_GROUPS.cheesePizza;
  } else if (SWAP_GROUPS.nuts.includes(baseName)) {
@@ -2272,7 +2276,8 @@ const SWAP_GROUPS = {
  [/jogurt/, (t) => /truskaw|malin|brzoskw|owoc|wanil|czekol|mango|borowk|pitny|waniliow/.test(t) ? null : 'jogurt naturalny 2%'],
  [/pepperoni/, 'pepperoni'],
  [/\bfeta\b|\bser.*feta/, 'ser feta'],
- [/mozzarella/, 'mozzarella light'],
+ [/serek wiejsk|ser wiejsk|serek ziarnist|cottage/, 'serek wiejski naturalny'],
+ [/mozzarella/, (t) => /light|lekk|odtluszcz|0%/.test(t) ? 'mozzarella light' : 'mozzarella'],
  [/parmezan|grana padano/, 'parmezan'],
  [/almette/, 'serek almette lekki naturalny'],
  [/bieluch/, (t) => /lekki/.test(t) ? 'serek bieluch naturalny lekki' : 'serek bieluch naturalny'],
