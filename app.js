@@ -1,6 +1,8 @@
 // Główna logika aplikacji Jadłospis
+ let _updateBannerShown = false;
  function showUpdateBanner() {
- if (document.getElementById('update-banner')) return;
+ if (_updateBannerShown || document.getElementById('update-banner')) return;
+ _updateBannerShown = true;
  const bar = document.createElement('div');
  bar.id = 'update-banner';
  bar.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(var(--sat, 0px) + 10px);z-index:9999;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:14px;';
@@ -239,6 +241,26 @@
  const litr = Math.ceil(g / 1000);
  return `${g} g (~${litr} l)`;
  }
+ if (name === 'Serek wiejski naturalny') {
+ const kub = Math.ceil(g / 200);
+ return `${g} g (~${kub} kub. 200 g)`;
+ }
+ if (name === 'Kukurydza z puszki (odsączona)') {
+ const p = Math.ceil(g / 285);
+ return `${g} g (~${p} ${plPlural(p, 'puszka', 'puszki', 'puszek')})`;
+ }
+ if (name === 'Oliwki zielone bez pestek (odsączone)') {
+ const sl = Math.ceil(g / 150);
+ return `${g} g (~${sl} ${plPlural(sl, 'słoik', 'słoiki', 'słoików')})`;
+ }
+ if (name === 'Ser topiony cheddar') {
+ const pl = Math.max(1, Math.round(g / 20));
+ return `${g} g (~${pl} ${plPlural(pl, 'plasterek', 'plasterki', 'plasterków')})`;
+ }
+ if (name === 'Mleko w proszku odtłuszczone') {
+ const op = Math.ceil(g / 250);
+ return `${g} g (~${op} op. 250 g)`;
+ }
  if (name === 'Banan') {
  const szt = Math.max(1, Math.round(g / 120));
  return `${g} g (~${szt} szt.)`;
@@ -402,6 +424,16 @@ const SWAP_GROUPS = {
  portions: 1,
  filter: 'all',
  prefFilter: 'all',
+ highProteinOnly: false,
+ sortMode: 'default',
+ theme: 'dark',
+ onboardingDone: true,
+ showOnboarding: false,
+ onboardingStep: 0,
+ showCustomModal: false,
+ recipeMeta: {},
+ customRecipes: [],
+ openNoteId: null,
  search: '',
  sharedMealFilter: 'picked',
  sharedSearch: '',
@@ -787,6 +819,7 @@ const SWAP_GROUPS = {
 
  function normalizeHomeKey(name) {
  const s = String(name || '').toLowerCase();
+ if (s.includes('ramen')) return 'makaron ramen';
  if (s.includes('makaron')) return 'makaron (dowolny)';
  if (s.includes('ryż')) return 'ryż (dowolny)';
  if ((s.includes('oliw') && !s.includes('oliwki')) || s.includes('olej z awokado')) return 'tłuszcz na patelnię';
@@ -794,6 +827,7 @@ const SWAP_GROUPS = {
  }
 
  function prettyHomeLabel(key) {
+ if (key === 'makaron ramen') return 'Makaron ramen (suchy)';
  if (key === 'makaron (dowolny)') return 'Makaron (dowolny)';
  if (key === 'ryż (dowolny)') return 'Ryż (dowolny)';
  if (key === 'tłuszcz na patelnię') return 'Tłuszcz na patelnię (oliwa / awokado)';
@@ -942,6 +976,15 @@ const SWAP_GROUPS = {
  }
 
  function recipeMacros(rec) {
+ if (rec && rec.manualMacros && Number(rec.manualMacros.kcal) > 0) {
+ const s = mealScale(rec);
+ return {
+ kcal: Number(rec.manualMacros.kcal) * s,
+ b: Number(rec.manualMacros.b || 0) * s,
+ t: Number(rec.manualMacros.t || 0) * s,
+ w: Number(rec.manualMacros.w || 0) * s
+ };
+ }
  const rows = resolvedIngredients(rec);
  return rows.reduce((acc, r) => {
  acc.kcal += r.kcal;
@@ -950,6 +993,320 @@ const SWAP_GROUPS = {
  acc.w += r.w;
  return acc;
  }, { kcal: 0, b: 0, t: 0, w: 0 });
+ }
+
+ const V13_EXTRAS_KEY = 'jadlospis_v13_extras';
+ const QUICK_TAGS = ['Hit', 'Na szybko', 'Do poprawy'];
+ const ONBOARDING_STAPLES = [
+ 'Jaja kurze', 'Skyr naturalny', 'Twaróg chudy', 'Jogurt naturalny 2%',
+ 'Mleko 1,5%', 'Pierś z kurczaka surowa', 'Szynka z piersi indyka',
+ 'Płatki owsiane górskie', 'Chleb tostowy pełnoziarnisty', 'Banan',
+ 'Oliwa z oliwek', 'Passata pomidorowa', 'Makaron pełnoziarnisty', 'Ryż (dowolny)'
+ ];
+
+ function sanitizeRecipeMeta(raw) {
+ if (!raw || typeof raw !== 'object') return {};
+ const out = {};
+ Object.entries(raw).forEach(([k, v]) => {
+ const id = Number(k);
+ if (!Number.isFinite(id) || id <= 0 || !v || typeof v !== 'object') return;
+ const rating = Math.min(5, Math.max(0, Math.round(Number(v.rating) || 0)));
+ const tags = Array.isArray(v.tags) ? Array.from(new Set(v.tags.filter(t => typeof t === 'string' && QUICK_TAGS.includes(t)))) : [];
+ const note = typeof v.note === 'string' ? v.note.slice(0, 400) : '';
+ if (rating > 0 || tags.length > 0 || note.trim()) out[id] = { rating, tags, note };
+ });
+ return out;
+ }
+
+ function sanitizeCustomRecipe(raw) {
+ if (!raw || typeof raw !== 'object') return null;
+ const id = Number(raw.id);
+ if (!Number.isFinite(id) || id < 1001) return null;
+ const name = String(raw.name || '').trim().slice(0, 80);
+ if (!name) return null;
+ const meal = ['s', 'o', 'k'].includes(raw.meal) ? raw.meal : 'o';
+ const taste = raw.taste === 'sweet' ? 'sweet' : 'savory';
+ const min = Math.max(1, Math.min(240, Math.round(Number(raw.min) || 20)));
+ const note = String(raw.note || '').trim().slice(0, 300);
+ const steps = Array.isArray(raw.steps)
+ ? raw.steps.map(s => String(s || '').trim()).filter(Boolean).slice(0, 20)
+ : [];
+ const ing = Array.isArray(raw.ing)
+ ? raw.ing
+ .map(it => ({
+ name: String((it && it.name) || '').trim().slice(0, 80),
+ g: Math.max(1, Math.round(Number((it && it.g) || 0))),
+ unit: String((it && it.unit) || `${Math.max(1, Math.round(Number((it && it.g) || 0)))} g`)
+ }))
+ .filter(it => it.name && it.g > 0)
+ .slice(0, 30)
+ : [];
+ const mm = raw.manualMacros && Number(raw.manualMacros.kcal) > 0
+ ? {
+ kcal: Math.round(Number(raw.manualMacros.kcal)),
+ b: Math.max(0, Math.round((Number(raw.manualMacros.b) || 0) * 10) / 10),
+ t: Math.max(0, Math.round((Number(raw.manualMacros.t) || 0) * 10) / 10),
+ w: Math.max(0, Math.round((Number(raw.manualMacros.w) || 0) * 10) / 10)
+ }
+ : null;
+ return { id: Math.round(id), meal, taste, min, name, note, ing, steps: steps.length ? steps : ['Przygotuj według własnych preferencji.'], manualMacros: mm, isCustom: true };
+ }
+
+ function syncCustomRecipesIntoRegistry() {
+ for (let i = RECIPES.length - 1; i >= 0; i--) {
+ if (RECIPES[i] && (RECIPES[i].isCustom || Number(RECIPES[i].id) >= 1001)) {
+ BY_ID.delete(RECIPES[i].id);
+ RECIPES.splice(i, 1);
+ }
+ }
+ (state.customRecipes || []).forEach(r => {
+ if (!r || !r.isCustom) return;
+ RECIPES.push(r);
+ BY_ID.set(r.id, r);
+ });
+ if (typeof _cachedHomeKeys !== 'undefined') _cachedHomeKeys = null;
+ if (typeof invalidateHomeShopCount === 'function') invalidateHomeShopCount();
+ }
+
+ function nextCustomRecipeId() {
+ const maxId = (state.customRecipes || []).reduce((m, r) => Math.max(m, Number(r.id) || 1000), 1000);
+ return maxId + 1;
+ }
+
+ function applyTheme(theme) {
+ state.theme = theme === 'light' ? 'light' : 'dark';
+ try {
+ if (state.theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+ else document.documentElement.removeAttribute('data-theme');
+ const meta = document.querySelector('meta[name="theme-color"]');
+ if (meta) meta.setAttribute('content', state.theme === 'light' ? '#f1f5f9' : '#020617');
+ } catch (_) {}
+ }
+
+ function loadV13Extras() {
+ try {
+ const raw = localStorage.getItem(V13_EXTRAS_KEY);
+ const hasExisting = Boolean(
+ localStorage.getItem('jadlospis_stan') ||
+ localStorage.getItem('jadlospis_postepy_v1') ||
+ localStorage.getItem('jadlospis_bak')
+ );
+ if (raw) {
+ const p = JSON.parse(raw);
+ if (p && typeof p === 'object') {
+ state.theme = p.theme === 'light' ? 'light' : 'dark';
+ state.onboardingDone = typeof p.onboardingDone === 'boolean' ? p.onboardingDone : true;
+ state.sortMode = p.sortMode === 'rating' ? 'rating' : 'default';
+ state.recipeMeta = sanitizeRecipeMeta(p.recipeMeta);
+ state.customRecipes = Array.isArray(p.customRecipes) ? p.customRecipes.map(sanitizeCustomRecipe).filter(Boolean) : [];
+ }
+ } else {
+ state.theme = 'dark';
+ state.onboardingDone = hasExisting;
+ state.showOnboarding = !hasExisting;
+ state.onboardingStep = 0;
+ }
+ } catch (_) {
+ state.theme = 'dark';
+ state.onboardingDone = true;
+ }
+ applyTheme(state.theme);
+ syncCustomRecipesIntoRegistry();
+ }
+
+ function saveV13Extras() {
+ try {
+ localStorage.setItem(V13_EXTRAS_KEY, JSON.stringify({
+ theme: state.theme,
+ onboardingDone: Boolean(state.onboardingDone),
+ sortMode: state.sortMode === 'rating' ? 'rating' : 'default',
+ recipeMeta: state.recipeMeta || {},
+ customRecipes: state.customRecipes || []
+ }));
+ } catch (_) {}
+ }
+
+ function getRecipeMeta(id) {
+ const m = (state.recipeMeta && state.recipeMeta[id]) || null;
+ return {
+ rating: m ? (Number(m.rating) || 0) : 0,
+ tags: m && Array.isArray(m.tags) ? m.tags : [],
+ note: m && typeof m.note === 'string' ? m.note : ''
+ };
+ }
+
+ function formatShareRecipeText(rec) {
+ const rows = resolvedIngredients(rec);
+ const m = recipeMacros(rec);
+ const um = getRecipeMeta(rec.id);
+ const lines = [
+ `${rec.name} (${MEAL_LABEL[rec.meal] || ''}, ${rec.min} min)`,
+ `Tryb ~${state.kcal} kcal: ${Math.round(m.kcal)} kcal | B: ${fmtNum(m.b)} g | T: ${fmtNum(m.t)} g | W: ${fmtNum(m.w)} g`,
+ ''
+ ];
+ if (rows.length) {
+ lines.push('Składniki:');
+ rows.forEach(r => lines.push(`• ${r.name}: ${r.unitLabel || `${r.g} g`}`));
+ lines.push('');
+ }
+ if (Array.isArray(rec.steps) && rec.steps.length) {
+ lines.push('Przygotowanie:');
+ rec.steps.forEach((st, i) => lines.push(`${i + 1}. ${st}`));
+ }
+ if (um.note.trim()) {
+ lines.push('', `Notatka: ${um.note.trim()}`);
+ }
+ return lines.join('\n');
+ }
+
+ async function shareRecipe(rec) {
+ const text = formatShareRecipeText(rec);
+ try {
+ if (navigator.share && typeof navigator.share === 'function') {
+ await navigator.share({ title: rec.name, text });
+ showToast('Udostępniono przepis');
+ return;
+ }
+ } catch (err) {
+ if (err && err.name === 'AbortError') return;
+ }
+ copyToClipboard(text, 'Skopiowano przepis do schowka');
+ }
+
+ function renderV13Modals() {
+ let root = document.getElementById('v13-modal-root');
+ if (!state.showOnboarding && !state.showCustomModal) {
+ if (root) root.remove();
+ return;
+ }
+ if (!root) {
+ root = document.createElement('div');
+ root.id = 'v13-modal-root';
+ document.body.appendChild(root);
+ }
+ if (state.showOnboarding) {
+ const step = Math.min(2, Math.max(0, Number(state.onboardingStep) || 0));
+ const curP = (typeof PostepyApp !== 'undefined' && PostepyApp.getData) ? (PostepyApp.getData().settings.targetProtein || '') : '';
+ const dots = [0, 1, 2].map(i => `<span class="${i <= step ? 'active' : ''}"></span>`).join('');
+ let body = '';
+ if (step === 0) {
+ body = `
+ <h3>Witaj w Jadłospisie 👋</h3>
+ <p class="v13-sub">Ustaw szybkie cele — zawsze możesz je zmienić później w ustawieniach.</p>
+ <div class="v13-field">
+ <label>Tryb kalorii</label>
+ <div class="v13-chip-grid">
+ ${[1600, 2200].map(k => `<button type="button" data-action="onb-kcal" data-kcal="${k}" class="v13-chip ${state.kcal === k ? 'active' : ''}">~${k} kcal</button>`).join('')}
+ </div>
+ </div>
+ <div class="v13-field">
+ <label>Cel białka (g/dzień, opcjonalnie)</label>
+ <input type="number" id="onb-protein-input" value="${esc(curP)}" min="20" max="400" placeholder="np. 110">
+ </div>
+ `;
+ } else if (step === 1) {
+ body = `
+ <h3>Jakie dania lubisz najbardziej?</h3>
+ <p class="v13-sub">Ustawimy domyślny filtr przepisów i losowania.</p>
+ <div class="v13-chip-grid">
+ ${[['all', 'Wszystkie'], ['sweet', 'Na słodko'], ['savory', 'Wytrawne']].map(([v, lbl]) =>
+ `<button type="button" data-action="onb-filter" data-filter="${v}" class="v13-chip ${state.filter === v ? 'active' : ''}">${lbl}</button>`
+ ).join('')}
+ </div>
+ `;
+ } else {
+ body = `
+ <h3>Co masz zwykle w domu?</h3>
+ <p class="v13-sub">Zaznacz podstawy, a apka od razu pokaże, co możesz ugotować.</p>
+ <div class="v13-chip-grid">
+ ${ONBOARDING_STAPLES.map(name => {
+ const hk = normalizeHomeKey(name);
+ return `<button type="button" data-action="onb-home" data-key="${esc(hk)}" class="v13-chip ${state.home.has(hk) ? 'active' : ''}">${esc(name)}</button>`;
+ }).join('')}
+ </div>
+ `;
+ }
+ root.innerHTML = `
+ <div class="v13-modal-backdrop" data-action="onb-backdrop">
+ <div class="v13-modal" role="dialog" aria-modal="true">
+ <div class="v13-steps-dots">${dots}</div>
+ ${body}
+ <div class="v13-modal-actions">
+ <button type="button" data-action="onb-skip" class="v13-btn-ghost">Pomiń</button>
+ <div class="flex items-center gap-2">
+ ${step > 0 ? '<button type="button" data-action="onb-prev" class="v13-btn-ghost">Wstecz</button>' : ''}
+ ${step < 2
+ ? '<button type="button" data-action="onb-next" class="v13-btn-primary">Dalej →</button>'
+ : '<button type="button" data-action="onb-finish" class="v13-btn-emerald">Gotowe ✓</button>'}
+ </div>
+ </div>
+ </div>
+ </div>
+ `;
+ return;
+ }
+ if (state.showCustomModal) {
+ root.innerHTML = `
+ <div class="v13-modal-backdrop">
+ <div class="v13-modal" role="dialog" aria-modal="true">
+ <h3>Dodaj własny przepis</h3>
+ <p class="v13-sub">Trafi do listy, planu, zakupów i kopii zapasowej .json (ID od 1001 wzwyż).</p>
+ <div class="v13-field">
+ <label>Nazwa dania *</label>
+ <input type="text" id="cr-name" maxlength="80" placeholder="np. Omlet szpinakowy z kurczakiem">
+ </div>
+ <div class="v13-grid-2">
+ <div class="v13-field">
+ <label>Pora dnia</label>
+ <select id="cr-meal">
+ <option value="s">Śniadanie</option>
+ <option value="o" selected>Obiad</option>
+ <option value="k">Kolacja</option>
+ </select>
+ </div>
+ <div class="v13-field">
+ <label>Smak</label>
+ <select id="cr-taste">
+ <option value="savory" selected>Wytrawne</option>
+ <option value="sweet">Na słodko</option>
+ </select>
+ </div>
+ </div>
+ <div class="v13-grid-2">
+ <div class="v13-field">
+ <label>Czas przygotowania (min)</label>
+ <input type="number" id="cr-min" min="1" max="240" value="15">
+ </div>
+ <div class="v13-field">
+ <label>Krótka notatka (opcjonalnie)</label>
+ <input type="text" id="cr-note" maxlength="200" placeholder="np. świetny na ciepło">
+ </div>
+ </div>
+ <div class="v13-field">
+ <label>Makro dla ~1600 kcal (zostaw puste, jeśli liczysz ze składników)</label>
+ <div class="v13-grid-4">
+ <input type="number" id="cr-kcal" placeholder="kcal" min="1" max="5000">
+ <input type="number" id="cr-b" placeholder="B g" min="0" max="500" step="0.1">
+ <input type="number" id="cr-t" placeholder="T g" min="0" max="500" step="0.1">
+ <input type="number" id="cr-w" placeholder="W g" min="0" max="500" step="0.1">
+ </div>
+ </div>
+ <div class="v13-field">
+ <label>Składniki (jeden w linii, np. „Pierś z kurczaka surowa: 150”)</label>
+ <textarea id="cr-ing" rows="4" placeholder="Pierś z kurczaka surowa: 150&#10;Jaja kurze: 110&#10;Szpinak świeży: 50"></textarea>
+ </div>
+ <div class="v13-field">
+ <label>Kroki przygotowania (jeden w linii)</label>
+ <textarea id="cr-steps" rows="3" placeholder="Podsmaż kurczaka.&#10;Dodaj szpinak i jajka."></textarea>
+ </div>
+ <div class="v13-modal-actions">
+ <button type="button" data-action="cr-cancel" class="v13-btn-ghost">Anuluj</button>
+ <button type="button" data-action="cr-save" class="v13-btn-emerald">Zapisz przepis</button>
+ </div>
+ </div>
+ </div>
+ `;
+ }
  }
 
  function saveState() {
@@ -1996,9 +2353,10 @@ const SWAP_GROUPS = {
  }
  return `
  <div class="space-y-1.5">
- <div class="flex items-center justify-between px-1">
+ <div class="flex items-center justify-between px-1 gap-2">
  <span class="text-xs font-semibold text-slate-300">${MEAL_LABEL[meal]}</span>
- <div class="flex items-center gap-2.5">
+ <div class="flex items-center gap-2.5 flex-wrap justify-end">
+ ${state.activeDay < 2 ? `<button type="button" data-action="meal-prep-next-day" data-meal="${meal}" data-id="${rec.id}" class="text-xs font-semibold text-emerald-300 hover:text-emerald-200" title="Skopiuj ten posiłek na kolejny dzień (Meal Prep)">🍱 ×2 na ${esc(relativeDayLabel(state.activeDay + 1).toLowerCase())}</button>` : ''}
  <button type="button" data-action="reroll-picked-meal" data-meal="${meal}" class="text-xs font-semibold text-amber-300 hover:text-amber-200">🔄 Inny</button>
  <button type="button" data-action="remove-picked" data-meal="${meal}" class="text-xs text-rose-400 hover:text-rose-300">Usuń</button>
  </div>
@@ -2152,6 +2510,10 @@ const SWAP_GROUPS = {
  <input type="text" id="jm1-code-input" placeholder="Wklej kod JM2-... lub JM1-... aby wczytać" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500/60">
  <button type="button" data-action="import-jm1" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">Wczytaj</button>
  </div>
+ <p class="text-[11px] text-slate-400">Kod JM2 przenosi plan, „W domu” i zakupy. Pełną kopię (z Postępami, mapą kodów EAN, ocenami, własnymi przepisami i dniami wolnymi) zawiera <strong class="text-slate-200">plik .json</strong>.</p>
+ <div class="pt-0.5">
+ <button type="button" data-action="open-onboarding" class="text-[11px] font-semibold text-amber-300 hover:text-amber-200">👋 Uruchom ponownie szybką konfigurację startową</button>
+ </div>
  ${backupReminderHtml()}
  ${isEmbedded ? `
  <p class="text-[11px] text-amber-300 pt-1">
@@ -2264,7 +2626,7 @@ const SWAP_GROUPS = {
  return { count, val, unit, grams: Math.round(grams) };
  }
 
- const RECEIPT_EXCLUDE = /mleczko|kokos|mleko (roslin|ryz|owsian|migdal|sojow|skondens|zageszcz|w proszku)|napoj|sok\b|lody|baton|ciastk|czekolad|batonik|chipsy|paluszk|wafle|karma|\bkot|\bpies/;
+ const RECEIPT_EXCLUDE = /mleczko|kokos|mleko (roslin|ryz|owsian|migdal|sojow|skondens|zageszcz)|napoj|sok\b|lody|baton|ciastk|czekolad|batonik|chipsy|paluszk|wafle|karma|\bkot|\bpies/;
  const RECEIPT_RULES = [
  [/szynk|wedlin|poledwic|kabanos|parowk|kielbas/, (t) => /indyk/.test(t) ? 'szynka z piersi indyka' : (/kurczak/.test(t) ? 'szynka z piersi kurczaka' : null)],
  [/(piers|filet)[^a-z]*(z )?indyk|indyk[^a-z]*(piers|filet)|\bindyk\b/, 'pierś z indyka surowa'],
@@ -2282,9 +2644,12 @@ const SWAP_GROUPS = {
  [/almette/, 'serek almette lekki naturalny'],
  [/bieluch/, (t) => /lekki/.test(t) ? 'serek bieluch naturalny lekki' : 'serek bieluch naturalny'],
  [/delikate/, 'serek śmietankowy delikate'],
+ [/serek.*smietank.*light|smietank.*light|philadelphia.*light/, 'serek śmietankowy light'],
+ [/ser.*topion.*cheddar|topion.*cheddar|cheddar.*topion/, 'ser topiony cheddar'],
  [/\bser\b.*(twardy|tarty|tart)/, 'parmezan'],
  [/\bser\b.*(zolty|gouda|edam|ementaler|cheddar|tylzycki|salami)|gouda|edamski|ementaler|cheddar/, 'ser żółty'],
  [/\bmaslo\b|maslo (extra|mleczne|klarowane)/, (t) => /maslank|orzech|kakaow|shea|czosnk|ziol/.test(t) ? null : 'masło 82%'],
+ [/mleko.*proszk|proszk.*mleko/, 'mleko w proszku odtłuszczone'],
  [/\bmleko\b/, 'mleko 1,5%'],
  [/chleb.*tost|tost.*chleb|\btost\b|chleb tostowy/, 'chleb tostowy pełnoziarnisty'],
  [/chleb.*(zytni|razow|zakwas|baltonowski|wiejski)|zytni/, 'chleb żytni na zakwasie'],
@@ -2295,9 +2660,18 @@ const SWAP_GROUPS = {
  [/platki (owsiane|gorskie)|owsiane platki/, 'płatki owsiane górskie'],
  [/\bmaka\b.*(pszenn|tortow|krupczat|wroclaw|poznansk|lux)|\bmaka\b/, 'mąka pszenna typ 500'],
  [/gnocchi/, 'gnocchi ziemniaczane (świeże)'],
+ [/ramen/, 'makaron ramen'],
  [/makaron|spaghetti|penne|fusilli|farfalle|tagliatelle|kokardk|swider|rurki|nitki|lasagne|zacierk/, 'makaron (dowolny)'],
  [/\bryz\b|ryz (bialy|basmati|jasmin|parabol|brazow|dlugoziarn)/, 'ryż (dowolny)'],
+ [/olej.*sezam|sezam.*olej/, 'olej sezamowy prażony'],
+ [/oliwk/, 'oliwki zielone bez pestek (odsączone)'],
  [/oliwa|olej (rzepak|slonecz|z awokado|kokos|ryzowy)|\bolej\b|awokado olej/, 'tłuszcz na patelnię'],
+ [/gochujang/, 'pasta gochujang'],
+ [/erytrytol|erythritol/, 'erytrytol'],
+ [/sos.*sojow|sojow.*sos/, 'sos sojowy'],
+ [/ketchup|keczup/, 'ketchup łagodny'],
+ [/kukurydz/, 'kukurydza z puszki (odsączona)'],
+ [/pasta.*orzech.*laskow|orzech.*laskow.*pasta|krem.*orzech.*laskow/, 'pasta z orzechów laskowych 100%'],
  [/kakao/, 'kakao naturalne'],
  [/musztard/, 'musztarda stołowa'],
  [/orzech(y)? wloski|wloskie orzech/, 'orzechy włoskie'],
@@ -3441,6 +3815,15 @@ const SWAP_GROUPS = {
  </div>
 
  <div id="home-matched-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+ ${(() => {
+ const fullReady = scoredRecipes.filter(s => s.missingRows.length === 0);
+ if (!fullReady.length) return '';
+ const fastest = fullReady.slice().sort((a, b) => Number(a.rec.min || 99) - Number(b.rec.min || 99))[0];
+ return `<div class="smart-home-banner">
+ <p>Masz wszystko na <strong>${fullReady.length} ${plPlural(fullReady.length, 'danie', 'dania', 'dań')}</strong> — najszybsze zrobisz w <strong>${fastest.rec.min} min</strong>: ${esc(fastest.rec.name)}</p>
+ <button type="button" data-action="smart-cook-now" data-id="${fastest.rec.id}" class="smart-home-go">🍳 Gotuj</button>
+ </div>`;
+ })()}
  <div class="flex flex-wrap items-center justify-between gap-2">
  <h2 class="text-base font-bold text-white">Dopasowane przepisy (${scoredRecipes.length})</h2>
  <span class="text-xs text-slate-400">Sortowane wg % składników w domu</span>
@@ -3771,11 +4154,33 @@ const SWAP_GROUPS = {
  </button>
  </div>
 
- <div class="pt-1 flex items-center justify-between text-[11px] text-slate-500">
- <span>Przepis: ${MEAL_LABEL[rec.meal].toLowerCase()} ${numOf(rec)} · tryb ~${state.kcal} kcal</span>
+ ${(() => {
+ const umeta = getRecipeMeta(rec.id);
+ const noteOpen = state.openNoteId === rec.id;
+ return `
+ <div class="rec-meta-bar">
+ <div class="rec-stars" aria-label="Ocena przepisu">
+ ${[1, 2, 3, 4, 5].map(st => `<button type="button" data-action="rate-recipe" data-id="${rec.id}" data-rating="${st}" class="rec-star-btn ${umeta.rating >= st ? 'on' : ''}" title="Oceń na ${st}/5">${umeta.rating >= st ? '★' : '☆'}</button>`).join('')}
+ </div>
+ <div class="rec-tags">
+ ${QUICK_TAGS.map(tg => `<button type="button" data-action="toggle-recipe-tag" data-id="${rec.id}" data-tag="${esc(tg)}" class="rec-tag-btn ${umeta.tags.includes(tg) ? 'active' : ''}">${esc(tg)}</button>`).join('')}
+ <button type="button" data-action="toggle-recipe-note" data-id="${rec.id}" class="rec-action-mini" title="Prywatna notatka">${umeta.note.trim() ? '📝 Notatka' : '📝 +'}</button>
+ <button type="button" data-action="share-recipe" data-id="${rec.id}" class="rec-action-mini" title="Udostępnij lub skopiuj przepis">📤 Udostępnij</button>
+ </div>
+ </div>
+ ${!noteOpen && umeta.note.trim() ? `<div class="rec-note-preview">📝 ${esc(umeta.note)}</div>` : ''}
+ ${noteOpen ? `<textarea class="rec-note-input" data-recipe-note="${rec.id}" maxlength="400" placeholder="Twoja prywatna notatka (np. dodać więcej czosnku, piec 2 min krócej)...">${esc(umeta.note)}</textarea>` : ''}
+ `;
+ })()}
+
+ <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+ <span class="inline-flex items-center gap-1.5">Przepis: ${MEAL_LABEL[rec.meal].toLowerCase()} ${numOf(rec)} · tryb ~${state.kcal} kcal ${rec.isCustom ? '<span class="custom-badge">Własny</span>' : ''}</span>
+ <div class="flex items-center gap-3">
+ ${rec.isCustom ? `<button type="button" data-action="delete-custom-recipe" data-id="${rec.id}" class="text-rose-400 hover:text-rose-300 font-semibold">Usuń własny</button>` : ''}
  <button type="button" data-action="toggle-hidden" data-id="${rec.id}" class="hover:text-slate-300">
  ${isHidden ? 'Przywróć przepis' : 'Ukryj przepis'}
  </button>
+ </div>
  </div>
  </article>
  `;
@@ -3962,6 +4367,15 @@ const SWAP_GROUPS = {
 
  function recipeMacrosForTarget(rec, targetKcal) {
  const is2200 = Number(targetKcal) === 2200;
+ if (rec && rec.manualMacros && Number(rec.manualMacros.kcal) > 0) {
+ const s = is2200 ? (KCAL_MULT[rec.meal] || 1) : 1;
+ return {
+ kcal: Number(rec.manualMacros.kcal) * s,
+ b: Number(rec.manualMacros.b || 0) * s,
+ t: Number(rec.manualMacros.t || 0) * s,
+ w: Number(rec.manualMacros.w || 0) * s
+ };
+ }
  return (rec.ing || []).reduce((acc, item, idx) => {
  const sr = resolvedSharedRow(rec, item, idx);
  const g = is2200 ? sr.g2200 : sr.g1600;
@@ -4188,6 +4602,7 @@ const SWAP_GROUPS = {
  if (state.prefFilter === 'fast10' && Number(rec.min) > 10) return false;
  if (state.prefFilter === 'fast15' && Number(rec.min) > 15) return false;
  if (state.prefFilter === 'noRawMeat' && hasRawMeat(rec)) return false;
+ if (state.highProteinOnly && recipeMacros(rec).b < 40) return false;
  if (q) {
  const matchName = rec.name.toLowerCase().includes(q);
  const matchIng = (rec.ing || []).some(i => i.name.toLowerCase().includes(q));
@@ -4195,6 +4610,14 @@ const SWAP_GROUPS = {
  }
  return true;
  });
+ if (state.sortMode === 'rating') {
+ filtered.sort((a, b) => {
+ const ra = getRecipeMeta(a.id).rating;
+ const rb = getRecipeMeta(b.id).rating;
+ if (rb !== ra) return rb - ra;
+ return Number(a.id) - Number(b.id);
+ });
+ }
 
  const quickChipsHtml = QUICK_SEARCH_CHIPS.map(ch => {
  const active = q === ch.toLowerCase();
@@ -4209,7 +4632,7 @@ const SWAP_GROUPS = {
  ].map(([val, lbl]) => {
  const active = state.prefFilter === val;
  return `<button type="button" data-action="set-pref-filter" data-pref="${val}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>`;
- }).join('');
+ }).join('') + `<button type="button" data-action="toggle-high-protein" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${state.highProteinOnly ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">Białko ≥ 40 g</button>`;
 
  const cardsHtml = filtered.length
  ? filtered.map(rec => renderRecipeBreakdown(rec)).join('')
@@ -4224,7 +4647,7 @@ const SWAP_GROUPS = {
  <div class="space-y-3">
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
  <div class="flex flex-wrap items-center justify-between gap-2">
- <div class="flex items-center gap-1.5">
+ <div class="flex items-center gap-1.5 flex-wrap">
  ${[
  ['all', 'Wszystkie'],
  ['sweet', 'Na słodko'],
@@ -4233,7 +4656,11 @@ const SWAP_GROUPS = {
  <button type="button" data-action="set-filter" data-filter="${val}" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.filter === val ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>
  `).join('')}
  </div>
+ <div class="flex items-center gap-2">
+ <button type="button" data-action="toggle-sort-mode" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${state.sortMode === 'rating' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${state.sortMode === 'rating' ? '★ Najwyżej ocenione' : '⇅ Sortuj: ★'}</button>
+ <button type="button" data-action="open-custom-recipe" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">+ Własny</button>
  <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200" id="recipe-count">${filtered.length}</strong></span>
+ </div>
  </div>
 
  <div class="flex flex-wrap items-center gap-1.5">${prefChipsHtml}</div>
@@ -4339,7 +4766,7 @@ const SWAP_GROUPS = {
        <div class="pr-heat-head"><span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>So</span><span>Nd</span></div>
        <div class="pr-heatmap" id="pr-heatmap"></div>
        <div class="pr-heatmap-legend">
-         <span><i class="box hm-ok"></i> W celu (±10%)</span>
+         <span><i class="box hm-ok"></i> W celu (-50% / +10%)</span>
          <span><i class="box hm-warn"></i> Odchylenie</span>
          <span><i class="box hm-empty"></i> Brak wpisu</span>
          <span><i class="box hm-empty hm-today"></i> Dziś</span>
@@ -4353,6 +4780,7 @@ const SWAP_GROUPS = {
          <div>
            <span class="pr-muted">Średnia 7 dni</span>
            <div class="pr-big-num" id="pr-avg-kcal">0 kcal</div>
+           <span class="pr-avg-meta" id="pr-avg-meta">Brak wpisów w ostatnich 7 dniach</span>
          </div>
          <div>
            <span class="pr-muted">Cel dzienny</span>
@@ -4386,7 +4814,7 @@ const SWAP_GROUPS = {
        <div class="pr-grid-2" style="margin-top:0.65rem;">
          <div class="pr-stat-box">
            <span class="pr-muted">Odkryte przepisy</span>
-           <strong id="pr-recipes-count">0 / 116</strong>
+           <strong id="pr-recipes-count">0 / 117</strong>
            <div class="pr-mini-bar"><div id="pr-recipes-bar" style="width:0%"></div></div>
          </div>
          <div class="pr-stat-box">
@@ -4478,6 +4906,12 @@ const SWAP_GROUPS = {
  const activeDays = plannedDaysCount();
  const isShared = state.tab === 'shared';
  const isFavs = state.tab === 'favs';
+ const snap = (typeof PostepyApp !== 'undefined' && typeof PostepyApp.getTodaySnapshot === 'function')
+ ? PostepyApp.getTodaySnapshot()
+ : null;
+ const remKcal = snap ? Math.round(snap.targetKcal - snap.eatenKcal) : 0;
+ const pctToday = snap && snap.targetKcal > 0 ? Math.min(100, Math.round((snap.eatenKcal / snap.targetKcal) * 100)) : 0;
+ const overToday = snap ? snap.eatenKcal > snap.targetKcal * 1.1 : false;
 
  header.innerHTML = `
  <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 sm:p-4">
@@ -4487,7 +4921,7 @@ const SWAP_GROUPS = {
  <p class="text-xs text-slate-400">${esc(capFirst(formatDatePL(localDateISO())))} · zaplanowane dni: <span class="text-emerald-300 font-semibold">${activeDays}</span> · ${esc(relativeDayLabel(state.activeDay).toLowerCase())}: <span class="text-amber-300 font-semibold">${Math.round(dayKcal)} kcal</span></p>
  </div>
 
- <div class="flex items-center gap-2">
+ <div class="flex items-center gap-1.5 flex-wrap">
  <div class="inline-flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-xl p-1">
  ${[1600, 2200].map(k => `
  <button type="button" data-action="set-kcal" data-kcal="${k}" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${state.kcal === k ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}">
@@ -4501,8 +4935,23 @@ const SWAP_GROUPS = {
  <button type="button" data-action="set-tab" data-tab="favs" aria-label="Ulubione" title="Ulubione" class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold leading-none border transition ${isFavs ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-slate-700 hover:text-white'}">
  ❤️ (${state.favs.size})
  </button>
+ <button type="button" data-action="toggle-theme" class="theme-toggle-btn" title="${state.theme === 'light' ? 'Przełącz na tryb ciemny' : 'Przełącz na tryb jasny'}" aria-label="Zmień motyw">
+ ${state.theme === 'light' ? '🌙' : '☀️'}
+ </button>
  </div>
  </div>
+ ${snap ? `
+ <div class="today-strip">
+ <div class="today-strip-stats">
+ <span>${remKcal >= 0 ? `Dziś zostało: <strong>${remKcal} kcal</strong>` : `Dziś ponad cel: <strong>+${Math.abs(remKcal)} kcal</strong>`}</span>
+ ${snap.targetP > 0 ? `<span>Białko: <strong>${Math.round(snap.eatenP)} / ${snap.targetP} g</strong></span>` : ''}
+ </div>
+ <div class="today-strip-bar" aria-hidden="true"><div class="${overToday ? 'over' : ''}" style="width:${pctToday}%"></div></div>
+ ${snap.pendingPlan > 0
+ ? `<button type="button" data-action="go-today-plan" class="today-strip-cta">Do zjedzenia dziś: ${snap.pendingPlan}</button>`
+ : (snap.plannedTotal > 0 ? `<span class="text-emerald-300 font-semibold text-[11px]">✓ Plan zapisany</span>` : '')}
+ </div>
+ ` : ''}
  </div>
  `;
  }
@@ -4651,6 +5100,7 @@ const SWAP_GROUPS = {
  renderMain();
  renderFloatingBar();
  renderBottomNav();
+ renderV13Modals();
  requestWakeLockIfNeeded();
  }
 
@@ -4709,6 +5159,13 @@ const SWAP_GROUPS = {
  postepy: postepyData,
  eanMap: eanMapData,
  receiptAliases: aliasesData,
+ v13: {
+ theme: state.theme,
+ onboardingDone: Boolean(state.onboardingDone),
+ sortMode: state.sortMode,
+ recipeMeta: state.recipeMeta || {},
+ customRecipes: state.customRecipes || []
+ },
  state: {
  kcal: state.kcal,
  portions: portionMult(),
@@ -4721,6 +5178,7 @@ const SWAP_GROUPS = {
  receiptAliases: aliasesData,
  eanMap: eanMapData,
  bought: Array.from(state.bought),
+ separateHomeShop: Boolean(state.separateHomeShop),
  favs: Array.from(state.favs),
  hidden: Array.from(state.hidden),
  swaps: Object.fromEntries(state.swaps.entries()),
@@ -4733,7 +5191,7 @@ const SWAP_GROUPS = {
  const url = URL.createObjectURL(blob);
  const a = document.createElement('a');
  a.href = url;
- a.download = `jadlospis-1-1-1-kopia-${new Date().toISOString().slice(0, 10)}.json`;
+ a.download = `jadlospis-kopia-${new Date().toISOString().slice(0, 10)}.json`;
  document.body.appendChild(a);
  a.click();
  document.body.removeChild(a);
@@ -4744,7 +5202,7 @@ const SWAP_GROUPS = {
  }
  }
 
- function handleActionClick(btn) {
+ function handleActionClick(btn, ev) {
  const action = btn.dataset.action;
  if (!action) return;
 
@@ -4783,6 +5241,15 @@ const SWAP_GROUPS = {
  const progressPayload = progressMealPayload(rec);
  const need = new Map();
  rows.forEach(r => need.set(r.homeKey, (need.get(r.homeKey) || 0) + r.g * mult));
+ const prevHome = new Map();
+ const prevStock = new Map();
+ need.forEach((_, hk) => {
+ prevHome.set(hk, state.home.has(hk));
+ prevStock.set(hk, Object.prototype.hasOwnProperty.call(state.stock, hk) ? state.stock[hk] : undefined);
+ });
+ const prevCookingId = state.cookingId;
+ const prevDoneSteps = (rec.steps || []).map((_, idx) => `${id}:${idx}`).filter(k => state.doneSteps.has(k));
+ const prevCheckedIngs = rows.map(r => r.key).filter(k => state.cookingCheckedIngs.has(k));
  const removedKeys = new Set();
  const usedNotes = [];
  need.forEach((g, hk) => {
@@ -4810,16 +5277,40 @@ const SWAP_GROUPS = {
  (rec.steps || []).forEach((_, idx) => state.doneSteps.delete(`${id}:${idx}`));
  rows.forEach(r => state.cookingCheckedIngs.delete(r.key));
  const mMacros = recipeMacros(rec);
- if (typeof PostepyApp !== 'undefined' && PostepyApp.logMeal) PostepyApp.logMeal(progressPayload);
+ let loggedRef = null;
+ if (typeof PostepyApp !== 'undefined' && PostepyApp.logMeal) {
+ loggedRef = PostepyApp.logMeal(progressPayload);
+ }
  invalidateHomeShopCount();
  saveState();
  render();
+ const undoOpts = {
+ actionLabel: 'Cofnij',
+ onAction: () => {
+ prevHome.forEach((had, hk) => {
+ if (had) state.home.add(hk); else state.home.delete(hk);
+ });
+ prevStock.forEach((val, hk) => {
+ if (val === undefined) delete state.stock[hk]; else state.stock[hk] = val;
+ });
+ state.cookingId = prevCookingId;
+ prevDoneSteps.forEach(k => state.doneSteps.add(k));
+ prevCheckedIngs.forEach(k => state.cookingCheckedIngs.add(k));
+ if (loggedRef && typeof PostepyApp !== 'undefined' && typeof PostepyApp.removeMealByRef === 'function') {
+ PostepyApp.removeMealByRef(loggedRef);
+ }
+ invalidateHomeShopCount();
+ saveState();
+ render();
+ showToast('Cofnięto wpis „Zjedzone” i spiżarnię');
+ }
+ };
  if (usedNotes.length) {
- showToast('Zapisano w Postępach · Odjęto: ' + usedNotes.slice(0, 3).join('; ') + (usedNotes.length > 3 ? ` i ${usedNotes.length - 3} więcej` : ''));
+ showToast('Zapisano w Postępach · Odjęto: ' + usedNotes.slice(0, 3).join('; ') + (usedNotes.length > 3 ? ` i ${usedNotes.length - 3} więcej` : ''), undoOpts);
  } else if (removedKeys.size > 0) {
- showToast(`Zapisano w Postępach · Usunięto ${removedKeys.size} ${plPlural(removedKeys.size, 'składnik', 'składniki', 'składników')} ze spiżarni`);
+ showToast(`Zapisano w Postępach · Usunięto ${removedKeys.size} ${plPlural(removedKeys.size, 'składnik', 'składniki', 'składników')} ze spiżarni`, undoOpts);
  } else {
- showToast(`✅ Zapisano w Postępach (+${Math.round(mMacros.kcal)} kcal)`);
+ showToast(`✅ Zapisano w Postępach (+${Math.round(mMacros.kcal)} kcal)`, undoOpts);
  }
  return;
  }
@@ -4952,6 +5443,303 @@ const SWAP_GROUPS = {
  saveState();
  renderTabs();
  renderMain();
+ return;
+ }
+
+ if (action === 'toggle-theme') {
+ applyTheme(state.theme === 'light' ? 'dark' : 'light');
+ saveV13Extras();
+ renderHeader();
+ return;
+ }
+
+ if (action === 'go-today-plan') {
+ state.tab = 'picked';
+ state.activeDay = 0;
+ render();
+ window.scrollTo({ top: 0, behavior: 'smooth' });
+ return;
+ }
+
+ if (action === 'open-onboarding') {
+ state.showOnboarding = true;
+ state.onboardingStep = 0;
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'onb-backdrop') {
+ if (ev && ev.target !== btn) return;
+ state.onboardingDone = true;
+ state.showOnboarding = false;
+ saveV13Extras();
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'onb-skip') {
+ state.onboardingDone = true;
+ state.showOnboarding = false;
+ saveV13Extras();
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'onb-prev') {
+ state.onboardingStep = Math.max(0, (Number(state.onboardingStep) || 0) - 1);
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'onb-next') {
+ if ((Number(state.onboardingStep) || 0) === 0) {
+ const pInput = document.getElementById('onb-protein-input');
+ if (pInput && typeof PostepyApp !== 'undefined' && typeof PostepyApp.setProteinGoal === 'function') {
+ PostepyApp.setProteinGoal(pInput.value);
+ }
+ }
+ state.onboardingStep = Math.min(2, (Number(state.onboardingStep) || 0) + 1);
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'onb-finish') {
+ const pInput = document.getElementById('onb-protein-input');
+ if (pInput && typeof PostepyApp !== 'undefined' && typeof PostepyApp.setProteinGoal === 'function') {
+ PostepyApp.setProteinGoal(pInput.value);
+ }
+ state.onboardingDone = true;
+ state.showOnboarding = false;
+ state.onboardingStep = 0;
+ saveState();
+ saveV13Extras();
+ render();
+ showToast('Konfiguracja zapisana — smacznego planowania!');
+ return;
+ }
+
+ if (action === 'onb-kcal') {
+ const k = Number(btn.dataset.kcal) === 2200 ? 2200 : 1600;
+ state.kcal = k;
+ if (typeof PostepyApp !== 'undefined' && typeof PostepyApp.syncTargetKcal === 'function') {
+ PostepyApp.syncTargetKcal(k);
+ }
+ saveState();
+ renderHeader();
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'onb-filter') {
+ const f = btn.dataset.filter;
+ if (['all', 'sweet', 'savory'].includes(f)) {
+ state.filter = f;
+ saveState();
+ renderV13Modals();
+ }
+ return;
+ }
+
+ if (action === 'onb-home') {
+ const k = btn.dataset.key;
+ if (!k) return;
+ if (state.home.has(k)) state.home.delete(k);
+ else state.home.add(k);
+ saveState();
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'toggle-sort-mode') {
+ state.sortMode = state.sortMode === 'rating' ? 'default' : 'rating';
+ saveV13Extras();
+ renderMain();
+ return;
+ }
+
+ if (action === 'open-custom-recipe') {
+ state.showCustomModal = true;
+ renderV13Modals();
+ setTimeout(() => { const el = document.getElementById('cr-name'); if (el) el.focus(); }, 30);
+ return;
+ }
+
+ if (action === 'cr-cancel') {
+ state.showCustomModal = false;
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'cr-save') {
+ const nameEl = document.getElementById('cr-name');
+ const name = nameEl ? String(nameEl.value || '').trim().slice(0, 80) : '';
+ if (!name) {
+ showToast('Podaj nazwę przepisu');
+ if (nameEl) nameEl.focus();
+ return;
+ }
+ const mealVal = (document.getElementById('cr-meal') || {}).value;
+ const meal = ['s', 'o', 'k'].includes(mealVal) ? mealVal : 'o';
+ const taste = (document.getElementById('cr-taste') || {}).value === 'sweet' ? 'sweet' : 'savory';
+ const min = Math.max(1, Math.min(240, Math.round(Number((document.getElementById('cr-min') || {}).value) || 15)));
+ const note = String((document.getElementById('cr-note') || {}).value || '').trim().slice(0, 300);
+ const kcalRaw = parseDecimalAmount((document.getElementById('cr-kcal') || {}).value);
+ const bRaw = parseDecimalAmount((document.getElementById('cr-b') || {}).value);
+ const tRaw = parseDecimalAmount((document.getElementById('cr-t') || {}).value);
+ const wRaw = parseDecimalAmount((document.getElementById('cr-w') || {}).value);
+ const ingRaw = String((document.getElementById('cr-ing') || {}).value || '');
+ const stepsRaw = String((document.getElementById('cr-steps') || {}).value || '');
+ const ing = ingRaw.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+ const m = line.match(/^(.+?)(?:\s*[:\-–—]\s*|\s+)(\d+(?:[.,]\d+)?)\s*(?:g|gr|gram(?:ów)?|ml)?$/i);
+ if (!m) return null;
+ const iname = m[1].trim().slice(0, 80);
+ const g = Math.max(1, Math.round(parseDecimalAmount(m[2]) || 0));
+ return (iname && g > 0) ? { name: iname, g, unit: `${g} g` } : null;
+ }).filter(Boolean).slice(0, 30);
+ const steps = stepsRaw.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20);
+ const scaleNow = state.kcal === 2200 ? (KCAL_MULT[meal] || 1) : 1;
+ const manualMacros = (Number.isFinite(kcalRaw) && kcalRaw > 0)
+ ? {
+ kcal: Math.round(kcalRaw / scaleNow),
+ b: Number.isFinite(bRaw) && bRaw >= 0 ? Math.round((bRaw / scaleNow) * 10) / 10 : 0,
+ t: Number.isFinite(tRaw) && tRaw >= 0 ? Math.round((tRaw / scaleNow) * 10) / 10 : 0,
+ w: Number.isFinite(wRaw) && wRaw >= 0 ? Math.round((wRaw / scaleNow) * 10) / 10 : 0
+ }
+ : null;
+ if (!manualMacros && !ing.length) {
+ showToast('Podaj kcal albo przynajmniej jeden składnik (Nazwa: gramy)');
+ return;
+ }
+ const created = sanitizeCustomRecipe({
+ id: nextCustomRecipeId(),
+ meal, taste, min, name, note, ing, steps, manualMacros, isCustom: true
+ });
+ if (!created) {
+ showToast('Nie udało się zapisać przepisu');
+ return;
+ }
+ state.customRecipes.push(created);
+ syncCustomRecipesIntoRegistry();
+ saveV13Extras();
+ state.showCustomModal = false;
+ render();
+ showToast(`Dodano własny przepis: ${created.name}`);
+ return;
+ }
+
+ if (action === 'delete-custom-recipe') {
+ const id = Number(btn.dataset.id);
+ const idx = (state.customRecipes || []).findIndex(r => r && r.id === id);
+ if (idx < 0) return;
+ const removed = state.customRecipes[idx];
+ const prevDays = state.days.map(d => ({ s: d.s, o: d.o, k: d.k }));
+ const wasFav = state.favs.has(id);
+ const wasHidden = state.hidden.has(id);
+ const prevMeta = state.recipeMeta[id] ? { ...state.recipeMeta[id], tags: [...(state.recipeMeta[id].tags || [])] } : null;
+ state.customRecipes.splice(idx, 1);
+ state.days.forEach(d => { ['s', 'o', 'k'].forEach(m => { if (d[m] === id) d[m] = null; }); });
+ state.favs.delete(id);
+ state.hidden.delete(id);
+ delete state.recipeMeta[id];
+ syncCustomRecipesIntoRegistry();
+ saveState();
+ saveV13Extras();
+ render();
+ showToast(`Usunięto „${removed.name}”`, {
+ actionLabel: 'Cofnij',
+ duration: 6000,
+ onAction: () => {
+ state.customRecipes.push(removed);
+ state.days = prevDays;
+ if (wasFav) state.favs.add(id);
+ if (wasHidden) state.hidden.add(id);
+ if (prevMeta) state.recipeMeta[id] = prevMeta;
+ syncCustomRecipesIntoRegistry();
+ saveState();
+ saveV13Extras();
+ render();
+ }
+ });
+ return;
+ }
+
+ if (action === 'rate-recipe') {
+ const id = Number(btn.dataset.id);
+ const rating = Math.max(1, Math.min(5, Math.round(Number(btn.dataset.rating) || 0)));
+ if (!BY_ID.has(id)) return;
+ const cur = getRecipeMeta(id);
+ const nextRating = cur.rating === rating ? 0 : rating;
+ if (nextRating === 0 && !cur.tags.length && !cur.note.trim()) delete state.recipeMeta[id];
+ else state.recipeMeta[id] = { rating: nextRating, tags: [...cur.tags], note: cur.note };
+ saveV13Extras();
+ renderMain();
+ return;
+ }
+
+ if (action === 'toggle-recipe-tag') {
+ const id = Number(btn.dataset.id);
+ const tag = btn.dataset.tag;
+ if (!BY_ID.has(id) || !QUICK_TAGS.includes(tag)) return;
+ const cur = getRecipeMeta(id);
+ const has = cur.tags.includes(tag);
+ const nextTags = has ? cur.tags.filter(t => t !== tag) : [...cur.tags, tag];
+ if (cur.rating === 0 && !nextTags.length && !cur.note.trim()) delete state.recipeMeta[id];
+ else state.recipeMeta[id] = { rating: cur.rating, tags: nextTags, note: cur.note };
+ saveV13Extras();
+ renderMain();
+ return;
+ }
+
+ if (action === 'toggle-recipe-note') {
+ const id = Number(btn.dataset.id);
+ if (!BY_ID.has(id)) return;
+ state.openNoteId = state.openNoteId === id ? null : id;
+ renderMain();
+ if (state.openNoteId === id) {
+ setTimeout(() => {
+ const el = document.querySelector(`[data-recipe-note="${id}"]`);
+ if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {} }
+ }, 20);
+ }
+ return;
+ }
+
+ if (action === 'share-recipe') {
+ const id = Number(btn.dataset.id);
+ const rec = BY_ID.get(id);
+ if (rec) shareRecipe(rec);
+ return;
+ }
+
+ if (action === 'meal-prep-next-day') {
+ const meal = btn.dataset.meal;
+ const id = Number(btn.dataset.id);
+ const nextDay = state.activeDay + 1;
+ if (!['s', 'o', 'k'].includes(meal) || !BY_ID.has(id) || nextDay > 2) return;
+ const prevVal = state.days[nextDay][meal];
+ state.days[nextDay][meal] = id;
+ saveState();
+ render();
+ const nextLbl = relativeDayLabel(nextDay).toLowerCase();
+ showToast(`Skopiowano ${MEAL_LABEL[meal].toLowerCase()} na ${nextLbl}`, {
+ actionLabel: 'Cofnij',
+ duration: 6000,
+ onAction: () => {
+ state.days[nextDay][meal] = prevVal;
+ saveState();
+ render();
+ }
+ });
+ return;
+ }
+
+ if (action === 'smart-cook-now') {
+ const id = Number(btn.dataset.id);
+ if (!BY_ID.has(id)) return;
+ state.cookingId = id;
+ renderCookingBar();
+ renderMain();
+ requestWakeLockIfNeeded();
  return;
  }
 
@@ -5103,6 +5891,12 @@ const SWAP_GROUPS = {
  return;
  }
 
+ if (action === 'toggle-high-protein') {
+ state.highProteinOnly = !state.highProteinOnly;
+ renderMain();
+ return;
+ }
+
  if (action === 'quick-search') {
  const q = btn.dataset.q || '';
  state.search = state.search.toLowerCase() === q.toLowerCase() ? '' : q;
@@ -5172,10 +5966,19 @@ const SWAP_GROUPS = {
  }
 
  if (action === 'clear-bought') {
+ const prevBought = Array.from(state.bought);
  state.bought.clear();
  saveState();
  renderMain();
- showToast('Odznaczono kupione produkty');
+ showToast('Odznaczono kupione produkty', {
+ actionLabel: 'Cofnij',
+ onAction: () => {
+ state.bought = new Set(prevBought);
+ saveState();
+ renderMain();
+ showToast('Przywrócono zaznaczone produkty');
+ }
+ });
  return;
  }
 
@@ -5554,7 +6357,7 @@ const SWAP_GROUPS = {
  document.addEventListener('click', (e) => {
  const btn = e.target.closest('[data-action]');
  if (!btn) return;
- handleActionClick(btn);
+ handleActionClick(btn, e);
  });
 
  document.addEventListener('input', (e) => {
@@ -5595,6 +6398,17 @@ const SWAP_GROUPS = {
  it.grams = Number.isFinite(v) && v > 0 ? v : 0;
  it.gEdited = true;
  }
+ return;
+ }
+
+ if (target.dataset && target.dataset.recipeNote !== undefined) {
+ const id = Number(target.dataset.recipeNote);
+ if (!BY_ID.has(id)) return;
+ const cur = getRecipeMeta(id);
+ const note = String(target.value || '').slice(0, 400);
+ if (cur.rating === 0 && !cur.tags.length && !note.trim()) delete state.recipeMeta[id];
+ else state.recipeMeta[id] = { rating: cur.rating, tags: [...cur.tags], note };
+ saveV13Extras();
  return;
  }
 
@@ -5675,20 +6489,49 @@ const SWAP_GROUPS = {
  if (incPostepy && typeof PostepyApp !== 'undefined' && typeof PostepyApp.loadData === 'function') {
   PostepyApp.loadData(incPostepy);
  }
+ const incV13 = (parsed && parsed.v13 && typeof parsed.v13 === 'object') ? parsed.v13 : null;
+ if (incV13) {
+  if (incV13.theme === 'light' || incV13.theme === 'dark') applyTheme(incV13.theme);
+  if (typeof incV13.onboardingDone === 'boolean') {
+   state.onboardingDone = incV13.onboardingDone;
+   if (incV13.onboardingDone) state.showOnboarding = false;
+  }
+  if (incV13.sortMode === 'rating' || incV13.sortMode === 'default') state.sortMode = incV13.sortMode;
+  if (incV13.recipeMeta && typeof incV13.recipeMeta === 'object') {
+   state.recipeMeta = sanitizeRecipeMeta(incV13.recipeMeta);
+  }
+  if (Array.isArray(incV13.customRecipes)) {
+   state.customRecipes = incV13.customRecipes.map(sanitizeCustomRecipe).filter(Boolean);
+   syncCustomRecipesIntoRegistry();
+  }
+  saveV13Extras();
+ }
+ if (typeof parsed?.state?.separateHomeShop === 'boolean') {
+  state.separateHomeShop = parsed.state.separateHomeShop;
+ }
  if (parsed && parsed.exportedAt) markBackupDone(parsed.exportedAt);
  else markBackupDone();
  };
  if (parsed && typeof parsed.code === 'string' && applyBackupCode(parsed.code, { silent: true })) {
  restoreExtras();
+ if (parsed.state && Array.isArray(parsed.state.favs)) {
+ state.favs = new Set(parsed.state.favs.map(Number).filter(n => BY_ID.has(n)));
+ }
+ if (parsed.state && Array.isArray(parsed.state.hidden)) {
+ state.hidden = new Set(parsed.state.hidden.map(Number).filter(n => BY_ID.has(n)));
+ }
+ saveState();
  render();
  showToast('Wczytano pełną kopię z pliku .json');
  return;
  }
  if (parsed && parsed.state && typeof parsed.state === 'object') {
  const st = parsed.state;
+ restoreExtras();
  state.kcal = st.kcal === 2200 ? 2200 : 1600;
  state.portions = st.portions === 'shared' ? 'shared' : (Number(st.portions) === 2 ? 2 : 1);
  if (['all', 'sweet', 'savory'].includes(st.filter)) state.filter = st.filter;
+ if (typeof st.separateHomeShop === 'boolean') state.separateHomeShop = st.separateHomeShop;
  if (Array.isArray(st.days) && st.days.length) {
  state.days = [0, 1, 2].map(i => sanitizeDayObj(st.days[i]));
  }
@@ -5714,7 +6557,6 @@ const SWAP_GROUPS = {
  }
  invalidateHomeShopCount();
  state.homeShopBought = new Set(Array.isArray(st.homeShopBought) ? st.homeShopBought : []);
- restoreExtras();
  saveState();
  saveSwaps();
  saveHomeShop();
@@ -5763,7 +6605,7 @@ const SWAP_GROUPS = {
  }, { passive: true });
  }
 
- function init() { setupIosPwaMeta(); registerServiceWorker(); requestPersistentStorage(); loadState(); ['jadlospis_stan', 'jadlospis_zamienniki', 'jadlospis_lista_dom', 'jadlospis_lista_dom_kupione'].forEach(clearLegacyCookies);
+ function init() { setupIosPwaMeta(); registerServiceWorker(); requestPersistentStorage(); loadV13Extras(); loadState(); ['jadlospis_stan', 'jadlospis_zamienniki', 'jadlospis_lista_dom', 'jadlospis_lista_dom_kupione'].forEach(clearLegacyCookies);
  loadSwaps();
  loadHomeShop();
  loadHomeShopBought();
@@ -5777,7 +6619,7 @@ const SWAP_GROUPS = {
 
 const PostepyApp = (() => {
   const STORAGE_KEY = 'jadlospis_postepy_v1';
-  const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 116;
+  const TOTAL_RECIPES = typeof RECIPES !== 'undefined' && Array.isArray(RECIPES) ? RECIPES.length : 117;
   const AVG_TAKEOUT_SAVING_PLN = 24;
   const TOP_EMPTY = '<li class="pr-muted">Odhaczaj posiłki w jadłospisie, aby zbudować ranking.</li>';
 
@@ -5785,6 +6627,8 @@ const PostepyApp = (() => {
     settings: { startWeight: null, goalWeight: null, targetKcal: 1600, customKcal: false, targetProtein: null },
     weights: [],
     days: {},
+    recentManual: [],
+    frozenDays: [],
     range: 14
   };
   // Stan widoku (nie jest zapisywany): wybrany dzień i miesiąc w kalendarzu
@@ -5799,6 +6643,79 @@ const PostepyApp = (() => {
   const targetKcal = () => Number(stateP.settings.targetKcal) || 1600;
   const targetProtein = () => { const v = Number(stateP.settings.targetProtein); return v > 0 ? Math.round(v) : 0; };
   const toast = (msg, opts) => { if (typeof showToast === 'function') showToast(msg, opts); };
+  function sanitizeRecentManual(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of arr) {
+      if (!item || typeof item !== 'object') continue;
+      const kcal = Math.round(Number(item.kcal) || 0);
+      if (!(kcal > 0 && kcal <= 5000)) continue;
+      const name = String(item.name || '').trim().slice(0, 60) || 'Wpis ręczny';
+      const sig = `${name.toLowerCase()}|${kcal}`;
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      const r1 = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 10) / 10 : 0; };
+      out.push({ name, kcal, p: r1(item.p), f: r1(item.f), c: r1(item.c) });
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+  function sanitizeFrozenDays(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    arr.forEach(d => {
+      const s = String(d || '');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) seen.add(s);
+    });
+    return Array.from(seen).sort();
+  }
+  function isFrozen(iso) {
+    return Array.isArray(stateP.frozenDays) && stateP.frozenDays.includes(iso);
+  }
+  function canFreeze(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) || iso > todayISO()) return false;
+    return !(stateP.frozenDays || []).some(d => d !== iso && Math.abs(daysBetween(d, iso)) <= 6);
+  }
+  function toggleFreeze(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) || iso > todayISO()) return false;
+    const list = sanitizeFrozenDays(stateP.frozenDays);
+    if (list.includes(iso)) {
+      stateP.frozenDays = list.filter(d => d !== iso);
+      save();
+      toast('Usunięto dzień wolny');
+      return false;
+    }
+    if (!canFreeze(iso)) {
+      toast('Dzień wolny można ustawić maksymalnie 1× na 7 dni');
+      return false;
+    }
+    list.push(iso);
+    stateP.frozenDays = list.sort();
+    save();
+    toast('❄️ Dzień wolny — passa zamrożona');
+    return true;
+  }
+  function setProteinGoal(val) {
+    const n = Number(val);
+    stateP.settings.targetProtein = (Number.isFinite(n) && n >= 20 && n <= 400) ? Math.round(n) : null;
+    persist();
+    if ($('tab-postepy')) render();
+    if (typeof renderHeader === 'function') renderHeader();
+  }
+  function getTodaySnapshot() {
+    const today = todayISO();
+    const entry = stateP.days[today];
+    const planned = plannedTodayRecipes();
+    return {
+      eatenKcal: entry ? Number(entry.kcal) || 0 : 0,
+      targetKcal: targetKcal(),
+      eatenP: entry ? Number(entry.p) || 0 : 0,
+      targetP: targetProtein(),
+      pendingPlan: pendingTodayCount(),
+      plannedTotal: planned.length
+    };
+  }
   function getData() {
     try { return JSON.parse(JSON.stringify(stateP)); } catch (_) { return stateP; }
   }
@@ -5808,6 +6725,8 @@ const PostepyApp = (() => {
       settings: { startWeight: null, goalWeight: null, targetKcal: 1600, customKcal: false, targetProtein: null, ...(raw.settings || {}) },
       weights: Array.isArray(raw.weights) ? raw.weights : [],
       days: raw.days && typeof raw.days === 'object' ? raw.days : {},
+      recentManual: sanitizeRecentManual(raw.recentManual),
+      frozenDays: sanitizeFrozenDays(raw.frozenDays),
       range: Number(raw.range) >= 0 ? Number(raw.range) : 14
     };
     resetUi();
@@ -5829,6 +6748,8 @@ const PostepyApp = (() => {
         stateP = { ...stateP, ...saved, settings: { ...stateP.settings, ...(saved.settings || {}) } };
         if (!Array.isArray(stateP.weights)) stateP.weights = [];
         if (!stateP.days || typeof stateP.days !== 'object') stateP.days = {};
+        stateP.recentManual = sanitizeRecentManual(stateP.recentManual);
+        stateP.frozenDays = sanitizeFrozenDays(stateP.frozenDays);
       }
     } catch (e) { console.error('Błąd odczytu postępów:', e); }
     resetUi();
@@ -5841,6 +6762,7 @@ const PostepyApp = (() => {
   function save() {
     persist();
     render();
+    if (typeof renderHeader === 'function') renderHeader();
   }
 
   // Pierwsze uruchomienie: cel kcal z trybu wybranego w nagłówku aplikacji
@@ -5888,7 +6810,9 @@ const PostepyApp = (() => {
   function pushMeal(meal, iso) {
     if (!stateP.days[iso]) stateP.days[iso] = { kcal: 0, p: 0, f: 0, c: 0, meals: [] };
     const day = stateP.days[iso];
+    const uid = `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const entry = {
+      uid,
       id: meal.id != null ? meal.id : meal.name,
       name: meal.name,
       prepMin: Number(meal.prepMin || 20),
@@ -5904,12 +6828,31 @@ const PostepyApp = (() => {
     day.f += entry.f;
     day.c += entry.c;
     day.meals.push(entry);
+    return { iso, uid };
   }
 
   // Posiłek zjedziony teraz -> zawsze wpada do dzisiejszej daty urządzenia
   function logMeal(meal) {
-    pushMeal(meal, todayISO());
+    const ref = pushMeal(meal, todayISO());
     save();
+    return ref;
+  }
+
+  function removeMealByRef(ref) {
+    if (!ref || !ref.iso || !ref.uid) return false;
+    const day = stateP.days[ref.iso];
+    if (!day || !Array.isArray(day.meals)) return false;
+    const idx = day.meals.findIndex(m => m && m.uid === ref.uid);
+    if (idx < 0) return false;
+    const removed = day.meals.splice(idx, 1)[0];
+    const mm = mealMacros(removed);
+    day.kcal = Math.max(0, day.kcal - mm.kcal);
+    day.p = Math.max(0, day.p - mm.p);
+    day.f = Math.max(0, day.f - mm.f);
+    day.c = Math.max(0, day.c - mm.c);
+    if (!day.meals.length) delete stateP.days[ref.iso];
+    save();
+    return true;
   }
 
   function plannedTodayRecipes() {
@@ -5967,6 +6910,18 @@ const PostepyApp = (() => {
       }
     });
   }
+  function rememberRecentManual(item) {
+    stateP.recentManual = sanitizeRecentManual([item, ...(stateP.recentManual || [])]);
+  }
+  function addRecentManual(idx) {
+    const item = (stateP.recentManual || [])[Number(idx)];
+    if (!item) return;
+    pushMeal({ id: `manual:${Date.now()}`, name: item.name, kcal: item.kcal, p: item.p, f: item.f, c: item.c, prepMin: 99, manual: true }, ui.sel);
+    rememberRecentManual(item);
+    save();
+    const macroTxt = (item.p || item.f || item.c) ? ` (B:${item.p} T:${item.f} W:${item.c})` : '';
+    toast(`Dodano ${item.name}: ${item.kcal} kcal${macroTxt}`);
+  }
   function addManual() {
     const nameEl = $('pr-manual-name');
     const kcalEl = $('pr-manual-kcal');
@@ -5982,6 +6937,12 @@ const PostepyApp = (() => {
     const p = numOpt(pEl), f = numOpt(fEl), c = numOpt(cEl);
     const name = (nameEl ? nameEl.value : '').trim().slice(0, 60) || 'Wpis ręczny';
     pushMeal({ id: `manual:${Date.now()}`, name, kcal, p, f, c, prepMin: 99, manual: true }, ui.sel);
+    rememberRecentManual({ name, kcal, p, f, c });
+    if (nameEl) nameEl.value = '';
+    if (kcalEl) kcalEl.value = '';
+    if (pEl) pEl.value = '';
+    if (fEl) fEl.value = '';
+    if (cEl) cEl.value = '';
     save();
     const macroTxt = (p || f || c) ? ` (B:${p} T:${f} W:${c})` : '';
     toast(`Dodano ${kcal} kcal${macroTxt} do dnia ${fmtShort(ui.sel)}`);
@@ -6075,12 +7036,12 @@ const PostepyApp = (() => {
   function setRange(days, btn) {
     stateP.range = days;
     persist();
-    document.querySelectorAll('.pr-pill').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.pr-pill[data-range]').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
     renderWeightChart();
   }
 
-  // Passa: kolejne dni w zakresie ±10% celu (liczone po lokalnej dacie)
+  // Passa: kolejne dni w zakresie -50% / +10% celu (liczone po lokalnej dacie; dzień wolny ❄️ chroni passę)
   function calcStreak() {
     const target = targetKcal();
     const today = todayISO();
@@ -6088,8 +7049,10 @@ const PostepyApp = (() => {
     let iso = today;
     for (let i = 0; i < 3650; i++) {
       const entry = stateP.days[iso];
-      if (entry && entry.kcal >= target * 0.9 && entry.kcal <= target * 1.1) {
+      if (entry && entry.kcal >= target * 0.5 && entry.kcal <= target * 1.1) {
         streak++;
+      } else if (isFrozen(iso)) {
+        // dzień wolny chroni passę bez zawyżania licznika dni w celu
       } else if (!(iso === today && (!entry || entry.kcal === 0))) {
         break; // dzisiejszy pusty dzień jeszcze nie przerywa passy
       }
@@ -6148,7 +7111,7 @@ const PostepyApp = (() => {
   function renderWeightChart() {
     const canvas = $('pr-weight-canvas');
     if (!canvas) return;
-    document.querySelectorAll('.pr-pill').forEach(b => b.classList.toggle('active', Number(b.dataset.range) === stateP.range));
+    document.querySelectorAll('.pr-pill[data-range]').forEach(b => b.classList.toggle('active', Number(b.dataset.range) === stateP.range));
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     const W = rect.width || 340;
@@ -6252,13 +7215,17 @@ const PostepyApp = (() => {
     for (let day = 1; day <= daysInMonth; day++) {
       const iso = `${vy}-${String(vm).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const entry = stateP.days[iso];
+      const frozen = isFrozen(iso);
       let cls = 'hm-empty';
-      if (entry && entry.kcal > 0) {
-        cls = (entry.kcal >= target * 0.9 && entry.kcal <= target * 1.1) ? 'hm-ok' : 'hm-warn';
+      if (frozen) {
+        cls = 'hm-frozen';
+      } else if (entry && entry.kcal > 0) {
+        cls = (entry.kcal >= target * 0.5 && entry.kcal <= target * 1.1) ? 'hm-ok' : 'hm-warn';
       }
       const future = iso > today;
       const classes = ['hm-cell', cls, iso === today ? 'hm-today' : '', iso === ui.sel ? 'hm-sel' : '', future ? 'hm-future' : ''].filter(Boolean).join(' ');
-      html += `<button type="button" class="${classes}" ${future ? 'disabled' : ''} aria-label="${esc(fmtLong(iso))}" onclick="PostepyApp.selectDay('${iso}')">${day}</button>`;
+      const titleAttr = frozen ? ' title="Dzień wolny (passa zamrożona)"' : '';
+      html += `<button type="button" class="${classes}" ${future ? 'disabled' : ''}${titleAttr} aria-label="${esc(fmtLong(iso))}${frozen ? ' (dzień wolny)' : ''}" onclick="PostepyApp.selectDay('${iso}')">${frozen ? '❄️' : day}</button>`;
     }
     grid.innerHTML = html;
   }
@@ -6311,13 +7278,31 @@ const PostepyApp = (() => {
       ? `<div class="pr-plan-row"><span>⚖️ Waga: <strong>${w.kg.toFixed(1)} kg</strong></span><button type="button" class="pr-x" aria-label="Usuń pomiar" onclick="PostepyApp.removeWeight('${iso}')">✕</button></div>`
       : '';
 
+    const prevNameEl = $('pr-manual-name');
+    const keepDraft = slot.dataset.draftIso === iso && prevNameEl;
+    const draft = keepDraft ? {
+      name: prevNameEl.value,
+      kcal: ($('pr-manual-kcal') || {}).value || '',
+      p: ($('pr-manual-p') || {}).value || '',
+      f: ($('pr-manual-f') || {}).value || '',
+      c: ($('pr-manual-c') || {}).value || ''
+    } : { name: '', kcal: '', p: '', f: '', c: '' };
+    slot.dataset.draftIso = iso;
+    const recentHtml = (stateP.recentManual && stateP.recentManual.length)
+      ? `<div class="pr-recent-wrap"><span class="pr-recent-label">Ostatnie ręczne (+1 klik):</span><div class="pr-recent-list">${stateP.recentManual.map((it, idx) => `<button type="button" class="pr-recent-chip" onclick="PostepyApp.addRecentManual(${idx})">+ ${esc(it.name)} · ${it.kcal} kcal${it.p ? ` · B:${it.p}` : ''}</button>`).join('')}</div></div>`
+      : '';
+    const frozen = isFrozen(iso);
+    const freezeAllowed = canFreeze(iso);
     slot.innerHTML = `
       <div class="pr-day-head">
         <div>
           <strong class="pr-day-title">${esc(fmtLong(iso))}</strong>
           ${isToday ? '<span class="pr-today-tag">dziś</span>' : ''}
         </div>
-        <span class="pr-muted">${eaten} / ${target} kcal</span>
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="pr-freeze-btn ${frozen ? 'active' : ''}" ${(!frozen && !freezeAllowed) ? 'disabled title="Dzień wolny można użyć max 1× na 7 dni"' : 'title="Zamraża passę na ten dzień bez wpływu na średnią (max 1× na 7 dni)"'} onclick="PostepyApp.toggleFreeze('${iso}')">${frozen ? '❄️ Dzień wolny' : '❄️ Zamroź passę'}</button>
+          <span class="pr-muted">${eaten} / ${target} kcal</span>
+        </div>
       </div>
       <div class="pr-day-bar"><div class="${over ? 'over' : ''}" style="width:${pct}%"></div></div>
       ${isToday && (!entry || !entry.meals.length) && new Date().getHours() >= 18 ? `
@@ -6340,8 +7325,16 @@ const PostepyApp = (() => {
         <input type="number" id="pr-manual-f" inputmode="decimal" placeholder="T (g)" min="0" max="1000" step="0.1" aria-label="Tłuszcze w gramach (opcjonalnie)">
         <input type="number" id="pr-manual-c" inputmode="decimal" placeholder="W (g)" min="0" max="1000" step="0.1" aria-label="Węglowodany w gramach (opcjonalnie)">
       </div>
+      ${recentHtml}
       <p class="pr-muted pr-day-hint">Wybierz dzień w kalendarzu, aby podejrzeć go lub poprawić. Waga z pola u góry zapisze się na ten dzień.</p>
     `;
+    if (keepDraft) {
+      if ($('pr-manual-name')) $('pr-manual-name').value = draft.name;
+      if ($('pr-manual-kcal')) $('pr-manual-kcal').value = draft.kcal;
+      if ($('pr-manual-p')) $('pr-manual-p').value = draft.p;
+      if ($('pr-manual-f')) $('pr-manual-f').value = draft.f;
+      if ($('pr-manual-c')) $('pr-manual-c').value = draft.c;
+    }
   }
 
   function renderSummary() {
@@ -6362,6 +7355,12 @@ const PostepyApp = (() => {
     const avgC = activeDays ? Math.round(sumC / activeDays) : 0;
 
     $('pr-avg-kcal').textContent = `${avgKcal} kcal`;
+    const avgMetaEl = $('pr-avg-meta');
+    if (avgMetaEl) {
+      avgMetaEl.textContent = activeDays
+        ? `z ${activeDays} ${plPlural(activeDays, 'zapisanego dnia', 'zapisanych dni', 'zapisanych dni')} · śr. B: ${avgP} g`
+        : 'Brak wpisów w ostatnich 7 dniach';
+    }
     $('pr-target-kcal').textContent = `${targetKcal()} kcal`;
     $('pr-m-p').textContent = `🥩 Białko: ${avgP}g`;
     $('pr-m-f').textContent = `🥑 Tłuszcze: ${avgF}g`;
@@ -6405,8 +7404,9 @@ const PostepyApp = (() => {
     });
 
     const tested = uniqueRecipes.size;
-    recipesCountEl.textContent = `${tested} / ${TOTAL_RECIPES}`;
-    $('pr-recipes-bar').style.width = `${Math.min(100, Math.round((tested / TOTAL_RECIPES) * 100))}%`;
+    const totalNow = (typeof RECIPES !== 'undefined' && Array.isArray(RECIPES)) ? RECIPES.length : TOTAL_RECIPES;
+    recipesCountEl.textContent = `${tested} / ${totalNow}`;
+    $('pr-recipes-bar').style.width = `${Math.min(100, Math.round((tested / (totalNow || 1)) * 100))}%`;
     $('pr-zw-count').textContent = `${pantryMeals} dań`;
     $('pr-zw-saved').textContent = `~${pantryMeals * AVG_TAKEOUT_SAVING_PLN} zł oszczędności`;
 
@@ -6496,6 +7496,8 @@ const PostepyApp = (() => {
             settings: { startWeight: null, goalWeight: null, targetKcal: 1600, customKcal: false, targetProtein: null, ...parsed.settings },
             weights: Array.isArray(parsed.weights) ? parsed.weights : [],
             days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
+            recentManual: sanitizeRecentManual(parsed.recentManual),
+            frozenDays: sanitizeFrozenDays(parsed.frozenDays),
             range: Number(parsed.range) >= 0 ? Number(parsed.range) : 14
           };
           resetUi();
@@ -6525,8 +7527,9 @@ const PostepyApp = (() => {
   window.addEventListener('resize', renderWeightChart);
   return {
     render, addWeight, removeWeight, toggleSettings, saveSettings, pickPresetKcal, setRange,
-    logMeal, logTodayPlan, pendingTodayCount, addManual, removeMeal,
+    logMeal, removeMealByRef, logTodayPlan, pendingTodayCount, addManual, addRecentManual, removeMeal,
     selectDay, shiftMonth, checkNewDay, syncTargetKcal, adoptKcalIfNew,
+    toggleFreeze, isFrozen, canFreeze, getTodaySnapshot, setProteinGoal,
     getData, loadData,
     exportSummaryCard, exportJSON, importJSON
   };

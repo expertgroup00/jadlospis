@@ -1,5 +1,5 @@
-// Zmień numer wersji (v6, v7...) przy większych zmianach, stary cache zostanie usunięty.
-const CACHE_NAME = 'jadlospis-offline-v11';
+// Zmień numer wersji (v14, v15...) przy większych zmianach, stary cache zostanie usunięty.
+const CACHE_NAME = 'jadlospis-offline-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const ASSETS = [
   './icon-180.png',
   './icon-512.png'
 ];
-const CORE = /\/(index\.html|style\.css|recipes\.js|app\.js)?$/;
+const CORE = /\/(index\.html|style\.css|recipes\.js|app\.js|manifest\.json|zxing\.min\.js)?$/;
 
 // Jeden klucz cache na plik (bez ?query), żeby nie powstawały duplikaty wpisów
 function keyFor(url) {
