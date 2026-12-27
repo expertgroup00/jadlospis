@@ -496,10 +496,24 @@
 .pr-top-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .pr-top-list li { background: #020617; border: 1px solid #1e293b; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; color: #e2e8f0; display: flex; justify-content: space-between; gap: 0.5rem; }
 .pr-top-list li strong { color: #fbbf24; flex-shrink: 0; }
+.pr-badges-counter { font-size: 0.72rem; font-weight: 700; color: #fbbf24; margin-left: 0.35rem; }
 .pr-badges-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
-.pr-badge-item { padding: 0.65rem; border-radius: 0.75rem; background: #020617; border: 1px solid #1e293b; font-size: 0.75rem; color: #94a3b8; opacity: 0.5; }
-.pr-badge-item.unlocked { opacity: 1; background: rgba(220, 38, 38, 0.14); border-color: rgba(248, 113, 113, 0.45); color: #e2e8f0; }
-.pr-badge-item strong { display: block; margin-bottom: 0.15rem; color: #ffffff; }
+.pr-badge-item { padding: 0.65rem; border-radius: 0.75rem; background: #020617; border: 1px solid #1e293b; font-size: 0.72rem; color: #94a3b8; opacity: 0.72; display: flex; flex-direction: column; gap: 0.28rem; }
+.pr-badge-item.unlocked { opacity: 1; background: rgba(16, 185, 129, 0.12); border-color: rgba(52, 211, 153, 0.45); color: #e2e8f0; }
+.pr-badge-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.35rem; }
+.pr-badge-item strong { display: block; color: #ffffff; font-size: 0.74rem; line-height: 1.25; }
+.pr-badge-frac { font-size: 0.66rem; font-weight: 700; color: #cbd5e1; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.pr-badge-item.unlocked .pr-badge-frac { color: #6ee7b7; }
+.pr-badge-desc { line-height: 1.25; }
+.pr-badge-bar { width: 100%; height: 4px; border-radius: 999px; background: #1e293b; overflow: hidden; margin-top: 0.15rem; }
+.pr-badge-bar > div { height: 100%; border-radius: 999px; background: #f59e0b; transition: width 0.3s ease; }
+.pr-badge-item.unlocked .pr-badge-bar > div { background: #10b981; }
+html[data-theme="light"] .pr-badge-item { background: #f8fafc; border-color: #cbd5e1; color: #475569; }
+html[data-theme="light"] .pr-badge-item strong { color: #0f172a; }
+html[data-theme="light"] .pr-badge-item.unlocked { background: #ecfdf5; border-color: #10b981; color: #065f46; }
+html[data-theme="light"] .pr-badge-item.unlocked .pr-badge-frac { color: #047857; }
+html[data-theme="light"] .pr-badge-bar { background: #e2e8f0; }
+html[data-theme="light"] .pr-badges-counter { color: #b45309; }
 
 /* === POSTĘPY: data, kalendarz miesiąca, szczegóły dnia === */
 .pr-today-date { margin: 0.15rem 0 0; font-size: 0.8rem; color: #94a3b8; font-weight: 600; }

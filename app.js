@@ -491,6 +491,11 @@ const SWAP_GROUPS = {
  let silentKeepAliveNode = null;
  let audioCtxFallback = null;
  let synthInstance = null;
+ let iosAudioUnlocked = false;
+ let wavUrlsCache = null;
+ let htmlAudioTick = null;
+ let htmlAudioChord = null;
+ let htmlAudioSilent = null;
  let _cachedHomeKeys = null;
  let _cachedHomeShopCount = null;
  let wakeLockSentinel = null;
@@ -1642,8 +1647,201 @@ const SWAP_GROUPS = {
  }
  }
 
- function playTickSound(pitch = 440, isStop = false, progress = 0) {
- if (!state.roll.sound && !state.timer.done) return;
+ function setIosPlaybackAudioSession() {
+ try {
+ if (navigator && navigator.audioSession && navigator.audioSession.type !== 'playback') {
+ navigator.audioSession.type = 'playback';
+ }
+ } catch (_) {}
+ }
+
+ function buildWavDataUri(tones, durationSec, sampleRate = 22050) {
+ const numSamples = Math.max(1, Math.floor(durationSec * sampleRate));
+ const buf = new ArrayBuffer(44 + numSamples * 2);
+ const view = new DataView(buf);
+ const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+ writeStr(0, 'RIFF');
+ view.setUint32(4, 36 + numSamples * 2, true);
+ writeStr(8, 'WAVE');
+ writeStr(12, 'fmt ');
+ view.setUint32(16, 16, true);
+ view.setUint16(20, 1, true);
+ view.setUint16(22, 1, true);
+ view.setUint32(24, sampleRate, true);
+ view.setUint32(28, sampleRate * 2, true);
+ view.setUint16(32, 2, true);
+ view.setUint16(34, 16, true);
+ writeStr(36, 'data');
+ view.setUint32(40, numSamples * 2, true);
+ for (let i = 0; i < numSamples; i++) {
+ const t = i / sampleRate;
+ let sample = 0;
+ for (let j = 0; j < tones.length; j++) {
+ const tn = tones[j];
+ if (t < tn.start || t > tn.start + tn.dur) continue;
+ const lt = t - tn.start;
+ const atk = Math.min(1, lt / 0.006);
+ const rel = Math.max(0, 1 - lt / tn.dur);
+ const env = atk * rel * rel;
+ sample += Math.sin(2 * Math.PI * tn.freq * lt) * env * tn.amp;
+ }
+ const clamped = Math.max(-1, Math.min(1, sample));
+ view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+ }
+ const bytes = new Uint8Array(buf);
+ let bin = '';
+ const chunk = 8192;
+ for (let i = 0; i < bytes.length; i += chunk) {
+ bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+ }
+ return 'data:audio/wav;base64,' + btoa(bin);
+ }
+
+ function ensureWavAudioElements() {
+ if (typeof Audio === 'undefined') return;
+ try {
+ if (!wavUrlsCache) {
+ wavUrlsCache = {
+ silent: buildWavDataUri([], 0.04, 8000),
+ tick: buildWavDataUri([{ freq: 520, start: 0, dur: 0.055, amp: 0.32 }], 0.07),
+ chord: buildWavDataUri([
+ { freq: 523.25, start: 0.00, dur: 0.42, amp: 0.30 },
+ { freq: 659.25, start: 0.07, dur: 0.42, amp: 0.28 },
+ { freq: 783.99, start: 0.14, dur: 0.46, amp: 0.28 },
+ { freq: 987.77, start: 0.21, dur: 0.48, amp: 0.25 },
+ { freq: 1174.66, start: 0.28, dur: 0.56, amp: 0.26 }
+ ], 0.92)
+ };
+ }
+ if (!htmlAudioSilent) {
+ htmlAudioSilent = new Audio(wavUrlsCache.silent);
+ htmlAudioSilent.setAttribute('playsinline', '');
+ htmlAudioSilent.preload = 'auto';
+ }
+ if (!htmlAudioTick) {
+ htmlAudioTick = new Audio(wavUrlsCache.tick);
+ htmlAudioTick.setAttribute('playsinline', '');
+ htmlAudioTick.preload = 'auto';
+ }
+ if (!htmlAudioChord) {
+ htmlAudioChord = new Audio(wavUrlsCache.chord);
+ htmlAudioChord.setAttribute('playsinline', '');
+ htmlAudioChord.preload = 'auto';
+ }
+ } catch (_) {}
+ }
+
+ function playHtmlWav(kind) {
+ ensureWavAudioElements();
+ const el = kind === 'chord' ? htmlAudioChord : htmlAudioTick;
+ if (!el) return false;
+ try {
+ el.currentTime = 0;
+ const p = el.play();
+ if (p && typeof p.catch === 'function') p.catch(() => {});
+ return true;
+ } catch (_) {
+ return false;
+ }
+ }
+
+ function ensureAudioContextRunning() {
+ try {
+ const AC = window.AudioContext || window.webkitAudioContext;
+ if (!AC) return null;
+ if (!audioCtxFallback) audioCtxFallback = new AC();
+ if (audioCtxFallback.state === 'suspended' || audioCtxFallback.state === 'interrupted') {
+ audioCtxFallback.resume().catch(() => {});
+ }
+ return audioCtxFallback;
+ } catch (_) {
+ return null;
+ }
+ }
+
+ function primeIosAudioOnce(force = false) {
+ if (iosAudioUnlocked && !force) {
+ ensureAudioContextRunning();
+ return;
+ }
+ setIosPlaybackAudioSession();
+ ensureWavAudioElements();
+ const ctx = ensureAudioContextRunning();
+ try {
+ if (ctx && ctx.createBuffer && ctx.createBufferSource) {
+ const buf = ctx.createBuffer(1, 1, 22050);
+ const src = ctx.createBufferSource();
+ src.buffer = buf;
+ src.connect(ctx.destination);
+ src.start(0);
+ }
+ } catch (_) {}
+ try {
+ if (htmlAudioSilent) {
+ htmlAudioSilent.volume = 0.01;
+ const p = htmlAudioSilent.play();
+ if (p && typeof p.catch === 'function') p.catch(() => {});
+ }
+ } catch (_) {}
+ iosAudioUnlocked = true;
+ }
+
+ function scheduleWebAudioTone(ctx, freq, startAt, dur, amp, isStop) {
+ if (!isStop) {
+ const osc = ctx.createOscillator();
+ const over = ctx.createOscillator();
+ const lp = ctx.createBiquadFilter();
+ const gain = ctx.createGain();
+ osc.type = 'triangle';
+ osc.frequency.setValueAtTime(freq * 1.18, startAt);
+ osc.frequency.exponentialRampToValueAtTime(Math.max(140, freq * 0.72), startAt + 0.045);
+ over.type = 'sine';
+ over.frequency.setValueAtTime(freq * 2.02, startAt);
+ over.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.25), startAt + 0.035);
+ lp.type = 'lowpass';
+ lp.frequency.setValueAtTime(2200, startAt);
+ lp.Q.setValueAtTime(1.8, startAt);
+ gain.gain.setValueAtTime(0.0001, startAt);
+ gain.gain.linearRampToValueAtTime(amp, startAt + 0.004);
+ gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+ osc.connect(lp);
+ over.connect(lp);
+ lp.connect(gain);
+ gain.connect(ctx.destination);
+ osc.start(startAt);
+ over.start(startAt);
+ osc.stop(startAt + dur + 0.01);
+ over.stop(startAt + dur + 0.01);
+ } else {
+ const sub = ctx.createOscillator();
+ const main = ctx.createOscillator();
+ const lp = ctx.createBiquadFilter();
+ const gain = ctx.createGain();
+ sub.type = 'sine';
+ sub.frequency.setValueAtTime(freq * 0.5, startAt);
+ sub.frequency.exponentialRampToValueAtTime(Math.max(110, freq * 0.42), startAt + 0.16);
+ main.type = 'triangle';
+ main.frequency.setValueAtTime(freq * 0.94, startAt);
+ main.frequency.exponentialRampToValueAtTime(freq, startAt + 0.045);
+ lp.type = 'lowpass';
+ lp.frequency.setValueAtTime(2500, startAt);
+ gain.gain.setValueAtTime(0.0001, startAt);
+ gain.gain.linearRampToValueAtTime(amp, startAt + 0.008);
+ gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+ sub.connect(lp);
+ main.connect(lp);
+ lp.connect(gain);
+ gain.connect(ctx.destination);
+ sub.start(startAt);
+ main.start(startAt);
+ sub.stop(startAt + dur + 0.02);
+ main.stop(startAt + dur + 0.02);
+ }
+ }
+
+ function playTickSound(pitch = 440, isStop = false, progress = 0, opts = {}) {
+ const force = Boolean(opts && opts.force);
+ if (!force && !state.roll.sound && !(state.timer && state.timer.done)) return;
  const clampedProg = Math.max(0, Math.min(1, Number(progress) || 0));
  const easedProg = 1 - Math.pow(1 - clampedProg, 1.5);
  const dynamicPitch = isStop
@@ -1651,138 +1849,50 @@ const SWAP_GROUPS = {
  : (Number(pitch) || 440) * (0.94 + easedProg * 0.24);
  const freq = Math.max(170, Math.min(1320, dynamicPitch));
 
+ setIosPlaybackAudioSession();
+ const ctx = ensureAudioContextRunning();
+ if (ctx && ctx.state === 'running') {
  try {
- if (window.Tone && typeof Tone.PolySynth === 'function') {
- if (Tone.context && Tone.context.state !== 'running') {
- Tone.start().catch(() => {});
- }
- if (!synthInstance) {
- synthInstance = new Tone.PolySynth(Tone.Synth, {
- oscillator: { type: 'triangle' },
- envelope: {
- attack: 0.003,
- decay: 0.14,
- sustain: 0.04,
- release: 0.18
- }
- }).toDestination();
- }
- synthInstance.volume.value = isStop ? -9 : -17;
- const now = Tone.now ? Tone.now() : undefined;
- if (now !== undefined) {
- if (isStop) {
- synthInstance.triggerAttackRelease([freq * 0.5, freq, freq * 1.5], '8n', now);
- } else {
- synthInstance.triggerAttackRelease([freq, freq * 2], '32n', now);
- }
+ const startAt = ctx.currentTime + 0.004;
+ scheduleWebAudioTone(ctx, freq, startAt, isStop ? 0.30 : 0.055, isStop ? 0.14 : 0.085, isStop);
  return;
- }
- }
- } catch (_) {}
-
- try {
- const AC = window.AudioContext || window.webkitAudioContext;
- if (!AC) return;
- if (!audioCtxFallback) audioCtxFallback = new AC();
- if (audioCtxFallback.state === 'suspended') {
- audioCtxFallback.resume().catch(() => {});
- }
- const ctx = audioCtxFallback;
- const startAt = ctx.currentTime + 0.002;
-
- if (!isStop) {
- const osc = ctx.createOscillator();
- const over = ctx.createOscillator();
- const lp = ctx.createBiquadFilter();
- const gain = ctx.createGain();
-
- osc.type = 'triangle';
- osc.frequency.setValueAtTime(freq * 1.18, startAt);
- osc.frequency.exponentialRampToValueAtTime(Math.max(140, freq * 0.72), startAt + 0.045);
-
- over.type = 'sine';
- over.frequency.setValueAtTime(freq * 2.02, startAt);
- over.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.25), startAt + 0.035);
-
- lp.type = 'lowpass';
- lp.frequency.setValueAtTime(2200, startAt);
- lp.Q.setValueAtTime(1.8, startAt);
-
- gain.gain.setValueAtTime(0.0001, startAt);
- gain.gain.linearRampToValueAtTime(0.075, startAt + 0.004);
- gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.055);
-
- osc.connect(lp);
- over.connect(lp);
- lp.connect(gain);
- gain.connect(ctx.destination);
-
- osc.start(startAt);
- over.start(startAt);
- osc.stop(startAt + 0.06);
- over.stop(startAt + 0.06);
- } else {
- const sub = ctx.createOscillator();
- const main = ctx.createOscillator();
- const lp = ctx.createBiquadFilter();
- const gain = ctx.createGain();
-
- sub.type = 'sine';
- sub.frequency.setValueAtTime(freq * 0.5, startAt);
- sub.frequency.exponentialRampToValueAtTime(Math.max(110, freq * 0.42), startAt + 0.16);
-
- main.type = 'triangle';
- main.frequency.setValueAtTime(freq * 0.94, startAt);
- main.frequency.exponentialRampToValueAtTime(freq, startAt + 0.045);
-
- lp.type = 'lowpass';
- lp.frequency.setValueAtTime(2500, startAt);
-
- gain.gain.setValueAtTime(0.0001, startAt);
- gain.gain.linearRampToValueAtTime(0.11, startAt + 0.008);
- gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.28);
-
- sub.connect(lp);
- main.connect(lp);
- lp.connect(gain);
- gain.connect(ctx.destination);
-
- sub.start(startAt);
- main.start(startAt);
- sub.stop(startAt + 0.3);
- main.stop(startAt + 0.3);
- }
  } catch (_) {}
  }
+ playHtmlWav(isStop ? 'chord' : 'tick');
+ }
 
- function playStopChord() {
+ function playStopChord(opts = {}) {
+ const force = Boolean(opts && opts.force);
+ if (!force && !state.roll.sound && !(state.timer && state.timer.done)) return;
+ setIosPlaybackAudioSession();
  const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+ const ctx = ensureAudioContextRunning();
+ if (ctx && ctx.state === 'running') {
+ try {
+ const base = ctx.currentTime + 0.005;
  notes.forEach((n, idx) => {
- setTimeout(() => playTickSound(n, true, 1), idx * 65);
+ scheduleWebAudioTone(ctx, n, base + idx * 0.065, 0.36, 0.14, true);
  });
+ return;
+ } catch (_) {}
+ }
+ playHtmlWav('chord');
  }
 
  function unlockIosAudioAndKeepAlive(keepAlive = false) {
+ setIosPlaybackAudioSession();
+ ensureWavAudioElements();
+ const ctx = ensureAudioContextRunning();
  try {
- if (window.Tone && Tone.context && Tone.context.state !== 'running') {
- Tone.start().catch(() => {});
- }
- } catch (_) {}
- try {
- const AC = window.AudioContext || window.webkitAudioContext;
- if (!AC) return;
- if (!audioCtxFallback) audioCtxFallback = new AC();
- if (audioCtxFallback.state === 'suspended') {
- audioCtxFallback.resume().catch(() => {});
- }
+ if (!ctx) return;
  if (keepAlive && !silentKeepAliveNode) {
- const osc = audioCtxFallback.createOscillator();
- const gain = audioCtxFallback.createGain();
+ const osc = ctx.createOscillator();
+ const gain = ctx.createGain();
  osc.type = 'sine';
  osc.frequency.value = 120;
  gain.gain.value = 0.00001;
  osc.connect(gain);
- gain.connect(audioCtxFallback.destination);
+ gain.connect(ctx.destination);
  osc.start();
  silentKeepAliveNode = { osc, gain };
  } else if (!keepAlive && silentKeepAliveNode) {
@@ -1802,8 +1912,8 @@ const SWAP_GROUPS = {
  }
 
  function triggerTimerFinishedFeedback(label, withRepeatAlarm = true) {
- unlockIosAudioAndKeepAlive(false);
- playStopChord();
+ setIosPlaybackAudioSession();
+ playStopChord({ force: true });
  try {
  if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]);
  } catch (_) {}
@@ -1819,10 +1929,11 @@ const SWAP_GROUPS = {
  kitchenAlarmInterval = setInterval(() => {
  if (!state.timer || !state.timer.done || repeats >= 3) {
  stopKitchenAlarmLoop();
+ unlockIosAudioAndKeepAlive(false);
  return;
  }
  repeats++;
- playStopChord();
+ playStopChord({ force: true });
  try {
  if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
  } catch (_) {}
@@ -4256,9 +4367,14 @@ const SWAP_GROUPS = {
  <h2 class="text-base sm:text-lg font-bold text-white tracking-tight">Losuj zestaw dnia</h2>
  <p class="text-xs text-slate-400">3 bębny · kaskadowe zatrzymanie · tryb ~${state.kcal} kcal · ${esc(relativeDayLabel(state.activeDay))}</p>
  </div>
+ <div class="flex items-center gap-1.5 shrink-0">
+ <button type="button" data-action="test-sound" title="Sprawdź dźwięk i odblokuj audio na iPhone" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-amber-300 border border-slate-700 hover:bg-slate-700 transition shrink-0">
+ 🔊 Test
+ </button>
  <button type="button" data-action="toggle-roll-sound" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-950 hover:bg-slate-200 transition shrink-0">
  ${state.roll.sound ? 'Dźwięk: wł.' : 'Dźwięk: wył.'}
  </button>
+ </div>
  </div>
 
  <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -4829,7 +4945,7 @@ const SWAP_GROUPS = {
          <li class="pr-muted">Odhaczaj posiłki w jadłospisie, aby zbudować ranking.</li>
        </ul>
 
-       <h4 class="pr-subhead">🎖️ Osiągnięcia</h4>
+       <h4 class="pr-subhead">🎖️ Osiągnięcia <span id="pr-badges-count" class="pr-badges-counter">0 / 15</span></h4>
        <div class="pr-badges-grid" id="pr-badges"></div>
      </div>
 
@@ -5048,6 +5164,7 @@ const SWAP_GROUPS = {
  <p class="text-sm font-bold font-mono ${t.done ? 'text-emerald-300' : 'text-amber-300'}">${t.done ? '🔔 GOTOWE!' : fmtClock(t.remSec)}</p>
  </div>
  <div class="flex items-center gap-1.5 shrink-0">
+ <button type="button" data-action="test-sound" title="Test dźwięku" aria-label="Test dźwięku" class="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-amber-300 hover:bg-slate-700">🔊</button>
  ${!t.done ? `
  <button type="button" data-action="add-timer-min" class="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-amber-300 hover:bg-slate-700">+1m</button>
  <button type="button" data-action="toggle-timer-pause" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-100 hover:bg-slate-700">
@@ -5623,7 +5740,9 @@ const SWAP_GROUPS = {
  saveV13Extras();
  state.showCustomModal = false;
  render();
- showToast(`Dodano własny przepis: ${created.name}`);
+ const unlocked = (typeof PostepyApp !== 'undefined' && typeof PostepyApp.checkBadges === 'function')
+ ? PostepyApp.checkBadges(false) : [];
+ if (!unlocked.length) showToast(`Dodano własny przepis: ${created.name}`);
  return;
  }
 
@@ -5673,6 +5792,7 @@ const SWAP_GROUPS = {
  else state.recipeMeta[id] = { rating: nextRating, tags: [...cur.tags], note: cur.note };
  saveV13Extras();
  renderMain();
+ if (typeof PostepyApp !== 'undefined' && typeof PostepyApp.checkBadges === 'function') PostepyApp.checkBadges(false);
  return;
  }
 
@@ -6226,7 +6346,15 @@ const SWAP_GROUPS = {
 
  if (action === 'toggle-roll-sound') {
  state.roll.sound = !state.roll.sound;
+ if (state.roll.sound) primeIosAudioOnce(true);
  renderMain();
+ return;
+ }
+
+ if (action === 'test-sound') {
+ primeIosAudioOnce(true);
+ playStopChord({ force: true });
+ showToast('🔊 Test dźwięku — jeśli cisza, sprawdź głośność multimediów i tryb cichy na iPhone', { duration: 4000 });
  return;
  }
 
@@ -6406,9 +6534,13 @@ const SWAP_GROUPS = {
  if (!BY_ID.has(id)) return;
  const cur = getRecipeMeta(id);
  const note = String(target.value || '').slice(0, 400);
+ const hadNote = Boolean(cur.note.trim());
  if (cur.rating === 0 && !cur.tags.length && !note.trim()) delete state.recipeMeta[id];
  else state.recipeMeta[id] = { rating: cur.rating, tags: [...cur.tags], note };
  saveV13Extras();
+ if (!hadNote && note.trim() && typeof PostepyApp !== 'undefined' && typeof PostepyApp.checkBadges === 'function') {
+ PostepyApp.checkBadges(false);
+ }
  return;
  }
 
@@ -6587,6 +6719,9 @@ const SWAP_GROUPS = {
  const onAppWakeOrInteract = () => {
  checkCalendarRollover();
  syncKitchenTimer();
+ if (audioCtxFallback && (audioCtxFallback.state === 'suspended' || audioCtxFallback.state === 'interrupted')) {
+ ensureAudioContextRunning();
+ }
  if (state.timer && state.timer.running) {
  unlockIosAudioAndKeepAlive(true);
  }
@@ -6598,6 +6733,14 @@ const SWAP_GROUPS = {
  document.addEventListener('visibilitychange', onAppWakeOrInteract);
  window.addEventListener('pageshow', onAppWakeOrInteract);
  window.addEventListener('focus', onAppWakeOrInteract);
+ document.addEventListener('pointerdown', () => {
+ primeIosAudioOnce(false);
+ if (state.timer && state.timer.running) unlockIosAudioAndKeepAlive(true);
+ }, { capture: true, passive: true });
+ document.addEventListener('touchstart', () => {
+ primeIosAudioOnce(false);
+ if (state.timer && state.timer.running) unlockIosAudioAndKeepAlive(true);
+ }, { capture: true, passive: true });
  document.addEventListener('touchend', () => {
  if (state.timer && state.timer.running) {
  unlockIosAudioAndKeepAlive(true);
@@ -6629,6 +6772,7 @@ const PostepyApp = (() => {
     days: {},
     recentManual: [],
     frozenDays: [],
+    unlockedBadges: null,
     range: 14
   };
   // Stan widoku (nie jest zapisywany): wybrany dzień i miesiąc w kalendarzu
@@ -6719,6 +6863,13 @@ const PostepyApp = (() => {
   function getData() {
     try { return JSON.parse(JSON.stringify(stateP)); } catch (_) { return stateP; }
   }
+  function sanitizeUnlockedBadges(arr) {
+    if (arr === null || arr === undefined) return null;
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    arr.forEach(x => { const s = String(x || '').trim(); if (s) seen.add(s); });
+    return Array.from(seen);
+  }
   function loadData(raw) {
     if (!raw || typeof raw !== 'object') return false;
     stateP = {
@@ -6727,6 +6878,7 @@ const PostepyApp = (() => {
       days: raw.days && typeof raw.days === 'object' ? raw.days : {},
       recentManual: sanitizeRecentManual(raw.recentManual),
       frozenDays: sanitizeFrozenDays(raw.frozenDays),
+      unlockedBadges: sanitizeUnlockedBadges(raw.unlockedBadges),
       range: Number(raw.range) >= 0 ? Number(raw.range) : 14
     };
     resetUi();
@@ -6750,6 +6902,7 @@ const PostepyApp = (() => {
         if (!stateP.days || typeof stateP.days !== 'object') stateP.days = {};
         stateP.recentManual = sanitizeRecentManual(stateP.recentManual);
         stateP.frozenDays = sanitizeFrozenDays(stateP.frozenDays);
+        stateP.unlockedBadges = sanitizeUnlockedBadges(stateP.unlockedBadges);
       }
     } catch (e) { console.error('Błąd odczytu postępów:', e); }
     resetUi();
@@ -7385,16 +7538,20 @@ const PostepyApp = (() => {
     }
   }
 
-  function renderKitchenStats() {
-    const recipesCountEl = $('pr-recipes-count');
-    if (!recipesCountEl) return;
+  function computeBadges() {
     const uniqueRecipes = new Set();
     const counts = {};
     let pantryMeals = 0;
     let fastMeals = 0;
+    let totalMeals = 0;
+    let proteinDays = 0;
+    const proteinThresh = targetProtein() > 0 ? targetProtein() : 100;
 
     Object.values(stateP.days).forEach(day => {
-      (day.meals || []).forEach(m => {
+      const meals = (day && Array.isArray(day.meals)) ? day.meals : [];
+      totalMeals += meals.length;
+      if (day && Number(day.p) >= proteinThresh) proteinDays++;
+      meals.forEach(m => {
         if (m.manual) return; // wpisy ręczne nie są przepisami
         uniqueRecipes.add(m.id);
         counts[m.name] = (counts[m.name] || 0) + 1;
@@ -7404,6 +7561,68 @@ const PostepyApp = (() => {
     });
 
     const tested = uniqueRecipes.size;
+    const streak = calcStreak();
+    const weightCount = Array.isArray(stateP.weights) ? stateP.weights.length : 0;
+    const customCount = (typeof state !== 'undefined' && Array.isArray(state.customRecipes)) ? state.customRecipes.length : 0;
+    const ratedOrNotedCount = (typeof state !== 'undefined' && state.recipeMeta && typeof state.recipeMeta === 'object')
+      ? Object.values(state.recipeMeta).filter(m => m && (Number(m.rating) > 0 || (typeof m.note === 'string' && m.note.trim()))).length
+      : 0;
+
+    const defs = [
+      { id: 'first_meal', title: '🌱 Pierwszy krok', desc: 'Zapisz pierwszy posiłek', cur: totalMeals, goal: 1 },
+      { id: 'streak_3', title: '🔥 Trzy dni z rzędu', desc: '3 dni passy kalorycznej', cur: streak, goal: 3 },
+      { id: 'streak_7', title: '🔥 Tydzień na planie', desc: '7 dni passy kalorycznej', cur: streak, goal: 7 },
+      { id: 'streak_14', title: '👑 Dwa tygodnie konsekwencji', desc: '14 dni passy kalorycznej', cur: streak, goal: 14 },
+      { id: 'streak_30', title: '🏆 Miesiąc w formie', desc: '30 dni passy kalorycznej', cur: streak, goal: 30 },
+      { id: 'protein_5', title: '🥩 Mistrz białka', desc: `5 dni z ≥ ${proteinThresh} g białka`, cur: proteinDays, goal: 5 },
+      { id: 'pantry_10', title: '♻️ Zero marnowania', desc: '10 posiłków ze spiżarni', cur: pantryMeals, goal: 10 },
+      { id: 'pantry_25', title: '🌍 Strażnik lodówki', desc: '25 posiłków ze spiżarni', cur: pantryMeals, goal: 25 },
+      { id: 'fast_10', title: '⚡ Szybki kucharz', desc: '10 dań do 15 min', cur: fastMeals, goal: 10 },
+      { id: 'tested_10', title: '🧭 Odkrywca smaków', desc: '10 różnych przepisów', cur: tested, goal: 10 },
+      { id: 'tested_25', title: '🍽️ Szef kuchni', desc: '25 różnych przepisów', cur: tested, goal: 25 },
+      { id: 'tested_50', title: '📖 Znawca menu', desc: '50 różnych przepisów', cur: tested, goal: 50 },
+      { id: 'meta_5', title: '⭐ Krytyk kulinarny', desc: 'Oceń lub zanotuj 5 przepisów', cur: ratedOrNotedCount, goal: 5 },
+      { id: 'custom_1', title: '✍️ Twórca przepisów', desc: 'Dodaj własny przepis', cur: customCount, goal: 1 },
+      { id: 'weight_7', title: '⚖️ Stała kontrola', desc: 'Zapisz 7 pomiarów wagi', cur: weightCount, goal: 7 }
+    ];
+
+    const badges = defs.map(b => {
+      const clamped = Math.min(b.goal, Math.max(0, Math.round(b.cur)));
+      return { ...b, cur: clamped, pct: Math.round((clamped / b.goal) * 100), ok: clamped >= b.goal };
+    });
+    return { badges, counts, pantryMeals, tested };
+  }
+
+  function checkBadges(silent = false) {
+    const { badges } = computeBadges();
+    const unlockedNow = badges.filter(b => b.ok);
+    if (stateP.unlockedBadges === null) {
+      stateP.unlockedBadges = unlockedNow.map(b => b.id);
+      persist();
+      return [];
+    }
+    const known = new Set(stateP.unlockedBadges);
+    const newly = unlockedNow.filter(b => !known.has(b.id));
+    if (newly.length) {
+      newly.forEach(b => known.add(b.id));
+      stateP.unlockedBadges = Array.from(known);
+      persist();
+      if (!silent) {
+        const msg = newly.length === 1
+          ? `🏆 Nowe osiągnięcie: ${newly[0].title}`
+          : `🏆 Nowe osiągnięcia (${newly.length}): ${newly.map(b => b.title).join(', ')}`;
+        toast(msg, { duration: 4500 });
+      }
+    }
+    return newly;
+  }
+
+  function renderKitchenStats() {
+    const { badges, counts, pantryMeals, tested } = computeBadges();
+    checkBadges(false);
+    const recipesCountEl = $('pr-recipes-count');
+    if (!recipesCountEl) return;
+
     const totalNow = (typeof RECIPES !== 'undefined' && Array.isArray(RECIPES)) ? RECIPES.length : TOTAL_RECIPES;
     recipesCountEl.textContent = `${tested} / ${totalNow}`;
     $('pr-recipes-bar').style.width = `${Math.min(100, Math.round((tested / (totalNow || 1)) * 100))}%`;
@@ -7416,17 +7635,18 @@ const PostepyApp = (() => {
       ? sorted.map(([name, cnt], idx) => `<li><span>${idx + 1}. ${esc(name)}</span><strong>${cnt}x</strong></li>`).join('')
       : TOP_EMPTY;
 
-    const streak = calcStreak();
-    const badges = [
-      { title: '🔥 Tydzień na planie', desc: '7 dni passy kalorycznej', ok: streak >= 7 },
-      { title: '♻️ Zero marnowania', desc: '10 posiłków ze spiżarni', ok: pantryMeals >= 10 },
-      { title: '⚡ Szybki kucharz', desc: '10 dań poniżej 15 min', ok: fastMeals >= 10 },
-      { title: '🧭 Odkrywca smaków', desc: '25 różnych przepisów', ok: tested >= 25 }
-    ];
+    const unlockedCount = badges.filter(b => b.ok).length;
+    const countEl = $('pr-badges-count');
+    if (countEl) countEl.textContent = `${unlockedCount} / ${badges.length}`;
 
     $('pr-badges').innerHTML = badges.map(b =>
       `<div class="pr-badge-item ${b.ok ? 'unlocked' : ''}">
-        <strong>${b.title}</strong>${b.desc}
+        <div class="pr-badge-top">
+          <strong>${esc(b.title)}</strong>
+          <span class="pr-badge-frac">${b.cur}/${b.goal}</span>
+        </div>
+        <span class="pr-badge-desc">${esc(b.desc)}</span>
+        <div class="pr-badge-bar" aria-hidden="true"><div style="width:${b.pct}%"></div></div>
       </div>`
     ).join('');
   }
@@ -7498,6 +7718,7 @@ const PostepyApp = (() => {
             days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
             recentManual: sanitizeRecentManual(parsed.recentManual),
             frozenDays: sanitizeFrozenDays(parsed.frozenDays),
+            unlockedBadges: sanitizeUnlockedBadges(parsed.unlockedBadges),
             range: Number(parsed.range) >= 0 ? Number(parsed.range) : 14
           };
           resetUi();
@@ -7529,7 +7750,7 @@ const PostepyApp = (() => {
     render, addWeight, removeWeight, toggleSettings, saveSettings, pickPresetKcal, setRange,
     logMeal, removeMealByRef, logTodayPlan, pendingTodayCount, addManual, addRecentManual, removeMeal,
     selectDay, shiftMonth, checkNewDay, syncTargetKcal, adoptKcalIfNew,
-    toggleFreeze, isFrozen, canFreeze, getTodaySnapshot, setProteinGoal,
+    toggleFreeze, isFrozen, canFreeze, getTodaySnapshot, setProteinGoal, checkBadges, computeBadges,
     getData, loadData,
     exportSummaryCard, exportJSON, importJSON
   };
