@@ -1,5 +1,5 @@
-// Zmień numer wersji (v15, v16...) przy większych zmianach, stary cache zostanie usunięty.
-const CACHE_NAME = 'jadlospis-offline-v15';
+// Zmień numer wersji (v16, v17...) przy większych zmianach, stary cache zostanie usunięty.
+const CACHE_NAME = 'jadlospis-offline-v16';
 const ASSETS = [
   './',
   './index.html',

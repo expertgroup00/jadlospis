@@ -305,9 +305,9 @@
  };
 
  const ROLL_SLOTS = [
- { meal: 's', lockKey: 'lockS', stopMs: 520 },
- { meal: 'o', lockKey: 'lockO', stopMs: 920 },
- { meal: 'k', lockKey: 'lockK', stopMs: 1340 }
+ { meal: 's', lockKey: 'lockS', stopMs: 1150 },
+ { meal: 'o', lockKey: 'lockO', stopMs: 1900 },
+ { meal: 'k', lockKey: 'lockK', stopMs: 2650 }
  ];
 
  const DEPT_ORDER = [
@@ -471,6 +471,8 @@ const SWAP_GROUPS = {
  },
  roll: {
  running: false,
+ spinning: { s: false, o: false, k: false },
+ landed: { s: false, o: false, k: false },
  tasteS: 'any',
  maxMin: 0,
  noRawMeat: false,
@@ -1999,6 +2001,10 @@ const SWAP_GROUPS = {
  clearTimeout(t.to);
  });
  rollTimers = [];
+ if (state && state.roll) {
+ state.roll.running = false;
+ state.roll.spinning = { s: false, o: false, k: false };
+ }
  }
 
  function recipeHomeMatch(rec) {
@@ -2256,6 +2262,198 @@ const SWAP_GROUPS = {
  });
  }
 
+ function prefersReducedMotion() {
+ try {
+ return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ } catch (_) {
+ return false;
+ }
+ }
+
+ function buildSlotReelStrip(meal, finalId, currentId, count) {
+ const pool = candidatePool(meal);
+ const finalRec = finalId ? BY_ID.get(finalId) : null;
+ const startRec = currentId ? BY_ID.get(currentId) : finalRec;
+ if (!finalRec || !pool.length) return finalRec ? [finalRec] : [];
+ const total = Math.max(4, Math.min(24, Number(count) || 14));
+ const strip = [];
+ if (startRec) strip.push(startRec);
+ while (strip.length < total - 1) {
+ const prevId = strip.length ? strip[strip.length - 1].id : null;
+ const choices = pool.filter(r => r.id !== prevId);
+ const pick = (choices.length ? choices : pool)[Math.floor(Math.random() * (choices.length || pool.length))];
+ if (pick) strip.push(pick);
+ else break;
+ }
+ strip.push(finalRec);
+ return strip;
+ }
+
+ function rollSlotTopInnerHtml(meal, rec, spinning) {
+ const tasteTag = rec ? (rec.taste === 'sweet' ? '🍯 Na słodko' : '🧂 Na słono') : '';
+ const hm = rec ? recipeHomeMatch(rec) : null;
+ if (spinning) {
+ return `
+ <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[meal]}">${MEAL_LABEL[meal]}</span>
+ <span class="text-[11px] font-semibold reel-spin-hint">· losowanie…</span>
+ `;
+ }
+ return `
+ <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[meal]}">${MEAL_LABEL[meal]}</span>
+ ${tasteTag ? `<span class="text-xs text-slate-300 font-medium">${tasteTag}</span>` : ''}
+ ${hm && state.home.size > 0 ? `<span class="text-[11px] text-emerald-300 font-medium">· w domu ${hm.effectiveHave}/${hm.total}</span>` : ''}
+ ${rec ? `<span class="text-[11px] text-slate-400">· ⏱ ${rec.min} min</span>` : ''}
+ `;
+ }
+
+ function rollSlotMacroText(rec, spinning) {
+ if (spinning) return 'Dobieranie przepisu…';
+ if (!rec) return 'Brak pasującego przepisu dla filtrów';
+ const m = recipeMacros(rec);
+ return `${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g`;
+ }
+
+ function rollSlotSwapText(homeSwaps, spinning) {
+ if (spinning || !homeSwaps || !homeSwaps.length) return '';
+ return `🔁 Zamiennik z domu: ${homeSwaps.map(s => `${s.baseName} → ${s.targetName}`).join(', ')}`;
+ }
+
+ function updateRollTotalsBar() {
+ const totalsEl = document.querySelector('[data-roll-totals]');
+ const activeIds = ['s', 'o', 'k'].map(m => state.roll.preview[m]).filter(Boolean);
+ const totals = activeIds.reduce((acc, id) => {
+ const r = BY_ID.get(id);
+ if (!r) return acc;
+ const m = recipeMacros(r);
+ acc.kcal += m.kcal;
+ acc.b += m.b;
+ acc.t += m.t;
+ acc.w += m.w;
+ return acc;
+ }, { kcal: 0, b: 0, t: 0, w: 0 });
+ if (totalsEl) {
+ totalsEl.textContent = `${Math.round(totals.kcal)} kcal · B ${fmtNum(totals.b)} g · T ${fmtNum(totals.t)} g · W ${fmtNum(totals.w)} g`;
+ }
+ const acceptBtn = document.querySelector('[data-action="accept-roll-all"]');
+ if (acceptBtn) {
+ const activeDayObj = currentDayPlan() || {};
+ const allPreviewInDay = ['s', 'o', 'k'].every(m => state.roll.preview[m] && activeDayObj[m] === state.roll.preview[m]);
+ acceptBtn.textContent = allPreviewInDay ? `✓ Zapisano: ${relativeDayLabel(state.activeDay)}` : 'Wrzuć do Wybrane';
+ }
+ }
+
+ function updateRollButtonUi() {
+ const btn = document.querySelector('[data-action="roll-all"]');
+ if (!btn) return;
+ const busy = Boolean(state.roll.running);
+ btn.disabled = busy;
+ btn.textContent = busy ? '🎲 Losuję dzień...' : '🎲 Losuj dzień';
+ }
+
+ function finalizeSlotReelDom(meal, finalId) {
+ const rec = finalId ? BY_ID.get(finalId) : null;
+ if (rec && state.roll.useHome && state.home.size > 0) {
+ applyHomeSwapsForRecipe(rec);
+ }
+ const homeSwaps = rec ? activeHomeSwapsForRecipe(rec) : [];
+ const card = document.querySelector(`[data-roll-card="${meal}"]`);
+ const vp = document.querySelector(`[data-roll-viewport="${meal}"]`);
+ const topEl = document.querySelector(`[data-roll-top="${meal}"]`);
+ const macroEl = document.querySelector(`[data-roll-macros="${meal}"]`);
+ const swapEl = document.querySelector(`[data-roll-swap="${meal}"]`);
+
+ if (topEl) topEl.innerHTML = rollSlotTopInnerHtml(meal, rec, false);
+ if (vp) {
+ vp.classList.remove('reel-spinning');
+ vp.innerHTML = rec
+ ? `<div class="reel-item"><p class="reel-item-text text-sm sm:text-base font-bold text-white">${numOf(rec)}. ${esc(rec.name)}</p></div>`
+ : `<div class="reel-item"><p class="reel-item-text text-xs text-slate-400">Brak pasującego przepisu dla bieżących filtrów.</p></div>`;
+ }
+ if (macroEl) macroEl.textContent = rollSlotMacroText(rec, false);
+ if (swapEl) swapEl.textContent = rollSlotSwapText(homeSwaps, false);
+ if (card) {
+ card.classList.remove('reel-active');
+ card.classList.remove('reel-landed');
+ try { void card.offsetWidth; } catch (_) {}
+ card.classList.add('reel-landed');
+ const landTo = setTimeout(() => {
+ if (state.roll && state.roll.landed) state.roll.landed[meal] = false;
+ const cNow = document.querySelector(`[data-roll-card="${meal}"]`);
+ if (cNow) cNow.classList.remove('reel-landed');
+ }, 720);
+ rollTimers.push({ id: null, to: landTo });
+ }
+ }
+
+ function animateSlotReel(meal, finalId, durationMs, opts = {}) {
+ const pitch = Number(opts.pitch) || 392.0;
+ const stopNote = Number(opts.stopNote) || 587.33;
+ const onDone = typeof opts.onDone === 'function' ? opts.onDone : null;
+ const currentId = state.roll.preview[meal];
+ state.roll.preview[meal] = finalId;
+ state.roll.spinning[meal] = true;
+ state.roll.landed[meal] = false;
+
+ const reduced = prefersReducedMotion();
+ const card = document.querySelector(`[data-roll-card="${meal}"]`);
+ const vp = document.querySelector(`[data-roll-viewport="${meal}"]`);
+ const topEl = document.querySelector(`[data-roll-top="${meal}"]`);
+ const macroEl = document.querySelector(`[data-roll-macros="${meal}"]`);
+ const swapEl = document.querySelector(`[data-roll-swap="${meal}"]`);
+
+ let cancelled = false;
+ const tickIds = [];
+
+ if (!reduced && card && vp && finalId) {
+ const itemCount = Math.max(10, Math.min(22, Math.round(durationMs / 110)));
+ const strip = buildSlotReelStrip(meal, finalId, currentId, itemCount);
+ if (topEl) topEl.innerHTML = rollSlotTopInnerHtml(meal, BY_ID.get(finalId), true);
+ if (macroEl) macroEl.textContent = rollSlotMacroText(null, true);
+ if (swapEl) swapEl.textContent = '';
+ card.classList.remove('reel-landed');
+ card.classList.add('reel-active');
+ vp.classList.add('reel-spinning');
+ vp.innerHTML = `<div class="reel-track" data-reel-track="${meal}">${strip.map(r => `<div class="reel-item"><p class="reel-item-text text-sm sm:text-base font-bold text-white">${numOf(r)}. ${esc(r.name)}</p></div>`).join('')}</div>`;
+ const track = vp.querySelector(`[data-reel-track="${meal}"]`);
+ if (track && strip.length > 1) {
+ try {
+ track.style.transition = 'none';
+ track.style.transform = 'translate3d(0, 0, 0)';
+ void track.offsetHeight;
+ track.style.transition = `transform ${durationMs}ms cubic-bezier(0.12, 0.82, 0.18, 1)`;
+ track.style.transform = `translate3d(0, calc(-${strip.length - 1} * var(--reel-h)), 0)`;
+ } catch (_) {}
+ }
+ // Dyskretne tyknięcia dopasowane do zwalniającego bębna
+ const tickCount = Math.max(4, Math.min(11, Math.round(durationMs / 210)));
+ for (let i = 1; i < tickCount; i++) {
+ const p = i / tickCount;
+ const atMs = Math.round(Math.pow(p, 1.45) * (durationMs - 110));
+ const tid = setTimeout(() => {
+ if (cancelled) return;
+ playTickSound(pitch, false, p);
+ }, atMs);
+ tickIds.push(tid);
+ }
+ }
+
+ const finishMs = (!reduced && card && vp && finalId) ? durationMs : 120;
+ const to = setTimeout(() => {
+ if (cancelled) return;
+ state.roll.spinning[meal] = false;
+ state.roll.landed[meal] = true;
+ finalizeSlotReelDom(meal, finalId);
+ playTickSound(stopNote, true, 1);
+ updateRollTotalsBar();
+ if (onDone) onDone();
+ }, finishMs);
+
+ rollTimers.push({
+ id: { cancel: () => { cancelled = true; tickIds.forEach(clearTimeout); } },
+ to
+ });
+ }
+
  function startCascadeRoll() {
  clearRollTimers();
  ensureRollPreview();
@@ -2265,7 +2463,7 @@ const SWAP_GROUPS = {
  const unlockedSlots = ROLL_SLOTS.filter(s => !state.roll[s.lockKey]);
  if (!unlockedSlots.length) {
  state.roll.running = false;
- renderMain();
+ updateRollButtonUi();
  return;
  }
 
@@ -2274,6 +2472,7 @@ const SWAP_GROUPS = {
  const pool = candidatePool(slot.meal);
  if (!pool.length) {
  state.roll.preview[slot.meal] = null;
+ finalizeSlotReelDom(slot.meal, null);
  } else {
  activeSlots.push(slot);
  }
@@ -2291,58 +2490,23 @@ const SWAP_GROUPS = {
  }
 
  state.roll.running = true;
- renderMain();
+ updateRollButtonUi();
 
  let stoppedCount = 0;
-
  activeSlots.forEach(slot => {
- const startedAt = Date.now();
- let tickTimer = null;
- let cancelled = false;
-
- const scheduleNextTick = () => {
- if (cancelled) return;
- const elapsed = Date.now() - startedAt;
- if (elapsed >= slot.stopMs) return;
- const progress = Math.min(1, elapsed / Math.max(1, slot.stopMs));
- const nextDelay = Math.round(68 + Math.pow(progress, 1.8) * 95);
- tickTimer = setTimeout(() => {
- if (cancelled || Date.now() >= startedAt + slot.stopMs) return;
- const nextId = pickRandomFromMeal(slot.meal, state.roll.preview[slot.meal]);
- state.roll.preview[slot.meal] = nextId;
- if (nextId && state.roll.useHome && state.home.size > 0) {
- const r = BY_ID.get(nextId);
- if (r) applyHomeSwapsForRecipe(r);
- }
- playTickSound(pitches[slot.meal], false, progress);
- renderMain();
- scheduleNextTick();
- }, nextDelay);
- };
-
- scheduleNextTick();
-
- const to = setTimeout(() => {
- cancelled = true;
- clearTimeout(tickTimer);
  const finalId = pickRandomFromMeal(slot.meal, state.roll.preview[slot.meal]);
- state.roll.preview[slot.meal] = finalId;
- if (finalId && state.roll.useHome && state.home.size > 0) {
- const r = BY_ID.get(finalId);
- if (r) applyHomeSwapsForRecipe(r);
- }
- playTickSound(stopNotes[slot.meal], true, 1);
+ animateSlotReel(slot.meal, finalId, slot.stopMs, {
+ pitch: pitches[slot.meal],
+ stopNote: stopNotes[slot.meal],
+ onDone: () => {
  stoppedCount++;
  if (stoppedCount >= activeSlots.length) {
  state.roll.running = false;
+ updateRollButtonUi();
+ updateRollTotalsBar();
  playStopChord();
  }
- renderMain();
- }, slot.stopMs);
-
- rollTimers.push({
- id: { cancel: () => { cancelled = true; clearTimeout(tickTimer); } },
- to
+ }
  });
  });
  }
@@ -4304,31 +4468,25 @@ const SWAP_GROUPS = {
  const slotRowsHtml = ROLL_SLOTS.map(slot => {
  const meal = slot.meal;
  const locked = Boolean(state.roll[slot.lockKey]);
+ const spinning = Boolean(state.roll.spinning && state.roll.spinning[meal]);
+ const landed = Boolean(state.roll.landed && state.roll.landed[meal]);
  const recId = state.roll.preview[meal];
  const rec = recId ? BY_ID.get(recId) : null;
- const m = rec ? recipeMacros(rec) : null;
- const tasteTag = rec
- ? (rec.taste === 'sweet' ? '🍯 Na słodko' : '🧂 Na słono')
- : '';
  const homeSwaps = rec ? activeHomeSwapsForRecipe(rec) : [];
- const hm = rec ? recipeHomeMatch(rec) : null;
 
  return `
- <div class="bg-slate-950/80 border ${locked ? 'border-amber-500/60' : 'border-slate-800/90'} rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 transition">
- <div class="min-w-0 space-y-1.5 ${state.roll.running && !locked ? 'reel-spin' : ''}">
- <div class="flex flex-wrap items-center gap-2">
- <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[meal]}">${MEAL_LABEL[meal]}</span>
- ${tasteTag ? `<span class="text-xs text-slate-300 font-medium">${tasteTag}</span>` : ''}
- ${hm && state.home.size > 0 ? `<span class="text-[11px] text-emerald-300 font-medium">· w domu ${hm.effectiveHave}/${hm.total}</span>` : ''}
- ${rec ? `<span class="text-[11px] text-slate-400">· ⏱ ${rec.min} min</span>` : ''}
+ <div data-roll-card="${meal}" class="roll-slot-card bg-slate-950/80 border ${locked ? 'border-amber-500/60' : 'border-slate-800/90'} ${spinning ? 'reel-active' : ''} ${landed ? 'reel-landed' : ''} rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+ <div class="min-w-0 flex-1 space-y-1">
+ <div data-roll-top="${meal}" class="roll-top-line">
+ ${rollSlotTopInnerHtml(meal, rec, spinning)}
  </div>
- ${rec ? `
- <p class="text-sm sm:text-base font-bold text-white leading-snug">${numOf(rec)}. ${esc(rec.name)}</p>
- <p class="text-xs text-slate-400 font-medium">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
- ${homeSwaps.length > 0 ? `<p class="text-[11px] text-emerald-300">🔁 Zamiennik z domu: ${homeSwaps.map(s => `${esc(s.baseName)} → ${esc(s.targetName)}`).join(', ')}</p>` : ''}
- ` : `
- <p class="text-xs text-slate-400 py-1">Brak pasującego przepisu dla bieżących filtrów.</p>
- `}
+ <div data-roll-viewport="${meal}" class="reel-viewport ${spinning ? 'reel-spinning' : ''}">
+ ${rec
+ ? `<div class="reel-item"><p class="reel-item-text text-sm sm:text-base font-bold text-white">${numOf(rec)}. ${esc(rec.name)}</p></div>`
+ : `<div class="reel-item"><p class="reel-item-text text-xs text-slate-400">Brak pasującego przepisu dla bieżących filtrów.</p></div>`}
+ </div>
+ <p data-roll-macros="${meal}" class="roll-meta-line text-xs text-slate-400 font-medium">${esc(rollSlotMacroText(rec, spinning))}</p>
+ <p data-roll-swap="${meal}" class="roll-swap-line text-[11px] text-emerald-300">${esc(rollSlotSwapText(homeSwaps, spinning))}</p>
  </div>
 
  <div class="flex items-center gap-1.5 shrink-0">
@@ -4423,7 +4581,7 @@ const SWAP_GROUPS = {
 
  <div class="bg-slate-950/90 border border-slate-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
  <span class="font-semibold text-slate-200">Razem (~${state.kcal} kcal)${lockedCount > 0 ? ` · <span class="text-amber-300">zablokowane: ${lockedCount}/3</span>` : ''}</span>
- <span class="font-bold text-white">${Math.round(totals.kcal)} kcal · B ${fmtNum(totals.b)} g · T ${fmtNum(totals.t)} g · W ${fmtNum(totals.w)} g</span>
+ <span data-roll-totals class="font-bold text-white">${Math.round(totals.kcal)} kcal · B ${fmtNum(totals.b)} g · T ${fmtNum(totals.t)} g · W ${fmtNum(totals.w)} g</span>
  </div>
 
  <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-0.5">
@@ -5435,6 +5593,7 @@ const SWAP_GROUPS = {
  if (action === 'set-tab') {
  const t = btn.dataset.tab;
  if (t) {
+ if (state.tab === 'roll' && t !== 'roll') clearRollTimers();
  state.tab = t;
  if (t === 'roll') ensureRollPreview();
  render();
@@ -6429,6 +6588,7 @@ const SWAP_GROUPS = {
  if (action === 'toggle-lock') {
  const lk = btn.dataset.lockKey;
  if (['lockS', 'lockO', 'lockK'].includes(lk)) {
+ clearRollTimers();
  state.roll[lk] = !state.roll[lk];
  renderMain();
  }
@@ -6438,14 +6598,21 @@ const SWAP_GROUPS = {
  if (action === 'reroll-slot') {
  const meal = btn.dataset.meal;
  if (!['s', 'o', 'k'].includes(meal)) return;
- const nextId = pickRandomFromMeal(meal, state.roll.preview[meal]);
- state.roll.preview[meal] = nextId;
- if (nextId && state.roll.useHome && state.home.size > 0) {
- const r = BY_ID.get(nextId);
- if (r) applyHomeSwapsForRecipe(r);
+ if (state.roll.spinning && state.roll.spinning[meal]) return;
+ const pool = candidatePool(meal);
+ if (!pool.length) {
+ state.roll.preview[meal] = null;
+ finalizeSlotReelDom(meal, null);
+ updateRollTotalsBar();
+ return;
  }
- playTickSound(587.33, true, 1);
- renderMain();
+ const nextId = pickRandomFromMeal(meal, state.roll.preview[meal]);
+ const pitches = { s: 349.23, o: 392.0, k: 440.0 };
+ const stopNotes = { s: 523.25, o: 587.33, k: 659.25 };
+ animateSlotReel(meal, nextId, 780, {
+ pitch: pitches[meal],
+ stopNote: stopNotes[meal]
+ });
  return;
  }
 

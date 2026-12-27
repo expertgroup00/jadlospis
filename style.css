@@ -326,13 +326,93 @@
  .hover\:underline:hover { text-decoration: underline; }
  }
 
- @keyframes reelTick {
- 0% { transform: translateY(-6px); opacity: 0.65; }
- 50% { transform: translateY(3px); opacity: 0.95; }
- 100% { transform: translateY(0); opacity: 1; }
+ /* === LOSUJ v16: płynny pionowy bęben ze stałą wysokością === */
+ :root { --reel-h: 3.05rem; }
+ .roll-slot-card {
+   position: relative;
+   overflow: hidden;
+   min-height: 7.35rem;
+   transition: border-color 0.28s ease, box-shadow 0.35s ease, background-color 0.28s ease, transform 0.22s ease;
  }
- .reel-spin {
- animation: reelTick 0.14s linear infinite;
+ .roll-slot-card.reel-active {
+   border-color: rgba(245, 158, 11, 0.72) !important;
+   box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.28), inset 0 0 24px rgba(245, 158, 11, 0.06);
+ }
+ @keyframes reelLandFlash {
+   0% { transform: scale(0.992); border-color: rgba(52, 211, 153, 0.95); box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.42), 0 0 22px rgba(16, 185, 129, 0.24); }
+   45% { transform: scale(1.006); border-color: rgba(245, 158, 11, 0.85); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 0 16px rgba(245, 158, 11, 0.16); }
+   100% { transform: scale(1); }
+ }
+ .roll-slot-card.reel-landed {
+   animation: reelLandFlash 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+ }
+ .roll-top-line {
+   min-height: 1.35rem;
+   display: flex;
+   align-items: center;
+   gap: 0.45rem;
+   overflow: hidden;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+ }
+ .reel-viewport {
+   height: var(--reel-h);
+   overflow: hidden;
+   position: relative;
+   border-radius: 0.5rem;
+ }
+ .reel-viewport.reel-spinning {
+   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+   mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+ }
+ .reel-track {
+   display: flex;
+   flex-direction: column;
+   will-change: transform;
+   transform: translate3d(0, 0, 0);
+ }
+ .reel-item {
+   height: var(--reel-h);
+   flex-shrink: 0;
+   display: flex;
+   align-items: center;
+   overflow: hidden;
+ }
+ .reel-item-text {
+   margin: 0;
+   width: 100%;
+   display: -webkit-box;
+   -webkit-line-clamp: 2;
+   -webkit-box-orient: vertical;
+   overflow: hidden;
+   line-height: 1.28;
+ }
+ .roll-meta-line {
+   height: 1.15rem;
+   line-height: 1.15rem;
+   overflow: hidden;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+ }
+ .roll-swap-line {
+   height: 1.05rem;
+   line-height: 1.05rem;
+   overflow: hidden;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+ }
+ .reel-spin-hint {
+   color: #fbbf24;
+   opacity: 0.85;
+ }
+ html[data-theme="light"] .roll-slot-card.reel-active {
+   border-color: #d97706 !important;
+   box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.25), inset 0 0 18px rgba(245, 158, 11, 0.08);
+ }
+ html[data-theme="light"] .reel-spin-hint { color: #b45309; }
+ @media (prefers-reduced-motion: reduce) {
+   .roll-slot-card.reel-landed { animation: none; }
+   .reel-track { transition: none !important; }
  }
 
  .bottom-nav {
