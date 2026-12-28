@@ -1,5 +1,5 @@
-// Zmień numer wersji (v16, v17...) przy większych zmianach, stary cache zostanie usunięty.
-const CACHE_NAME = 'jadlospis-offline-v16';
+// Zmień numer wersji (v17, v18...) przy większych zmianach, stary cache zostanie usunięty.
+const CACHE_NAME = 'jadlospis-offline-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -56,8 +56,22 @@ self.addEventListener('fetch', (event) => {
           let changed = false;
           if (isCore) {
             try {
-              const [a, b] = await Promise.all([cached.clone().text(), fresh.clone().text()]);
-              changed = a !== b;
+              const eA = cached.headers.get('etag');
+              const eB = fresh.headers.get('etag');
+              const lmA = cached.headers.get('last-modified');
+              const lmB = fresh.headers.get('last-modified');
+              const clA = cached.headers.get('content-length');
+              const clB = fresh.headers.get('content-length');
+              if (eA && eB && eA === eB) {
+                changed = false;
+              } else if (lmA && lmB && clA && clB && lmA === lmB && clA === clB) {
+                changed = false;
+              } else if (clA && clB && clA !== clB) {
+                changed = true;
+              } else {
+                const [a, b] = await Promise.all([cached.clone().text(), fresh.clone().text()]);
+                changed = a !== b;
+              }
             } catch (_) {}
           }
           await cache.put(key, fresh);

@@ -196,7 +196,8 @@
  .backdrop-blur { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
  .shadow { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
  .shadow-xl { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5); }
- .transition, .transition-all { transition: all 0.15s ease; }
+ .transition, .transition-all { transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease; }
+ .cv-card { content-visibility: auto; contain-intrinsic-size: auto 340px; }
 
  .text-left { text-align: left; }
  .text-right { text-align: right; }
@@ -637,10 +638,10 @@ button.hm-cell:disabled { cursor: default; }
 
 /* === SKANER KODÓW === */
 .scan-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; gap: 0.5rem; overflow: hidden; background: rgba(2, 6, 23, 0.97); padding: calc(var(--sat, 0px) + 12px) 12px calc(var(--sab, 0px) + 12px); }
-.scan-view { position: relative; flex: 0 0 32vh; flex-basis: 32dvh; min-height: 150px; border-radius: 1rem; overflow: hidden; background: #000; }
+.scan-view { position: relative; flex: 0 0 32vh; flex-basis: 32dvh; min-height: 150px; border-radius: 1rem; overflow: hidden; background: #000; contain: layout paint; }
 .scan-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.scan-frame { position: absolute; left: 4%; right: 4%; top: 28%; height: 44%; border: 2px solid rgba(52, 211, 153, 0.85); border-radius: 0.75rem; pointer-events: none; box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.35); }
-.scan-frame.hit { border-color: #ffffff; box-shadow: 0 0 0 9999px rgba(16, 185, 129, 0.35); }
+.scan-frame { position: absolute; left: 4%; right: 4%; top: 28%; height: 44%; border: 2px solid rgba(52, 211, 153, 0.85); border-radius: 0.75rem; pointer-events: none; box-shadow: 0 0 0 100vmax rgba(2, 6, 23, 0.35); }
+.scan-frame.hit { border-color: #ffffff; box-shadow: 0 0 0 100vmax rgba(16, 185, 129, 0.35); }
 .scan-list { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 0.4rem; }
 .scan-empty { margin: auto; padding: 0.75rem; text-align: center; font-size: 0.75rem; color: #94a3b8; }
 .scan-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.55rem; background: #0f172a; border: 1px solid #1e293b; border-radius: 0.8rem; }

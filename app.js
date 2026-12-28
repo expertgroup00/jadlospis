@@ -824,13 +824,38 @@ const SWAP_GROUPS = {
  return '';
  }
 
+ const _homeKeyCache = new Map();
+ const _swapOptionsCache = new Map();
+ const _recipeSearchCache = new Map();
+
+ function invalidateRecipeCaches() {
+ _swapOptionsCache.clear();
+ _recipeSearchCache.clear();
+ }
+
+ function getRecipeSearchText(rec) {
+ if (!rec) return '';
+ let entry = _recipeSearchCache.get(rec.id);
+ if (entry) return entry;
+ const ingText = (rec.ing || []).map(i => (i && i.name ? String(i.name).toLowerCase() : '')).join('\n');
+ entry = `${String(rec.name || '').toLowerCase()}\n${ingText}`;
+ _recipeSearchCache.set(rec.id, entry);
+ return entry;
+ }
+
  function normalizeHomeKey(name) {
- const s = String(name || '').toLowerCase();
- if (s.includes('ramen')) return 'makaron ramen';
- if (s.includes('makaron')) return 'makaron (dowolny)';
- if (s.includes('ryż')) return 'ryż (dowolny)';
- if ((s.includes('oliw') && !s.includes('oliwki')) || s.includes('olej z awokado')) return 'tłuszcz na patelnię';
- return s.trim();
+ const raw = String(name || '');
+ const hit = _homeKeyCache.get(raw);
+ if (hit !== undefined) return hit;
+ const s = raw.toLowerCase();
+ let res;
+ if (s.includes('ramen')) res = 'makaron ramen';
+ else if (s.includes('makaron')) res = 'makaron (dowolny)';
+ else if (s.includes('ryż')) res = 'ryż (dowolny)';
+ else if ((s.includes('oliw') && !s.includes('oliwki')) || s.includes('olej z awokado')) res = 'tłuszcz na patelnię';
+ else res = s.trim();
+ if (_homeKeyCache.size < 2000) _homeKeyCache.set(raw, res);
+ return res;
  }
 
  function prettyHomeLabel(key) {
@@ -857,6 +882,9 @@ const SWAP_GROUPS = {
  function swapOptionsFor(rec, idx) {
  const item = rec && Array.isArray(rec.ing) ? rec.ing[idx] : null;
  if (!item || typeof item.name !== 'string') return [];
+ const cacheKey = `${rec.id}:${idx}`;
+ const cached = _swapOptionsCache.get(cacheKey);
+ if (cached !== undefined) return cached;
  const baseName = item.name;
  const baseNutr = SWAP_NUTR_PER_G[baseName];
  if (!baseNutr) return [];
@@ -924,7 +952,7 @@ const SWAP_GROUPS = {
  if (!Array.isArray(group)) return [];
 
  const targetKcal = baseG * Number(baseNutr[0] || 0);
- return group
+ const opts = group
  .filter(cand => cand && cand !== baseName && SWAP_NUTR_PER_G[cand] && Number(SWAP_NUTR_PER_G[cand][0]) > 0)
  .map(cand => {
  const candNutr = SWAP_NUTR_PER_G[cand];
@@ -934,6 +962,8 @@ const SWAP_GROUPS = {
  return { name: cand, g, kcalDiff };
  })
  .filter(opt => opt.kcalDiff <= 15);
+ _swapOptionsCache.set(cacheKey, opts);
+ return opts;
  }
 
  function resolvedIngredients(rec) {
@@ -982,7 +1012,7 @@ const SWAP_GROUPS = {
  });
  }
 
- function recipeMacros(rec) {
+ function recipeMacros(rec, precomputedRows) {
  if (rec && rec.manualMacros && Number(rec.manualMacros.kcal) > 0) {
  const s = mealScale(rec);
  return {
@@ -992,7 +1022,7 @@ const SWAP_GROUPS = {
  w: Number(rec.manualMacros.w || 0) * s
  };
  }
- const rows = resolvedIngredients(rec);
+ const rows = Array.isArray(precomputedRows) ? precomputedRows : resolvedIngredients(rec);
  return rows.reduce((acc, r) => {
  acc.kcal += r.kcal;
  acc.b += r.b;
@@ -1072,6 +1102,7 @@ const SWAP_GROUPS = {
  BY_ID.set(r.id, r);
  });
  if (typeof _cachedHomeKeys !== 'undefined') _cachedHomeKeys = null;
+ if (typeof invalidateRecipeCaches === 'function') invalidateRecipeCaches();
  if (typeof invalidateHomeShopCount === 'function') invalidateHomeShopCount();
  }
 
@@ -1345,6 +1376,38 @@ const SWAP_GROUPS = {
  };
  setCookie('jadlospis_stan', JSON.stringify(payload));
  syncHashBackup();
+ }
+
+ let _saveStateDebounceTimer = null;
+ let _saveV13DebounceTimer = null;
+
+ function scheduleSaveStateDebounced() {
+ if (_saveStateDebounceTimer) clearTimeout(_saveStateDebounceTimer);
+ _saveStateDebounceTimer = setTimeout(() => {
+ _saveStateDebounceTimer = null;
+ saveState();
+ }, 280);
+ }
+
+ function scheduleSaveV13Debounced() {
+ if (_saveV13DebounceTimer) clearTimeout(_saveV13DebounceTimer);
+ _saveV13DebounceTimer = setTimeout(() => {
+ _saveV13DebounceTimer = null;
+ saveV13Extras();
+ }, 280);
+ }
+
+ function flushPendingSaves() {
+ if (_saveStateDebounceTimer) {
+ clearTimeout(_saveStateDebounceTimer);
+ _saveStateDebounceTimer = null;
+ saveState();
+ }
+ if (_saveV13DebounceTimer) {
+ clearTimeout(_saveV13DebounceTimer);
+ _saveV13DebounceTimer = null;
+ saveV13Extras();
+ }
  }
 
  function saveSwaps() {
@@ -3869,9 +3932,9 @@ const SWAP_GROUPS = {
  showToast((added ? `Dodano do „W domu”: ${added}` : 'Wszystko już było w „W domu”') + (tracked ? ` · ilości: ${tracked}` : ''));
  }
 
- function renderHomeView() {
+ function buildHomeDeptsHtml(queryRaw) {
  const keys = allHomeKeys();
- const q = state.homeQuery.trim().toLowerCase();
+ const q = String(queryRaw || '').trim().toLowerCase();
  const filteredKeys = q
  ? keys.filter(k => prettyHomeLabel(k).toLowerCase().includes(q) || k.toLowerCase().includes(q))
  : keys;
@@ -3880,6 +3943,32 @@ const SWAP_GROUPS = {
  dept,
  keys: filteredKeys.filter(k => homeDept(k) === dept)
  })).filter(g => g.keys.length > 0);
+
+ return byDept.map(g => {
+ const selectedInDept = g.keys.filter(k => state.home.has(k)).length;
+ return `
+ <div class="space-y-2">
+ <div class="flex items-center justify-between text-xs">
+ <span class="font-semibold text-slate-200">${esc(g.dept)}</span>
+ <span class="text-slate-400">${selectedInDept}/${g.keys.length}</span>
+ </div>
+ <div class="flex flex-wrap gap-1.5">
+ ${g.keys.map(k => {
+ const active = state.home.has(k);
+ return `
+ <button type="button" data-action="toggle-home-key" data-home-key="${esc(k)}" class="px-2.5 py-1.5 rounded-xl text-xs border transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-semibold' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">
+ ${active ? '✓ ' : ''}${esc(prettyHomeLabel(k))}
+ </button>
+ `;
+ }).join('')}
+ </div>
+ </div>
+ `;
+ }).join('');
+ }
+
+ function renderHomeView() {
+ const homeDeptsHtml = buildHomeDeptsHtml(state.homeQuery);
 
  const staplesAllOn = HOME_STAPLES.every(k => state.home.has(k));
  const dayPlan = currentDayPlan();
@@ -4065,27 +4154,7 @@ const SWAP_GROUPS = {
  </div>
 
  <div id="home-depts-results" class="space-y-3">
- ${byDept.map(g => {
- const selectedInDept = g.keys.filter(k => state.home.has(k)).length;
- return `
- <div class="space-y-2">
- <div class="flex items-center justify-between text-xs">
- <span class="font-semibold text-slate-200">${esc(g.dept)}</span>
- <span class="text-slate-400">${selectedInDept}/${g.keys.length}</span>
- </div>
- <div class="flex flex-wrap gap-1.5">
- ${g.keys.map(k => {
- const active = state.home.has(k);
- return `
- <button type="button" data-action="toggle-home-key" data-home-key="${esc(k)}" class="px-2.5 py-1.5 rounded-xl text-xs border transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-semibold' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">
- ${active ? '✓ ' : ''}${esc(prettyHomeLabel(k))}
- </button>
- `;
- }).join('')}
- </div>
- </div>
- `;
- }).join('')}
+ ${homeDeptsHtml}
  </div>
  </div>
 
@@ -4286,10 +4355,10 @@ const SWAP_GROUPS = {
  `;
  }
 
- function renderRecipeBreakdown(rec, { showPickBtn = true } = {}) {
+ function renderRecipeBreakdown(rec, { showPickBtn = true, precomputedRows = null, precomputedMacros = null } = {}) {
  const dayPlan = currentDayPlan();
- const rows = resolvedIngredients(rec);
- const m = recipeMacros(rec);
+ const rows = precomputedRows || resolvedIngredients(rec);
+ const m = precomputedMacros || recipeMacros(rec, rows);
  const isPicked = dayPlan[rec.meal] === rec.id;
  const isFav = state.favs.has(rec.id);
  const isHidden = state.hidden.has(rec.id);
@@ -4374,7 +4443,7 @@ const SWAP_GROUPS = {
  }).join('');
 
  return `
- <article class="bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
+ <article class="cv-card bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
  <div class="flex items-start justify-between gap-2">
  <div class="min-w-0 space-y-1">
  <div class="flex flex-wrap items-center gap-1.5">
@@ -4661,7 +4730,7 @@ const SWAP_GROUPS = {
  }, { kcal: 0, b: 0, t: 0, w: 0 });
  }
 
- function renderSharedScaleView() {
+ function buildSharedResultsHtml() {
  const dayPlan = currentDayPlan();
  const pickedIds = new Set(['s', 'o', 'k'].map(m => dayPlan[m]).filter(Boolean));
  const q = state.sharedSearch.trim().toLowerCase();
@@ -4672,24 +4741,50 @@ const SWAP_GROUPS = {
  if (state.sharedMealFilter === 's' || state.sharedMealFilter === 'o' || state.sharedMealFilter === 'k') {
  if (r.meal !== state.sharedMealFilter) return false;
  }
- if (q) {
- const inTitle = r.name.toLowerCase().includes(q);
- const inIng = (r.ing || []).some(i => i.name.toLowerCase().includes(q));
- if (!inTitle && !inIng) return false;
- }
+ if (q && !getRecipeSearchText(r).includes(q)) return false;
  return true;
  });
 
- const listHtml = filtered.length ? filtered.map(rec => {
- const m1600 = recipeMacrosForTarget(rec, 1600);
- const m2200 = recipeMacrosForTarget(rec, 2200);
+ return filtered.length ? filtered.map(rec => {
+ const sharedRows = (rec.ing || []).map((item, idx) => resolvedSharedRow(rec, item, idx));
+ let m1600;
+ let m2200;
+ if (rec && rec.manualMacros && Number(rec.manualMacros.kcal) > 0) {
+ const s2200 = KCAL_MULT[rec.meal] || 1;
+ m1600 = {
+ kcal: Number(rec.manualMacros.kcal),
+ b: Number(rec.manualMacros.b || 0),
+ t: Number(rec.manualMacros.t || 0),
+ w: Number(rec.manualMacros.w || 0)
+ };
+ m2200 = {
+ kcal: m1600.kcal * s2200,
+ b: m1600.b * s2200,
+ t: m1600.t * s2200,
+ w: m1600.w * s2200
+ };
+ } else {
+ m1600 = { kcal: 0, b: 0, t: 0, w: 0 };
+ m2200 = { kcal: 0, b: 0, t: 0, w: 0 };
+ for (let i = 0; i < sharedRows.length; i++) {
+ const sr = sharedRows[i];
+ m1600.kcal += sr.kcal1600;
+ m1600.b += sr.g1600 * sr.nutr[1];
+ m1600.t += sr.g1600 * sr.nutr[2];
+ m1600.w += sr.g1600 * sr.nutr[3];
+ m2200.kcal += sr.kcal2200;
+ m2200.b += sr.g2200 * sr.nutr[1];
+ m2200.t += sr.g2200 * sr.nutr[2];
+ m2200.w += sr.g2200 * sr.nutr[3];
+ }
+ }
  const isPicked = pickedIds.has(rec.id);
  const tasteBadge = rec.taste === 'sweet'
  ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-pink-500/15 text-pink-300 border border-pink-500/30">Na słodko</span>'
  : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">Wytrawne</span>';
 
- const rowsHtml = (rec.ing || []).map((item, idx) => {
- const sr = resolvedSharedRow(rec, item, idx);
+ const rowsHtml = sharedRows.map((sr, idx) => {
+ const item = (rec.ing || [])[idx] || {};
  const sumG = sr.g1600 + sr.g2200;
  const sumKcal = sr.kcal1600 + sr.kcal2200;
  const isSwapOpen = state.openSwap === sr.key;
@@ -4786,7 +4881,7 @@ const SWAP_GROUPS = {
  const totalW = m1600.w + m2200.w;
 
  return `
- <article class="bg-slate-900 border ${isPicked ? 'border-emerald-600/50' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
+ <article class="cv-card bg-slate-900 border ${isPicked ? 'border-emerald-600/50' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
  <div class="flex items-start justify-between gap-2">
  <div class="min-w-0 space-y-1">
  <div class="flex flex-wrap items-center gap-1.5">
@@ -4832,6 +4927,10 @@ const SWAP_GROUPS = {
  <p class="text-xs text-slate-400">${state.sharedMealFilter === 'picked' ? `Nie wybrano jeszcze posiłków w planie (${relativeDayLabel(state.activeDay)}). Przełącz filtr na „Wszystkie” lub wybierz dania.` : 'Zmień filtr lub hasło wyszukiwania.'}</p>
  </div>
  `;
+ }
+
+ function renderSharedScaleView() {
+ const listHtml = buildSharedResultsHtml();
 
  return `
  <div class="space-y-4">
@@ -4863,33 +4962,33 @@ const SWAP_GROUPS = {
  `;
  }
 
- function renderAllRecipesView() {
+ function buildAllRecipesResultsData() {
  const q = state.search.trim().toLowerCase();
- const filtered = RECIPES.filter(rec => {
- if (state.hidden.has(rec.id)) return false;
- if (state.tab === 's' && rec.meal !== 's') return false;
- if (state.tab === 'o' && rec.meal !== 'o') return false;
- if (state.tab === 'k' && rec.meal !== 'k') return false;
- if (state.tab === 'favs' && !state.favs.has(rec.id)) return false;
- if (state.filter === 'sweet' && rec.taste !== 'sweet') return false;
- if (state.filter === 'savory' && rec.taste !== 'savory') return false;
- if (state.prefFilter === 'fast10' && Number(rec.min) > 10) return false;
- if (state.prefFilter === 'fast15' && Number(rec.min) > 15) return false;
- if (state.prefFilter === 'noRawMeat' && hasRawMeat(rec)) return false;
- if (state.highProteinOnly && recipeMacros(rec).b < 40) return false;
- if (q) {
- const matchName = rec.name.toLowerCase().includes(q);
- const matchIng = (rec.ing || []).some(i => i.name.toLowerCase().includes(q));
- if (!matchName && !matchIng) return false;
+ const entries = [];
+ for (let i = 0; i < RECIPES.length; i++) {
+ const rec = RECIPES[i];
+ if (state.hidden.has(rec.id)) continue;
+ if (state.tab === 's' && rec.meal !== 's') continue;
+ if (state.tab === 'o' && rec.meal !== 'o') continue;
+ if (state.tab === 'k' && rec.meal !== 'k') continue;
+ if (state.tab === 'favs' && !state.favs.has(rec.id)) continue;
+ if (state.filter === 'sweet' && rec.taste !== 'sweet') continue;
+ if (state.filter === 'savory' && rec.taste !== 'savory') continue;
+ if (state.prefFilter === 'fast10' && Number(rec.min) > 10) continue;
+ if (state.prefFilter === 'fast15' && Number(rec.min) > 15) continue;
+ if (state.prefFilter === 'noRawMeat' && hasRawMeat(rec)) continue;
+ if (q && !getRecipeSearchText(rec).includes(q)) continue;
+ const rows = resolvedIngredients(rec);
+ const macros = recipeMacros(rec, rows);
+ if (state.highProteinOnly && macros.b < 40) continue;
+ entries.push({ rec, rows, macros });
  }
- return true;
- });
  if (state.sortMode === 'rating') {
- filtered.sort((a, b) => {
- const ra = getRecipeMeta(a.id).rating;
- const rb = getRecipeMeta(b.id).rating;
+ entries.sort((a, b) => {
+ const ra = getRecipeMeta(a.rec.id).rating;
+ const rb = getRecipeMeta(b.rec.id).rating;
  if (rb !== ra) return rb - ra;
- return Number(a.id) - Number(b.id);
+ return Number(a.rec.id) - Number(b.rec.id);
  });
  }
 
@@ -4897,6 +4996,21 @@ const SWAP_GROUPS = {
  const active = q === ch.toLowerCase();
  return `<button type="button" data-action="quick-search" data-q="${esc(ch)}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${esc(ch)}</button>`;
  }).join('');
+
+ const cardsHtml = entries.length
+ ? entries.map(e => renderRecipeBreakdown(e.rec, { precomputedRows: e.rows, precomputedMacros: e.macros })).join('')
+ : `
+ <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
+ <p class="text-sm font-semibold text-white">Brak przepisów dla wybranego filtra</p>
+ <p class="text-xs text-slate-400">Wyczyść wyszukiwanie lub zmień filtr smaku / czasu.</p>
+ </div>
+ `;
+
+ return { count: entries.length, quickChipsHtml, cardsHtml };
+ }
+
+ function renderAllRecipesView() {
+ const { count, quickChipsHtml, cardsHtml } = buildAllRecipesResultsData();
 
  const prefChipsHtml = [
  ['all', 'Wszystkie czasy'],
@@ -4907,15 +5021,6 @@ const SWAP_GROUPS = {
  const active = state.prefFilter === val;
  return `<button type="button" data-action="set-pref-filter" data-pref="${val}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>`;
  }).join('') + `<button type="button" data-action="toggle-high-protein" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${state.highProteinOnly ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">Białko ≥ 40 g</button>`;
-
- const cardsHtml = filtered.length
- ? filtered.map(rec => renderRecipeBreakdown(rec)).join('')
- : `
- <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
- <p class="text-sm font-semibold text-white">Brak przepisów dla wybranego filtra</p>
- <p class="text-xs text-slate-400">Wyczyść wyszukiwanie lub zmień filtr smaku / czasu.</p>
- </div>
- `;
 
  return `
  <div class="space-y-3">
@@ -4933,7 +5038,7 @@ const SWAP_GROUPS = {
  <div class="flex items-center gap-2">
  <button type="button" data-action="toggle-sort-mode" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${state.sortMode === 'rating' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${state.sortMode === 'rating' ? '★ Najwyżej ocenione' : '⇅ Sortuj: ★'}</button>
  <button type="button" data-action="open-custom-recipe" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">+ Własny</button>
- <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200" id="recipe-count">${filtered.length}</strong></span>
+ <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200" id="recipe-count">${count}</strong></span>
  </div>
  </div>
 
@@ -5145,9 +5250,36 @@ const SWAP_GROUPS = {
  }
  }
 
- // Podczas pisania w wyszukiwarce odświeżamy tylko wyniki, a pole tekstowe zostaje nietknięte
- // (dzięki temu klawiatura na telefonie się nie zamyka i nic się nie przycina).
+ // Bezpośrednia aktualizacja wyłącznie zmienionych fragmentów (bez parsowania całej zakładki w <template>).
  function renderSearchResults(patchIds) {
+ if (!Array.isArray(patchIds) || !patchIds.length) return;
+ if (patchIds.includes('recipe-results')) {
+ const resEl = document.getElementById('recipe-results');
+ if (!resEl) { renderMain(); return; }
+ const { count, quickChipsHtml, cardsHtml } = buildAllRecipesResultsData();
+ resEl.innerHTML = cardsHtml;
+ const cntEl = document.getElementById('recipe-count');
+ if (cntEl) cntEl.textContent = String(count);
+ const clrEl = document.getElementById('recipe-clear-slot');
+ if (clrEl) clrEl.innerHTML = state.search ? `<button type="button" data-action="clear-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : '';
+ const chipsEl = document.getElementById('recipe-quick-chips');
+ if (chipsEl) chipsEl.innerHTML = quickChipsHtml;
+ return;
+ }
+ if (patchIds.includes('home-depts-results')) {
+ const deptsEl = document.getElementById('home-depts-results');
+ if (!deptsEl) { renderMain(); return; }
+ deptsEl.innerHTML = buildHomeDeptsHtml(state.homeQuery);
+ const clrEl = document.getElementById('home-clear-slot');
+ if (clrEl) clrEl.innerHTML = state.homeQuery ? `<button type="button" data-action="clear-home-query" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : '';
+ return;
+ }
+ if (patchIds.includes('shared-results')) {
+ const sharedEl = document.getElementById('shared-results');
+ if (!sharedEl) { renderMain(); return; }
+ sharedEl.innerHTML = buildSharedResultsHtml();
+ return;
+ }
  const main = document.getElementById('main-content');
  if (!main) return;
  const tpl = document.createElement('template');
@@ -5168,7 +5300,7 @@ const SWAP_GROUPS = {
  searchRenderTimer = setTimeout(() => {
  searchRenderTimer = null;
  renderSearchResults(patchIds);
- }, 180);
+ }, 150);
  }
 
  function renderHeader() {
@@ -5305,21 +5437,38 @@ const SWAP_GROUPS = {
  }
  }
 
+ let _floatingBarSig = '';
  function renderFloatingBar() {
  const bar = document.getElementById('floating-bar');
  if (!bar) return;
  const t = state.timer;
  if (!t || (!t.running && t.remSec <= 0 && !t.done)) {
+ if (_floatingBarSig !== '') {
  bar.innerHTML = '';
+ _floatingBarSig = '';
+ }
  return;
  }
  const endStr = t.running && t.endTime ? ` · koniec o ${fmtEndClock(t.endTime)}` : '';
+ const metaText = `${t.label || 'Minutnik'}${endStr}`;
+ const clockText = t.done ? '🔔 GOTOWE!' : fmtClock(t.remSec);
+ const sig = `${t.done ? 1 : 0}|${t.running ? 1 : 0}`;
+ if (_floatingBarSig === sig) {
+ const metaEl = bar.querySelector('[data-timer-meta]');
+ const clockEl = bar.querySelector('[data-timer-clock]');
+ if (metaEl && clockEl) {
+ if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
+ if (clockEl.textContent !== clockText) clockEl.textContent = clockText;
+ return;
+ }
+ }
+ _floatingBarSig = sig;
 
  bar.innerHTML = `
  <div class="pointer-events-auto bg-slate-900/95 backdrop-blur border ${t.done ? 'border-emerald-400' : 'border-amber-500/50'} rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2">
  <div class="min-w-0">
- <p class="text-[11px] text-slate-400 truncate">${esc(t.label || 'Minutnik')}${endStr}</p>
- <p class="text-sm font-bold font-mono ${t.done ? 'text-emerald-300' : 'text-amber-300'}">${t.done ? '🔔 GOTOWE!' : fmtClock(t.remSec)}</p>
+ <p data-timer-meta class="text-[11px] text-slate-400 truncate">${esc(metaText)}</p>
+ <p data-timer-clock class="text-sm font-bold font-mono ${t.done ? 'text-emerald-300' : 'text-amber-300'}">${clockText}</p>
  </div>
  <div class="flex items-center gap-1.5 shrink-0">
  <button type="button" data-action="test-sound" title="Test dźwięku" aria-label="Test dźwięku" class="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-amber-300 hover:bg-slate-700">🔊</button>
@@ -6283,6 +6432,7 @@ const SWAP_GROUPS = {
  }
 
  if (action === 'export-json') {
+ flushPendingSaves();
  exportJsonBackup();
  return;
  }
@@ -6667,7 +6817,7 @@ const SWAP_GROUPS = {
 
  if (target.id === 'home-search-input') {
  state.homeQuery = target.value;
- scheduleSearchRender(['home-depts-results', 'home-clear-slot', 'home-matched-card']);
+ scheduleSearchRender(['home-depts-results', 'home-clear-slot']);
  return;
  }
 
@@ -6682,7 +6832,7 @@ const SWAP_GROUPS = {
  const v = parseDecimalAmount(target.value);
  if (Number.isFinite(v) && v > 0) state.stock[k] = v;
  else if (String(target.value || '').trim() === '' || v === 0) delete state.stock[k];
- saveState();
+ scheduleSaveStateDebounced();
  return;
  }
 
@@ -6704,7 +6854,7 @@ const SWAP_GROUPS = {
  const hadNote = Boolean(cur.note.trim());
  if (cur.rating === 0 && !cur.tags.length && !note.trim()) delete state.recipeMeta[id];
  else state.recipeMeta[id] = { rating: cur.rating, tags: [...cur.tags], note };
- saveV13Extras();
+ scheduleSaveV13Debounced();
  if (!hadNote && note.trim() && typeof PostepyApp !== 'undefined' && typeof PostepyApp.checkBadges === 'function') {
  PostepyApp.checkBadges(false);
  }
@@ -6897,7 +7047,17 @@ const SWAP_GROUPS = {
  }
  };
 
- document.addEventListener('visibilitychange', onAppWakeOrInteract);
+ document.addEventListener('visibilitychange', () => {
+ if (document.hidden) flushPendingSaves();
+ onAppWakeOrInteract();
+ });
+ document.addEventListener('focusout', (e) => {
+ const t = e.target;
+ if (t && t.dataset && (t.dataset.stockInput !== undefined || t.dataset.recipeNote !== undefined)) {
+ flushPendingSaves();
+ }
+ });
+ window.addEventListener('pagehide', flushPendingSaves);
  window.addEventListener('pageshow', onAppWakeOrInteract);
  window.addEventListener('focus', onAppWakeOrInteract);
  document.addEventListener('pointerdown', () => {
@@ -7760,8 +7920,8 @@ const PostepyApp = (() => {
     return { badges, counts, pantryMeals, tested };
   }
 
-  function checkBadges(silent = false) {
-    const { badges } = computeBadges();
+  function checkBadges(silent = false, precomputed = null) {
+    const { badges } = precomputed || computeBadges();
     const unlockedNow = badges.filter(b => b.ok);
     if (stateP.unlockedBadges === null) {
       stateP.unlockedBadges = unlockedNow.map(b => b.id);
@@ -7785,8 +7945,9 @@ const PostepyApp = (() => {
   }
 
   function renderKitchenStats() {
-    const { badges, counts, pantryMeals, tested } = computeBadges();
-    checkBadges(false);
+    const computed = computeBadges();
+    const { badges, counts, pantryMeals, tested } = computed;
+    checkBadges(false, computed);
     const recipesCountEl = $('pr-recipes-count');
     if (!recipesCountEl) return;
 
@@ -7912,7 +8073,19 @@ const PostepyApp = (() => {
   }
 
   load();
-  window.addEventListener('resize', renderWeightChart);
+  let _weightResizeTimer = null;
+  let _weightResizeRaf = 0;
+  window.addEventListener('resize', () => {
+    if (_weightResizeTimer) clearTimeout(_weightResizeTimer);
+    _weightResizeTimer = setTimeout(() => {
+      _weightResizeTimer = null;
+      if (_weightResizeRaf) cancelAnimationFrame(_weightResizeRaf);
+      _weightResizeRaf = requestAnimationFrame(() => {
+        _weightResizeRaf = 0;
+        renderWeightChart();
+      });
+    }, 150);
+  }, { passive: true });
   return {
     render, addWeight, removeWeight, toggleSettings, saveSettings, pickPresetKcal, setRange,
     logMeal, removeMealByRef, logTodayPlan, pendingTodayCount, addManual, addRecentManual, removeMeal,
