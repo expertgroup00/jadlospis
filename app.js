@@ -426,11 +426,14 @@ const SWAP_GROUPS = {
  prefFilter: 'all',
  highProteinOnly: false,
  sortMode: 'default',
+ compactCards: true,
+ expandedCards: new Set(),
  theme: 'dark',
  onboardingDone: true,
  showOnboarding: false,
  onboardingStep: 0,
  showCustomModal: false,
+ showSettingsModal: false,
  recipeMeta: {},
  customRecipes: [],
  openNoteId: null,
@@ -1344,17 +1347,20 @@ const SWAP_GROUPS = {
  state.theme = p.theme === 'light' ? 'light' : 'dark';
  state.onboardingDone = typeof p.onboardingDone === 'boolean' ? p.onboardingDone : true;
  state.sortMode = p.sortMode === 'rating' ? 'rating' : 'default';
+ state.compactCards = typeof p.compactCards === 'boolean' ? p.compactCards : true;
  state.recipeMeta = sanitizeRecipeMeta(p.recipeMeta);
  state.customRecipes = Array.isArray(p.customRecipes) ? p.customRecipes.map(sanitizeCustomRecipe).filter(Boolean) : [];
  }
  } else {
  state.theme = 'dark';
+ state.compactCards = true;
  state.onboardingDone = hasExisting;
  state.showOnboarding = !hasExisting;
  state.onboardingStep = 0;
  }
  } catch (_) {
  state.theme = 'dark';
+ state.compactCards = true;
  state.onboardingDone = true;
  }
  applyTheme(state.theme);
@@ -1367,6 +1373,7 @@ const SWAP_GROUPS = {
  theme: state.theme,
  onboardingDone: Boolean(state.onboardingDone),
  sortMode: state.sortMode === 'rating' ? 'rating' : 'default',
+ compactCards: Boolean(state.compactCards),
  recipeMeta: state.recipeMeta || {},
  customRecipes: state.customRecipes || []
  }));
@@ -1420,9 +1427,103 @@ const SWAP_GROUPS = {
  copyToClipboard(text, 'Skopiowano przepis do schowka');
  }
 
+ function renderSettingsModal() {
+ const hiddenIds = Array.from(state.hidden || [])
+ .map(Number)
+ .filter(id => BY_ID.has(id))
+ .sort((a, b) => a - b);
+ const hiddenListHtml = hiddenIds.length
+ ? hiddenIds.map(id => {
+ const rec = BY_ID.get(id);
+ if (!rec) return '';
+ return `
+ <div class="hidden-rec-row">
+ <div class="hidden-rec-info">
+ <span class="hidden-rec-name">${esc(rec.name)}</span>
+ <span class="hidden-rec-meta">${esc(MEAL_LABEL[rec.meal] || '')} · ⏱ ${rec.min} min</span>
+ </div>
+ <button type="button" data-action="unhide-recipe" data-id="${rec.id}" class="hidden-rec-restore">Przywróć</button>
+ </div>
+ `;
+ }).join('')
+ : `<p class="v13-settings-empty">Brak ukrytych przepisów — wszystkie dania są widoczne na liście i w losowaniu.</p>`;
+
+ return `
+ <div class="v13-modal-backdrop" data-action="settings-backdrop">
+ <div class="v13-modal v13-settings-modal" role="dialog" aria-modal="true" aria-label="Ustawienia">
+ <div class="v13-settings-head">
+ <div>
+ <h3>⚙️ Ustawienia</h3>
+ <p class="v13-sub" style="margin-bottom:0;">Wygląd, lista przepisów, ukryte dania i kopia danych.</p>
+ </div>
+ <button type="button" data-action="close-settings" class="v13-close-btn" aria-label="Zamknij ustawienia">✕</button>
+ </div>
+
+ <div class="v13-settings-section">
+ <h4 class="v13-settings-label">Wygląd i lista przepisów</h4>
+ <div class="v13-settings-grid">
+ <button type="button" data-action="toggle-theme" class="v13-setting-tile">
+ <span class="v13-tile-icon">${state.theme === 'light' ? '☀️' : '🌙'}</span>
+ <span class="v13-tile-text">
+ <strong>Motyw</strong>
+ <small>${state.theme === 'light' ? 'Jasny' : 'Ciemny'}</small>
+ </span>
+ </button>
+ <button type="button" data-action="toggle-compact-cards" class="v13-setting-tile ${state.compactCards ? 'active' : ''}">
+ <span class="v13-tile-icon">${state.compactCards ? '▦' : '☰'}</span>
+ <span class="v13-tile-text">
+ <strong>Karty przepisów</strong>
+ <small>${state.compactCards ? 'Kompaktowe' : 'Rozwinięte'}</small>
+ </span>
+ </button>
+ </div>
+ </div>
+
+ <div class="v13-settings-section">
+ <h4 class="v13-settings-label">Dźwięk minutnika</h4>
+ <button type="button" data-action="test-sound" class="v13-settings-wide-btn">
+ <span>🔊 Test dźwięku</span>
+ <small>Sprawdź głośność i odblokuj audio na iPhone</small>
+ </button>
+ </div>
+
+ <div class="v13-settings-section">
+ <div class="v13-settings-sec-head">
+ <h4 class="v13-settings-label" style="margin:0;">Ukryte przepisy (${hiddenIds.length})</h4>
+ ${hiddenIds.length > 0 ? `<button type="button" data-action="unhide-all" class="v13-link-btn">Przywróć wszystkie</button>` : ''}
+ </div>
+ <div class="hidden-rec-list">${hiddenListHtml}</div>
+ </div>
+
+ <div class="v13-settings-section">
+ <h4 class="v13-settings-label">Kopia zapasowa i konfiguracja</h4>
+ <div class="v13-settings-grid">
+ <button type="button" data-action="export-json" class="v13-setting-tile">
+ <span class="v13-tile-icon">💾</span>
+ <span class="v13-tile-text">
+ <strong>Zapisz .json</strong>
+ <small>Pełna kopia pliku</small>
+ </span>
+ </button>
+ <button type="button" data-action="copy-jm1" class="v13-setting-tile">
+ <span class="v13-tile-icon">📋</span>
+ <span class="v13-tile-text">
+ <strong>Kopiuj kod</strong>
+ <small>Kod kopii JM1</small>
+ </span>
+ </button>
+ </div>
+ <div class="v13-settings-backup-note">${backupReminderHtml()}</div>
+ <button type="button" data-action="open-onboarding" class="v13-settings-onb-btn">👋 Uruchom ponownie konfigurację startową</button>
+ </div>
+ </div>
+ </div>
+ `;
+ }
+
  function renderV13Modals() {
  let root = document.getElementById('v13-modal-root');
- if (!state.showOnboarding && !state.showCustomModal) {
+ if (!state.showOnboarding && !state.showCustomModal && !state.showSettingsModal) {
  if (root) root.remove();
  return;
  }
@@ -1553,6 +1654,10 @@ const SWAP_GROUPS = {
  </div>
  </div>
  `;
+ return;
+ }
+ if (state.showSettingsModal) {
+ root.innerHTML = renderSettingsModal();
  }
  }
 
@@ -4565,7 +4670,7 @@ const SWAP_GROUPS = {
  `;
  }
 
- function renderRecipeBreakdown(rec, { showPickBtn = true, precomputedRows = null, precomputedMacros = null } = {}) {
+ function renderRecipeBreakdown(rec, { showPickBtn = true, precomputedRows = null, precomputedMacros = null, collapsible = false } = {}) {
  const dayPlan = currentDayPlan();
  const rows = precomputedRows || resolvedIngredients(rec);
  const m = precomputedMacros || recipeMacros(rec, rows);
@@ -4573,9 +4678,57 @@ const SWAP_GROUPS = {
  const isFav = state.favs.has(rec.id);
  const isHidden = state.hidden.has(rec.id);
  const isCooking = state.cookingId === rec.id;
+ const isExpanded = Boolean(state.expandedCards && state.expandedCards.has(rec.id));
+ const isCollapsed = Boolean(collapsible && !isExpanded);
  const tasteBadge = rec.taste === 'sweet'
  ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-pink-500/15 text-pink-300 border border-pink-500/30">Na słodko</span>'
  : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">Wytrawne</span>';
+ const customBadgeHtml = rec.isCustom ? '<span class="custom-badge">Własny</span>' : '';
+
+ if (isCollapsed) {
+ const umeta = getRecipeMeta(rec.id);
+ const metaPreview = [];
+ if (umeta.rating > 0) metaPreview.push(`<span class="rec-compact-rating">★ ${umeta.rating}</span>`);
+ umeta.tags.forEach(tg => metaPreview.push(`<span class="rec-compact-tag">${esc(tg)}</span>`));
+ return `
+ <article data-recipe-card="${rec.id}" class="cv-card recipe-card-compact bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
+ <div class="flex items-start justify-between gap-2">
+ <div class="rec-compact-head min-w-0 flex-1 space-y-1" data-action="toggle-card-expand" data-id="${rec.id}" role="button" tabindex="0" aria-expanded="false">
+ <div class="flex flex-wrap items-center gap-1.5">
+ <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${numOf(rec)}. ${MEAL_LABEL[rec.meal]}</span>
+ ${tasteBadge}
+ <span class="text-[11px] text-slate-400">⏱ ${rec.min} min</span>
+ ${customBadgeHtml}
+ </div>
+ <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${esc(rec.name)}</h3>
+ <p class="text-xs text-amber-300 font-semibold">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+ ${metaPreview.length ? `<div class="rec-compact-meta">${metaPreview.join('')}</div>` : ''}
+ </div>
+
+ <div class="flex items-center gap-1 shrink-0">
+ <button type="button" data-action="toggle-fav" data-id="${rec.id}" title="Ulubione" aria-label="Ulubione" class="w-8 h-8 rounded-xl border flex items-center justify-center text-xs transition ${isFav ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'}">
+ ${isFav ? '♥' : '♡'}
+ </button>
+ <button type="button" data-action="toggle-cooking" data-id="${rec.id}" title="Tryb gotowania" aria-label="Tryb gotowania" class="px-2.5 h-8 rounded-xl border text-[11px] font-semibold transition ${isCooking ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">
+ ${isCooking ? '🍳 Gotuję' : '🍳'}
+ </button>
+ <button type="button" data-action="toggle-card-expand" data-id="${rec.id}" title="Rozwiń przepis" aria-label="Rozwiń przepis" aria-expanded="false" class="rec-expand-icon-btn">▾</button>
+ </div>
+ </div>
+
+ <div class="rec-compact-foot">
+ ${showPickBtn ? `
+ <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz do dnia" class="px-3 h-8 rounded-xl border text-xs font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400'}">
+ ${isPicked ? `✓ W planie (${relativeDayLabel(state.activeDay)})` : `+ Dodaj do planu`}
+ </button>
+ ` : '<span></span>'}
+ <button type="button" data-action="toggle-card-expand" data-id="${rec.id}" aria-expanded="false" class="rec-expand-btn">
+ ▾ Składniki i kroki
+ </button>
+ </div>
+ </article>
+ `;
+ }
 
  const ingTableHtml = rows.map(r => {
  const isSwapOpen = state.openSwap === r.key;
@@ -4653,19 +4806,20 @@ const SWAP_GROUPS = {
  }).join('');
 
  return `
- <article class="cv-card bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
+ <article data-recipe-card="${rec.id}" class="cv-card bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
  <div class="flex items-start justify-between gap-2">
  <div class="min-w-0 space-y-1">
  <div class="flex flex-wrap items-center gap-1.5">
  <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${numOf(rec)}. ${MEAL_LABEL[rec.meal]}</span>
  ${tasteBadge}
  <span class="text-[11px] text-slate-400">⏱ ${rec.min} min</span>
+ ${customBadgeHtml}
  </div>
  <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${esc(rec.name)}</h3>
  <p class="text-xs text-amber-300 font-semibold">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
  </div>
 
- <div class="flex items-center gap-1 shrink-0">
+ <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
  <button type="button" data-action="toggle-fav" data-id="${rec.id}" title="Ulubione" aria-label="Ulubione" class="w-8 h-8 rounded-xl border flex items-center justify-center text-xs transition ${isFav ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'}">
  ${isFav ? '♥' : '♡'}
  </button>
@@ -4676,6 +4830,9 @@ const SWAP_GROUPS = {
  <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz do dnia" class="px-3 h-8 rounded-xl border text-xs font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400'}">
  ${isPicked ? `✓ ${relativeDayLabel(state.activeDay)}` : `+ ${relativeDayLabel(state.activeDay)}`}
  </button>
+ ` : ''}
+ ${collapsible ? `
+ <button type="button" data-action="toggle-card-expand" data-id="${rec.id}" title="Zwiń przepis" aria-label="Zwiń przepis" aria-expanded="true" class="rec-expand-btn rec-expand-btn-top">▴ Zwiń</button>
  ` : ''}
  </div>
  </div>
@@ -4728,7 +4885,7 @@ const SWAP_GROUPS = {
  })()}
 
  <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
- <span class="inline-flex items-center gap-1.5">Przepis: ${MEAL_LABEL[rec.meal].toLowerCase()} ${numOf(rec)} · tryb ~${state.kcal} kcal ${rec.isCustom ? '<span class="custom-badge">Własny</span>' : ''}</span>
+ <span class="inline-flex items-center gap-1.5">Przepis: ${MEAL_LABEL[rec.meal].toLowerCase()} ${numOf(rec)} · tryb ~${state.kcal} kcal ${customBadgeHtml}</span>
  <div class="flex items-center gap-3">
  ${rec.isCustom ? `<button type="button" data-action="delete-custom-recipe" data-id="${rec.id}" class="text-rose-400 hover:text-rose-300 font-semibold">Usuń własny</button>` : ''}
  <button type="button" data-action="toggle-hidden" data-id="${rec.id}" class="hover:text-slate-300">
@@ -5244,7 +5401,7 @@ const SWAP_GROUPS = {
  }).join('');
 
  const cardsHtml = entries.length
- ? entries.map(e => renderRecipeBreakdown(e.rec, { precomputedRows: e.rows, precomputedMacros: e.macros })).join('')
+ ? entries.map(e => renderRecipeBreakdown(e.rec, { precomputedRows: e.rows, precomputedMacros: e.macros, collapsible: Boolean(state.compactCards) })).join('')
  : `
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
  <p class="text-sm font-semibold text-white">Brak przepisów dla wybranego filtra</p>
@@ -5288,7 +5445,8 @@ const SWAP_GROUPS = {
  <button type="button" data-action="set-filter" data-filter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${state.filter === val ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>
  `).join('')}
  </div>
- <div class="flex items-center gap-2">
+ <div class="flex items-center gap-2 flex-wrap">
+ <button type="button" id="toggle-compact-btn" data-action="toggle-compact-cards" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.compactCards ? 'bg-sky-500/15 text-sky-300 border-sky-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}" title="Przełącz widok kart przepisów">${state.compactCards ? '▦ Kompakt' : '☰ Pełne'}</button>
  <button type="button" data-action="toggle-sort-mode" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.sortMode === 'rating' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${state.sortMode === 'rating' ? '★ Najwyżej' : '⇅ Sortuj: ★'}</button>
  <button type="button" data-action="open-custom-recipe" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">+ Własny</button>
  <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200" id="recipe-count">${count}</strong></span>
@@ -5592,9 +5750,7 @@ const SWAP_GROUPS = {
  <button type="button" data-action="set-tab" data-tab="favs" aria-label="Ulubione" title="Ulubione" class="header-chip-btn inline-flex items-center rounded-xl text-xs font-bold leading-none border transition ${isFavs ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-slate-700 hover:text-white'}">
  ❤️ (${state.favs.size})
  </button>
- <button type="button" data-action="toggle-theme" class="theme-toggle-btn" title="${state.theme === 'light' ? 'Przełącz na tryb ciemny' : 'Przełącz na tryb jasny'}" aria-label="Zmień motyw">
- ${state.theme === 'light' ? '🌙' : '☀️'}
- </button>
+ <button type="button" data-action="open-settings" class="header-settings-btn ${state.showSettingsModal ? 'is-active' : ''}" title="Ustawienia" aria-label="Ustawienia">⚙️</button>
  </div>
  </div>
  ${snap ? `
@@ -5838,6 +5994,7 @@ const SWAP_GROUPS = {
  theme: state.theme,
  onboardingDone: Boolean(state.onboardingDone),
  sortMode: state.sortMode,
+ compactCards: Boolean(state.compactCards),
  recipeMeta: state.recipeMeta || {},
  customRecipes: state.customRecipes || []
  },
@@ -5995,6 +6152,7 @@ const SWAP_GROUPS = {
  if (!['all', 's', 'o', 'k', 'favs'].includes(state.tab)) state.tab = 'all';
  state.showCustomModal = false;
  state.showOnboarding = false;
+ state.showSettingsModal = false;
  render();
  const inp = document.getElementById('recipe-search-input');
  if (inp) {
@@ -6137,11 +6295,100 @@ const SWAP_GROUPS = {
 
  if (action === 'toggle-hidden') {
  const id = Number(btn.dataset.id);
- if (state.hidden.has(id)) state.hidden.delete(id);
- else state.hidden.add(id);
+ const hiding = !state.hidden.has(id);
+ if (hiding) state.hidden.add(id);
+ else state.hidden.delete(id);
  saveState();
  renderTabs();
  renderMain();
+ if (state.showSettingsModal) renderV13Modals();
+ if (hiding) showToast('Ukryto przepis — możesz go przywrócić w ⚙️ Ustawieniach');
+ else showToast('Przywrócono przepis');
+ return;
+ }
+
+ if (action === 'unhide-recipe') {
+ const id = Number(btn.dataset.id);
+ const rec = BY_ID.get(id);
+ state.hidden.delete(id);
+ saveState();
+ renderTabs();
+ renderMain();
+ renderV13Modals();
+ if (rec) showToast(`Przywrócono: ${rec.name}`);
+ return;
+ }
+
+ if (action === 'unhide-all') {
+ const cnt = state.hidden.size;
+ if (cnt > 0) {
+ state.hidden.clear();
+ saveState();
+ renderTabs();
+ renderMain();
+ renderV13Modals();
+ showToast(`Przywrócono wszystkie ukryte przepisy (${cnt})`);
+ }
+ return;
+ }
+
+ if (action === 'toggle-compact-cards') {
+ state.compactCards = !state.compactCards;
+ if (state.expandedCards) state.expandedCards.clear();
+ saveV13Extras();
+ const btnEl = document.getElementById('toggle-compact-btn');
+ if (btnEl) {
+ btnEl.textContent = state.compactCards ? '▦ Kompakt' : '☰ Pełne';
+ btnEl.className = `px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.compactCards ? 'bg-sky-500/15 text-sky-300 border-sky-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}`;
+ }
+ if (document.getElementById('recipe-results')) renderSearchResults(['recipe-results']);
+ if (state.showSettingsModal) renderV13Modals();
+ showToast(state.compactCards ? 'Widok kart: Kompaktowy' : 'Widok kart: Pełny');
+ return;
+ }
+
+ if (action === 'toggle-card-expand') {
+ const id = Number(btn.dataset.id);
+ const rec = BY_ID.get(id);
+ if (!rec) return;
+ if (!state.expandedCards) state.expandedCards = new Set();
+ if (state.expandedCards.has(id)) state.expandedCards.delete(id);
+ else state.expandedCards.add(id);
+ const cardEl = document.querySelector(`article[data-recipe-card="${id}"]`);
+ if (cardEl && cardEl.parentNode) {
+ const tmp = document.createElement('div');
+ tmp.innerHTML = renderRecipeBreakdown(rec, { collapsible: Boolean(state.compactCards) }).trim();
+ const fresh = tmp.firstElementChild;
+ if (fresh) {
+ cardEl.parentNode.replaceChild(fresh, cardEl);
+ return;
+ }
+ }
+ renderSearchResults(['recipe-results']);
+ return;
+ }
+
+ if (action === 'open-settings') {
+ state.showSettingsModal = true;
+ state.showOnboarding = false;
+ state.showCustomModal = false;
+ renderHeader();
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'close-settings') {
+ state.showSettingsModal = false;
+ renderHeader();
+ renderV13Modals();
+ return;
+ }
+
+ if (action === 'settings-backdrop') {
+ if (ev && ev.target !== btn) return;
+ state.showSettingsModal = false;
+ renderHeader();
+ renderV13Modals();
  return;
  }
 
@@ -6149,6 +6396,7 @@ const SWAP_GROUPS = {
  applyTheme(state.theme === 'light' ? 'dark' : 'light');
  saveV13Extras();
  renderHeader();
+ if (state.showSettingsModal) renderV13Modals();
  return;
  }
 
@@ -6161,8 +6409,10 @@ const SWAP_GROUPS = {
  }
 
  if (action === 'open-onboarding') {
+ state.showSettingsModal = false;
  state.showOnboarding = true;
  state.onboardingStep = 0;
+ renderHeader();
  renderV13Modals();
  return;
  }
@@ -7222,6 +7472,7 @@ const SWAP_GROUPS = {
    if (incV13.onboardingDone) state.showOnboarding = false;
   }
   if (incV13.sortMode === 'rating' || incV13.sortMode === 'default') state.sortMode = incV13.sortMode;
+  if (typeof incV13.compactCards === 'boolean') state.compactCards = incV13.compactCards;
   if (incV13.recipeMeta && typeof incV13.recipeMeta === 'object') {
    state.recipeMeta = sanitizeRecipeMeta(incV13.recipeMeta);
   }
@@ -7301,6 +7552,17 @@ const SWAP_GROUPS = {
  });
 
  document.addEventListener('keydown', (e) => {
+ if (e.key === 'Escape' && state.showSettingsModal) {
+ state.showSettingsModal = false;
+ renderHeader();
+ renderV13Modals();
+ return;
+ }
+ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.dataset && e.target.dataset.action === 'toggle-card-expand') {
+ e.preventDefault();
+ handleActionClick(e.target, e);
+ return;
+ }
  if (e.key === 'Enter' && e.target && e.target.id === 'jm1-code-input') {
  e.preventDefault();
  if (applyBackupCode(e.target.value)) {
