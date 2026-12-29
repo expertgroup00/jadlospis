@@ -425,7 +425,10 @@ const SWAP_GROUPS = {
  filter: 'all',
  prefFilter: 'all',
  highProteinOnly: false,
+ highSatietyOnly: false,
+ fitTodayLimit: false,
  sortMode: 'default',
+ lightRecipes: new Set(),
  compactCards: true,
  expandedCards: new Set(),
  theme: 'dark',
@@ -830,10 +833,90 @@ const SWAP_GROUPS = {
  const _homeKeyCache = new Map();
  const _swapOptionsCache = new Map();
  const _recipeSearchCache = new Map();
+ const _lightSavingsCache = new Map();
 
  function invalidateRecipeCaches() {
  _swapOptionsCache.clear();
  _recipeSearchCache.clear();
+ _lightSavingsCache.clear();
+ }
+
+ const LIGHT_SWAP_MAP = {
+ 'Mozzarella': 'Mozzarella light',
+ 'Ser żółty': 'Mozzarella light',
+ 'Serek śmietankowy Delikate': 'Serek śmietankowy light',
+ 'Serek Bieluch naturalny': 'Serek Bieluch naturalny lekki',
+ 'Jogurt naturalny 2%': 'Skyr naturalny'
+ };
+ const LIGHT_OIL_KEYS = new Set([
+ 'Oliwa z oliwek',
+ 'Oliwa z oliwek łagodna',
+ 'Olej z awokado rafinowany'
+ ]);
+
+ function lightRuleForIngredient(name, baseG) {
+ if (!name || !(baseG > 0)) return null;
+ const baseNutr = SWAP_NUTR_PER_G[name];
+ if (!baseNutr) return null;
+ const target = LIGHT_SWAP_MAP[name];
+ if (target && SWAP_NUTR_PER_G[target]) {
+ const targetNutr = SWAP_NUTR_PER_G[target];
+ if (Number(targetNutr[0]) < Number(baseNutr[0])) {
+ return { name: target, g: baseG, note: `Light: ${target} zamiast ${name}` };
+ }
+ }
+ if (LIGHT_OIL_KEYS.has(name) && baseG >= 5) {
+ const reducedG = Math.max(2, Math.round(baseG * 0.5));
+ if (reducedG < baseG) {
+ return { name, g: reducedG, note: 'Light: −50% tłuszczu' };
+ }
+ }
+ return null;
+ }
+
+ function recipeLightSavings(rec) {
+ if (!rec || !Array.isArray(rec.ing) || (rec.manualMacros && Number(rec.manualMacros.kcal) > 0)) return 0;
+ const cacheKey = `${rec.id}:${state.kcal}`;
+ const cached = _lightSavingsCache.get(cacheKey);
+ if (cached !== undefined) return cached;
+ let saved = 0;
+ for (let i = 0; i < rec.ing.length; i++) {
+ const item = rec.ing[i];
+ if (!item || !item.name) continue;
+ const baseG = ingredientGramsForKcal(rec, i, state.kcal);
+ const rule = lightRuleForIngredient(item.name, baseG);
+ if (!rule) continue;
+ const baseNutr = SWAP_NUTR_PER_G[item.name] || [0];
+ const lightNutr = SWAP_NUTR_PER_G[rule.name] || [0];
+ const diff = Math.round(baseG * baseNutr[0]) - Math.round(rule.g * lightNutr[0]);
+ if (diff > 0) saved += diff;
+ }
+ _lightSavingsCache.set(cacheKey, saved);
+ return saved;
+ }
+
+ function satietyIndex(macros) {
+ if (!macros || !(Number(macros.kcal) > 0)) return 0;
+ return Math.round((Number(macros.b || 0) / Number(macros.kcal)) * 1000) / 10;
+ }
+
+ function satietyBadgeHtml(macros, { compact = false } = {}) {
+ const p100 = satietyIndex(macros);
+ if (!(p100 > 0)) return '';
+ if (p100 >= 9.0) {
+ return `<span class="satiety-badge is-top" title="Bardzo sycące: ${fmtNum(p100)} g białka na 100 kcal">🔥 B: ${fmtNum(p100)}/100</span>`;
+ }
+ if (p100 >= 8.0) {
+ return `<span class="satiety-badge is-good" title="Sycące: ${fmtNum(p100)} g białka na 100 kcal">B: ${fmtNum(p100)}/100</span>`;
+ }
+ return compact ? '' : `<span class="satiety-inline" title="${fmtNum(p100)} g białka na 100 kcal">B: ${fmtNum(p100)}/100</span>`;
+ }
+
+ function getTodayRemainingKcal() {
+ if (typeof PostepyApp === 'undefined' || typeof PostepyApp.getTodaySnapshot !== 'function') return null;
+ const snap = PostepyApp.getTodaySnapshot();
+ if (!snap || !(Number(snap.targetKcal) > 0)) return null;
+ return Math.round(Number(snap.targetKcal) - Number(snap.eatenKcal || 0));
  }
 
  const _PL_MAP = {
@@ -1180,22 +1263,34 @@ const SWAP_GROUPS = {
 
  function resolvedIngredients(rec) {
  const scale = mealScale(rec);
+ const isLight = Boolean(state.lightRecipes && state.lightRecipes.has(rec.id));
  return (rec.ing || []).map((item, idx) => {
  const key = `${rec.id}:${idx}`;
  const chosen = state.swaps.get(key);
  const options = swapOptionsFor(rec, idx);
  const matchedOpt = chosen ? options.find(o => o.name === chosen) : null;
- const activeName = matchedOpt ? matchedOpt.name : item.name;
- const baseG = matchedOpt ? matchedOpt.g : Number(item.g || 0);
- const scaledG = matchedOpt
- ? Math.max(1, Math.round(baseG * scale))
+ let activeName = matchedOpt ? matchedOpt.name : item.name;
+ const origScaledG = matchedOpt
+ ? Math.max(1, Math.round(matchedOpt.g * scale))
  : ingredientGramsForKcal(rec, idx, state.kcal);
+ let scaledG = origScaledG;
+ let lightApplied = false;
+ let lightNote = '';
+ if (isLight && !matchedOpt) {
+ const rule = lightRuleForIngredient(item.name, origScaledG);
+ if (rule) {
+ activeName = rule.name;
+ scaledG = rule.g;
+ lightApplied = true;
+ lightNote = rule.note;
+ }
+ }
  const nutr = SWAP_NUTR_PER_G[activeName] || [0, 0, 0, 0];
  const kcal = Math.round(scaledG * nutr[0]);
  const b = scaledG * nutr[1];
  const t = scaledG * nutr[2];
  const w = scaledG * nutr[3];
- const unitLabel = matchedOpt
+ const unitLabel = (matchedOpt || lightApplied)
  ? formatDisplayUnit(activeName, scaledG, `${scaledG} g`)
  : formatDisplayUnit(activeName, scaledG, state.kcal === 2200 ? (pieceLabel(item, scaledG) || `${scaledG} g`) : item.unit);
 
@@ -1210,6 +1305,8 @@ const SWAP_GROUPS = {
  name: activeName,
  homeKey,
  isSwapped: Boolean(matchedOpt),
+ lightApplied,
+ lightNote,
  options,
  g: scaledG,
  unitLabel,
@@ -1346,14 +1443,16 @@ const SWAP_GROUPS = {
  if (p && typeof p === 'object') {
  state.theme = p.theme === 'light' ? 'light' : 'dark';
  state.onboardingDone = typeof p.onboardingDone === 'boolean' ? p.onboardingDone : true;
- state.sortMode = p.sortMode === 'rating' ? 'rating' : 'default';
+ state.sortMode = ['rating', 'satiety'].includes(p.sortMode) ? p.sortMode : 'default';
  state.compactCards = typeof p.compactCards === 'boolean' ? p.compactCards : true;
+ state.lightRecipes = new Set(Array.isArray(p.lightRecipes) ? p.lightRecipes.map(Number).filter(n => Number.isFinite(n) && n > 0) : []);
  state.recipeMeta = sanitizeRecipeMeta(p.recipeMeta);
  state.customRecipes = Array.isArray(p.customRecipes) ? p.customRecipes.map(sanitizeCustomRecipe).filter(Boolean) : [];
  }
  } else {
  state.theme = 'dark';
  state.compactCards = true;
+ state.lightRecipes = new Set();
  state.onboardingDone = hasExisting;
  state.showOnboarding = !hasExisting;
  state.onboardingStep = 0;
@@ -1361,6 +1460,7 @@ const SWAP_GROUPS = {
  } catch (_) {
  state.theme = 'dark';
  state.compactCards = true;
+ state.lightRecipes = new Set();
  state.onboardingDone = true;
  }
  applyTheme(state.theme);
@@ -1372,8 +1472,9 @@ const SWAP_GROUPS = {
  localStorage.setItem(V13_EXTRAS_KEY, JSON.stringify({
  theme: state.theme,
  onboardingDone: Boolean(state.onboardingDone),
- sortMode: state.sortMode === 'rating' ? 'rating' : 'default',
+ sortMode: ['rating', 'satiety'].includes(state.sortMode) ? state.sortMode : 'default',
  compactCards: Boolean(state.compactCards),
+ lightRecipes: Array.from(state.lightRecipes || []),
  recipeMeta: state.recipeMeta || {},
  customRecipes: state.customRecipes || []
  }));
@@ -4680,6 +4781,13 @@ const SWAP_GROUPS = {
  const isCooking = state.cookingId === rec.id;
  const isExpanded = Boolean(state.expandedCards && state.expandedCards.has(rec.id));
  const isCollapsed = Boolean(collapsible && !isExpanded);
+ const isLight = Boolean(state.lightRecipes && state.lightRecipes.has(rec.id));
+ const lightSavings = recipeLightSavings(rec);
+ const canLight = lightSavings > 0 || isLight;
+ const lightBtnHtml = canLight
+ ? `<button type="button" data-action="toggle-light-recipe" data-id="${rec.id}" class="rec-light-btn ${isLight ? 'active' : ''}" title="${isLight ? 'Przywróć oryginalną kaloryczność' : 'Obniż kaloryczność jednym kliknięciem'}">${isLight ? `✓ Light (−${lightSavings} kcal)` : `🪶 Light (−${lightSavings} kcal)`}</button>`
+ : '';
+ const origKcalHtml = (isLight && lightSavings > 0) ? ` <span class="rec-kcal-orig">${Math.round(m.kcal + lightSavings)}</span>` : '';
  const tasteBadge = rec.taste === 'sweet'
  ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-pink-500/15 text-pink-300 border border-pink-500/30">Na słodko</span>'
  : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">Wytrawne</span>';
@@ -4688,20 +4796,23 @@ const SWAP_GROUPS = {
  if (isCollapsed) {
  const umeta = getRecipeMeta(rec.id);
  const metaPreview = [];
+ const satHtml = satietyBadgeHtml(m, { compact: true });
+ if (satHtml) metaPreview.push(satHtml);
  if (umeta.rating > 0) metaPreview.push(`<span class="rec-compact-rating">★ ${umeta.rating}</span>`);
  umeta.tags.forEach(tg => metaPreview.push(`<span class="rec-compact-tag">${esc(tg)}</span>`));
  return `
- <article data-recipe-card="${rec.id}" class="cv-card recipe-card-compact bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
+ <article data-recipe-card="${rec.id}" class="cv-card recipe-card-compact bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : isLight ? 'border-emerald-500/40' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
  <div class="flex items-start justify-between gap-2">
  <div class="rec-compact-head min-w-0 flex-1 space-y-1" data-action="toggle-card-expand" data-id="${rec.id}" role="button" tabindex="0" aria-expanded="false">
  <div class="flex flex-wrap items-center gap-1.5">
  <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${numOf(rec)}. ${MEAL_LABEL[rec.meal]}</span>
  ${tasteBadge}
  <span class="text-[11px] text-slate-400">⏱ ${rec.min} min</span>
+ ${isLight ? '<span class="rec-light-pill">Light</span>' : ''}
  ${customBadgeHtml}
  </div>
  <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${esc(rec.name)}</h3>
- <p class="text-xs text-amber-300 font-semibold">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+ <p class="text-xs text-amber-300 font-semibold">${Math.round(m.kcal)} kcal${origKcalHtml} · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
  ${metaPreview.length ? `<div class="rec-compact-meta">${metaPreview.join('')}</div>` : ''}
  </div>
 
@@ -4717,13 +4828,16 @@ const SWAP_GROUPS = {
  </div>
 
  <div class="rec-compact-foot">
+ <div class="flex flex-wrap items-center gap-1.5">
  ${showPickBtn ? `
  <button type="button" data-action="toggle-pick" data-meal="${rec.meal}" data-id="${rec.id}" aria-label="Wybierz do dnia" class="px-3 h-8 rounded-xl border text-xs font-bold transition ${isPicked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400'}">
  ${isPicked ? `✓ W planie (${relativeDayLabel(state.activeDay)})` : `+ Dodaj do planu`}
  </button>
- ` : '<span></span>'}
+ ` : ''}
+ ${lightBtnHtml}
+ </div>
  <button type="button" data-action="toggle-card-expand" data-id="${rec.id}" aria-expanded="false" class="rec-expand-btn">
- ▾ Składniki i kroki
+ ▾ Składniki
  </button>
  </div>
  </article>
@@ -4768,11 +4882,12 @@ const SWAP_GROUPS = {
  <tr class="border-t border-slate-800/80">
  <td class="py-1.5 pr-2 text-xs text-slate-200 align-top">
  <div class="flex flex-wrap items-center">
- <span class="${r.isSwapped ? 'font-semibold text-emerald-300' : ''}">${esc(r.name)}</span>
+ <span class="${(r.isSwapped || r.lightApplied) ? 'font-semibold text-emerald-300' : ''}">${esc(r.name)}</span>
  ${swapBtnHtml}
  ${homeTag}
  </div>
  ${r.isSwapped ? `<p class="text-[10px] text-slate-400">zamiast: ${esc(r.baseName)}</p>` : ''}
+ ${r.lightApplied ? `<p class="text-[10px] text-emerald-400">🪶 ${esc(r.lightNote)}</p>` : ''}
  ${r.label ? `<p class="text-[10px] text-sky-300">${esc(r.label)}</p>` : ''}
  ${swapPickerHtml}
  </td>
@@ -4806,17 +4921,20 @@ const SWAP_GROUPS = {
  }).join('');
 
  return `
- <article data-recipe-card="${rec.id}" class="cv-card bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
+ <article data-recipe-card="${rec.id}" class="cv-card bg-slate-900 border ${isCooking ? 'border-emerald-500/60' : isLight ? 'border-emerald-500/40' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
  <div class="flex items-start justify-between gap-2">
  <div class="min-w-0 space-y-1">
  <div class="flex flex-wrap items-center gap-1.5">
  <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${MEAL_BADGE_CLASS[rec.meal]}">${numOf(rec)}. ${MEAL_LABEL[rec.meal]}</span>
  ${tasteBadge}
  <span class="text-[11px] text-slate-400">⏱ ${rec.min} min</span>
+ ${satietyBadgeHtml(m, { compact: false })}
+ ${isLight ? '<span class="rec-light-pill">Light</span>' : ''}
  ${customBadgeHtml}
  </div>
  <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${esc(rec.name)}</h3>
- <p class="text-xs text-amber-300 font-semibold">${Math.round(m.kcal)} kcal · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+ <p class="text-xs text-amber-300 font-semibold">${Math.round(m.kcal)} kcal${origKcalHtml} · B ${fmtNum(m.b)} g · T ${fmtNum(m.t)} g · W ${fmtNum(m.w)} g</p>
+ ${lightBtnHtml ? `<div class="pt-0.5">${lightBtnHtml}</div>` : ''}
  </div>
 
  <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
@@ -5347,7 +5465,10 @@ const SWAP_GROUPS = {
  const qTokens = tokenizeSearchText(qFolded);
  const hasQuery = qTokens.length > 0;
  const needsProteinSearch = hasQuery && qTokens.some(t => t === 'bialko' || t === 'protein' || t === 'proteinowe' || t === 'wysokobialkowe');
+ const remKcal = getTodayRemainingKcal();
+ const limitActive = Boolean(state.fitTodayLimit && remKcal !== null);
  const entries = [];
+ const lightestPool = [];
  for (let i = 0; i < RECIPES.length; i++) {
  const rec = RECIPES[i];
  if (state.hidden.has(rec.id)) continue;
@@ -5369,12 +5490,19 @@ const SWAP_GROUPS = {
  }
  rows = resolvedIngredients(rec);
  macros = recipeMacros(rec, rows);
+ const satiety = satietyIndex(macros);
+ if (limitActive) {
+ const lightSaved = state.lightRecipes.has(rec.id) ? 0 : recipeLightSavings(rec);
+ lightestPool.push({ rec, kcal: Math.round(macros.kcal), lightKcal: Math.round(macros.kcal - lightSaved), lightSaved });
+ }
  if (state.highProteinOnly && macros.b < 40) continue;
+ if (state.highSatietyOnly && satiety < 8.5) continue;
+ if (limitActive && macros.kcal > Math.max(0, remKcal)) continue;
  if (hasQuery && needsProteinSearch) {
  searchScore = scoreRecipeSearch(rec, qTokens, qFolded, macros.b);
  if (searchScore <= 0) continue;
  }
- entries.push({ rec, rows, macros, searchScore });
+ entries.push({ rec, rows, macros, satiety, searchScore });
  }
  if (hasQuery) {
  entries.sort((a, b) => {
@@ -5383,6 +5511,8 @@ const SWAP_GROUPS = {
  const ra = getRecipeMeta(a.rec.id).rating;
  const rb = getRecipeMeta(b.rec.id).rating;
  if (rb !== ra) return rb - ra;
+ } else if (state.sortMode === 'satiety') {
+ if (b.satiety !== a.satiety) return b.satiety - a.satiety;
  }
  return Number(a.rec.id) - Number(b.rec.id);
  });
@@ -5391,6 +5521,13 @@ const SWAP_GROUPS = {
  const ra = getRecipeMeta(a.rec.id).rating;
  const rb = getRecipeMeta(b.rec.id).rating;
  if (rb !== ra) return rb - ra;
+ if (b.satiety !== a.satiety) return b.satiety - a.satiety;
+ return Number(a.rec.id) - Number(b.rec.id);
+ });
+ } else if (state.sortMode === 'satiety' || limitActive) {
+ entries.sort((a, b) => {
+ if (b.satiety !== a.satiety) return b.satiety - a.satiety;
+ if (a.macros.kcal !== b.macros.kcal) return a.macros.kcal - b.macros.kcal;
  return Number(a.rec.id) - Number(b.rec.id);
  });
  }
@@ -5400,21 +5537,55 @@ const SWAP_GROUPS = {
  return `<button type="button" data-action="quick-search" data-q="${esc(ch)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${esc(ch)}</button>`;
  }).join('');
 
- const cardsHtml = entries.length
- ? entries.map(e => renderRecipeBreakdown(e.rec, { precomputedRows: e.rows, precomputedMacros: e.macros, collapsible: Boolean(state.compactCards) })).join('')
- : `
+ let emptyHtml = '';
+ if (!entries.length) {
+ if (limitActive) {
+ lightestPool.sort((a, b) => a.lightKcal - b.lightKcal);
+ const sugg = lightestPool.slice(0, 3);
+ const suggHtml = sugg.length
+ ? `<div class="low-limit-list">${sugg.map(s => `
+ <div class="low-limit-row">
+ <div class="min-w-0 flex-1 text-left">
+ <p class="text-xs font-bold text-white truncate">${esc(s.rec.name)}</p>
+ <p class="text-[11px] text-amber-300">${s.kcal} kcal${s.lightSaved > 0 ? ` <span class="text-emerald-400">→ ${s.lightKcal} kcal (Light)</span>` : ''}</p>
+ </div>
+ ${s.lightSaved > 0 ? `<button type="button" data-action="toggle-light-recipe" data-id="${s.rec.id}" class="rec-light-btn">🪶 Light</button>` : ''}
+ </div>
+ `).join('')}</div>`
+ : '';
+ emptyHtml = `
+ <div class="bg-slate-900 border border-emerald-500/35 rounded-2xl p-5 text-center space-y-2.5">
+ <p class="text-sm font-bold text-white">Dziś zostało ${Math.max(0, remKcal)} kcal — pełne dania są większe</p>
+ <p class="text-xs text-slate-400">Jeśli planujesz jeszcze coś zjeść, oto najlżejsze propozycje z bazy (możesz też obniżyć ich kaloryczność przyciskiem Light):</p>
+ ${suggHtml}
+ <div class="pt-1 flex justify-center gap-2 flex-wrap">
+ <button type="button" data-action="clear-today-limit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">Wyłącz limit</button>
+ ${state.search ? `<button type="button" data-action="clear-search" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">Wyczyść szukanie</button>` : ''}
+ </div>
+ </div>
+ `;
+ } else {
+ emptyHtml = `
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
  <p class="text-sm font-semibold text-white">Brak przepisów dla wybranego filtra</p>
  <p class="text-xs text-slate-400">Spróbuj krótszego słowa (np. kurczak, ryż, twaróg, pasta, szybkie) lub wyczyść filtry.</p>
  ${state.search ? `<div class="pt-1"><button type="button" data-action="clear-search" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">Wyczyść wyszukiwanie</button></div>` : ''}
  </div>
  `;
+ }
+ }
+
+ const cardsHtml = entries.length
+ ? entries.map(e => renderRecipeBreakdown(e.rec, { precomputedRows: e.rows, precomputedMacros: e.macros, collapsible: Boolean(state.compactCards) })).join('')
+ : emptyHtml;
 
  return { count: entries.length, quickChipsHtml, cardsHtml };
  }
 
  function renderAllRecipesView() {
  const { count, quickChipsHtml, cardsHtml } = buildAllRecipesResultsData();
+ const remKcal = getTodayRemainingKcal();
+ const sortLabel = state.sortMode === 'rating' ? '★ Ocena' : (state.sortMode === 'satiety' ? '🔥 Sytość' : '⇅ Sortuj');
 
  const prefChipsHtml = [
  ['all', 'Wszystkie czasy'],
@@ -5424,7 +5595,12 @@ const SWAP_GROUPS = {
  ].map(([val, lbl]) => {
  const active = state.prefFilter === val;
  return `<button type="button" data-action="set-pref-filter" data-pref="${val}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>`;
- }).join('') + `<button type="button" data-action="toggle-high-protein" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${state.highProteinOnly ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">Białko ≥ 40 g</button>`;
+ }).join('')
+ + `<button type="button" data-action="toggle-high-protein" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${state.highProteinOnly ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">Białko ≥ 40 g</button>`
+ + `<button type="button" data-action="toggle-high-satiety" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.highSatietyOnly ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">🔥 Sycące (≥ 8,5)</button>`
+ + (remKcal !== null && remKcal > 0
+ ? `<button type="button" data-action="${state.fitTodayLimit ? 'clear-today-limit' : 'filter-today-limit'}" class="limit-active-chip ${state.fitTodayLimit ? 'is-active' : ''}">${state.fitTodayLimit ? `≤ ${remKcal} kcal dziś ✕` : `🍽️ ≤ ${remKcal} kcal`}</button>`
+ : (state.fitTodayLimit ? `<button type="button" data-action="clear-today-limit" class="limit-active-chip is-active">Limit 0 kcal dziś ✕</button>` : ''));
 
  return `
  <div class="space-y-3">
@@ -5447,7 +5623,7 @@ const SWAP_GROUPS = {
  </div>
  <div class="flex items-center gap-2 flex-wrap">
  <button type="button" id="toggle-compact-btn" data-action="toggle-compact-cards" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.compactCards ? 'bg-sky-500/15 text-sky-300 border-sky-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}" title="Przełącz widok kart przepisów">${state.compactCards ? '▦ Kompakt' : '☰ Pełne'}</button>
- <button type="button" data-action="toggle-sort-mode" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.sortMode === 'rating' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${state.sortMode === 'rating' ? '★ Najwyżej' : '⇅ Sortuj: ★'}</button>
+ <button type="button" data-action="toggle-sort-mode" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.sortMode !== 'default' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}" title="Zmień sortowanie: domyślne, ocena lub sytość">${sortLabel}</button>
  <button type="button" data-action="open-custom-recipe" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">+ Własny</button>
  <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200" id="recipe-count">${count}</strong></span>
  </div>
@@ -5760,9 +5936,14 @@ const SWAP_GROUPS = {
  ${snap.targetP > 0 ? `<span>Białko: <strong>${Math.round(snap.eatenP)} / ${snap.targetP} g</strong></span>` : ''}
  </div>
  <div class="today-strip-bar" aria-hidden="true"><div class="${overToday ? 'over' : ''}" style="width:${pctToday}%"></div></div>
+ <div class="today-strip-actions">
+ ${remKcal > 0
+ ? `<button type="button" data-action="filter-today-limit" class="today-limit-btn ${state.fitTodayLimit && isSearchTab ? 'is-active' : ''}" title="Filtruj przepisy mieszczące się w pozostałych kaloriach">🍽️ Do limitu</button>`
+ : ''}
  ${snap.pendingPlan > 0
  ? `<button type="button" data-action="go-today-plan" class="today-strip-cta">Do zjedzenia dziś: ${snap.pendingPlan}</button>`
  : (snap.plannedTotal > 0 ? `<span class="text-emerald-300 font-semibold text-[11px]">✓ Plan zapisany</span>` : '')}
+ </div>
  </div>
  ` : ''}
  </div>
@@ -5995,6 +6176,7 @@ const SWAP_GROUPS = {
  onboardingDone: Boolean(state.onboardingDone),
  sortMode: state.sortMode,
  compactCards: Boolean(state.compactCards),
+ lightRecipes: Array.from(state.lightRecipes || []),
  recipeMeta: state.recipeMeta || {},
  customRecipes: state.customRecipes || []
  },
@@ -6500,9 +6682,13 @@ const SWAP_GROUPS = {
  }
 
  if (action === 'toggle-sort-mode') {
- state.sortMode = state.sortMode === 'rating' ? 'default' : 'rating';
+ const order = ['default', 'rating', 'satiety'];
+ const nextIdx = (order.indexOf(state.sortMode) + 1) % order.length;
+ state.sortMode = order[nextIdx];
  saveV13Extras();
  renderMain();
+ const msg = state.sortMode === 'rating' ? 'Sortowanie: najwyższa ocena' : (state.sortMode === 'satiety' ? 'Sortowanie: indeks sytości (B/100 kcal)' : 'Sortowanie: domyślne');
+ showToast(msg);
  return;
  }
 
@@ -6846,6 +7032,64 @@ const SWAP_GROUPS = {
  if (action === 'toggle-high-protein') {
  state.highProteinOnly = !state.highProteinOnly;
  renderMain();
+ return;
+ }
+
+ if (action === 'toggle-high-satiety') {
+ state.highSatietyOnly = !state.highSatietyOnly;
+ renderMain();
+ return;
+ }
+
+ if (action === 'filter-today-limit') {
+ const rem = getTodayRemainingKcal();
+ if (state.tab === 'roll') clearRollTimers();
+ if (!['all', 's', 'o', 'k', 'favs'].includes(state.tab)) state.tab = 'all';
+ state.fitTodayLimit = true;
+ state.showSettingsModal = false;
+ state.showCustomModal = false;
+ state.showOnboarding = false;
+ render();
+ if (rem !== null && rem > 0) showToast(`Filtr: przepisy do ${rem} kcal (wg sytości)`);
+ else showToast('Dzisiejszy limit kalorii jest już wykorzystany');
+ return;
+ }
+
+ if (action === 'clear-today-limit') {
+ state.fitTodayLimit = false;
+ render();
+ return;
+ }
+
+ if (action === 'toggle-light-recipe') {
+ const id = Number(btn.dataset.id);
+ const rec = BY_ID.get(id);
+ if (!rec) return;
+ if (!state.lightRecipes) state.lightRecipes = new Set();
+ const turningOn = !state.lightRecipes.has(id);
+ if (turningOn) state.lightRecipes.add(id);
+ else state.lightRecipes.delete(id);
+ saveV13Extras();
+ const saved = recipeLightSavings(rec);
+ if (state.fitTodayLimit && document.getElementById('recipe-results')) {
+ renderSearchResults(['recipe-results']);
+ } else if (state.tab === 'picked' || state.tab === 'roll' || state.tab === 'shared') {
+ renderHeader();
+ renderMain();
+ } else {
+ const cardEl = document.querySelector(`article[data-recipe-card="${id}"]`);
+ if (cardEl && cardEl.parentNode) {
+ const tmp = document.createElement('div');
+ tmp.innerHTML = renderRecipeBreakdown(rec, { collapsible: Boolean(state.compactCards) }).trim();
+ const fresh = tmp.firstElementChild;
+ if (fresh) cardEl.parentNode.replaceChild(fresh, cardEl);
+ } else {
+ renderMain();
+ }
+ renderHeader();
+ }
+ renderTabs();
+ showToast(turningOn ? `🪶 Wersja Light (−${saved} kcal)` : 'Przywrócono oryginalną wersję przepisu');
  return;
  }
 
@@ -7471,8 +7715,11 @@ const SWAP_GROUPS = {
    state.onboardingDone = incV13.onboardingDone;
    if (incV13.onboardingDone) state.showOnboarding = false;
   }
-  if (incV13.sortMode === 'rating' || incV13.sortMode === 'default') state.sortMode = incV13.sortMode;
+  if (['rating', 'satiety', 'default'].includes(incV13.sortMode)) state.sortMode = incV13.sortMode;
   if (typeof incV13.compactCards === 'boolean') state.compactCards = incV13.compactCards;
+  if (Array.isArray(incV13.lightRecipes)) {
+   state.lightRecipes = new Set(incV13.lightRecipes.map(Number).filter(n => Number.isFinite(n) && n > 0));
+  }
   if (incV13.recipeMeta && typeof incV13.recipeMeta === 'object') {
    state.recipeMeta = sanitizeRecipeMeta(incV13.recipeMeta);
   }

@@ -1097,3 +1097,101 @@ html[data-theme="light"] .v13-settings-empty { background: #f8fafc; border-color
 html[data-theme="light"] .hidden-rec-restore { background: #ecfdf5; border-color: #10b981; color: #047857; }
 html[data-theme="light"] .v13-link-btn { color: #047857; }
 html[data-theme="light"] .v13-settings-onb-btn { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+
+/* === V20: DO LIMITU DZIŚ, INDEKS SYTOŚCI I WERSJA LIGHT === */
+.today-strip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.today-limit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.1rem;
+  padding: 0.36rem 0.68rem;
+  border-radius: 0.6rem;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.today-limit-btn:hover { background: rgba(245, 158, 11, 0.28); }
+.today-limit-btn.is-active { background: #f59e0b; border-color: #fbbf24; color: #020617; }
+
+.limit-active-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.36rem 0.68rem;
+  border-radius: 0.55rem;
+  font-size: 0.69rem;
+  font-weight: 700;
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: #fde68a;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.limit-active-chip:hover { border-color: #f59e0b; }
+.limit-active-chip.is-active { background: #f59e0b; border-color: #fbbf24; color: #020617; }
+
+.satiety-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.satiety-badge.is-top { background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+.satiety-badge.is-good { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+.satiety-inline { font-size: 0.66rem; font-weight: 600; color: #94a3b8; white-space: nowrap; }
+
+.rec-light-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.05rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.65rem;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #6ee7b7;
+  font-size: 0.71rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.rec-light-btn:hover { background: rgba(16, 185, 129, 0.22); border-color: #34d399; }
+.rec-light-btn.active { background: #10b981; border-color: #34d399; color: #022c22; }
+.rec-light-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+}
+.rec-kcal-orig { font-size: 0.68rem; font-weight: 500; color: #64748b; text-decoration: line-through; }
+
+.low-limit-list { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.25rem; }
+.low-limit-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 0.8rem; background: #020617; border: 1px solid #1e293b; }
+
+html[data-theme="light"] .today-limit-btn { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+html[data-theme="light"] .today-limit-btn.is-active { background: #f59e0b; color: #0f172a; }
+html[data-theme="light"] .limit-active-chip { background: #ffffff; border-color: #cbd5e1; color: #92400e; }
+html[data-theme="light"] .limit-active-chip.is-active { background: #f59e0b; border-color: #d97706; color: #0f172a; }
+html[data-theme="light"] .satiety-badge.is-top { background: #ecfdf5; border-color: #10b981; color: #047857; }
+html[data-theme="light"] .satiety-badge.is-good { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+html[data-theme="light"] .satiety-inline { color: #64748b; }
+html[data-theme="light"] .rec-light-btn { background: #ecfdf5; border-color: #34d399; color: #047857; }
+html[data-theme="light"] .rec-light-btn.active { background: #10b981; border-color: #059669; color: #022c22; }
+html[data-theme="light"] .rec-light-pill { background: #d1fae5; border-color: #10b981; color: #065f46; }
+html[data-theme="light"] .low-limit-row { background: #f8fafc; border-color: #cbd5e1; }
+
