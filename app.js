@@ -426,6 +426,7 @@ const SWAP_GROUPS = {
  prefFilter: 'all',
  highProteinOnly: false,
  highSatietyOnly: false,
+ recipeTagFilter: '',
  fitTodayLimit: false,
  sortMode: 'default',
  lightRecipes: new Set(),
@@ -483,6 +484,8 @@ const SWAP_GROUPS = {
  maxMin: 0,
  noRawMeat: false,
  onlyFav: false,
+ excludeNeedsWork: true,
+ tagFilter: '',
  useHome: false,
  homeMaxMissing: 0,
  lockS: false,
@@ -2560,6 +2563,16 @@ const SWAP_GROUPS = {
  return 'any';
  }
 
+ function countRecipesWithTag(tag) {
+ let n = 0;
+ for (let i = 0; i < RECIPES.length; i++) {
+ const r = RECIPES[i];
+ if (state.hidden.has(r.id)) continue;
+ if (getRecipeMeta(r.id).tags.includes(tag)) n++;
+ }
+ return n;
+ }
+
  function candidatePool(meal, tasteOverride = null) {
  let pool = RECIPES.filter(r => r.meal === meal && !state.hidden.has(r.id));
  const taste = effectiveTasteForMeal(meal, tasteOverride);
@@ -2570,6 +2583,11 @@ const SWAP_GROUPS = {
  } else if (meal !== 'o') {
  return [];
  }
+ }
+ if (state.roll.excludeNeedsWork) {
+ const clean = pool.filter(r => !getRecipeMeta(r.id).tags.includes('Do poprawy'));
+ if (clean.length) pool = clean;
+ else if (state.roll.useHome && state.home.size > 0) return [];
  }
  if (state.roll.maxMin > 0) {
  const fast = pool.filter(r => Number(r.min) <= state.roll.maxMin);
@@ -2584,6 +2602,11 @@ const SWAP_GROUPS = {
  if (state.roll.onlyFav && state.favs.size > 0) {
  const favPool = pool.filter(r => state.favs.has(r.id));
  if (favPool.length) pool = favPool;
+ else if (state.roll.useHome && state.home.size > 0) return [];
+ }
+ if (state.roll.tagFilter === 'Hit' || state.roll.tagFilter === 'Na szybko') {
+ const tagged = pool.filter(r => getRecipeMeta(r.id).tags.includes(state.roll.tagFilter));
+ if (tagged.length) pool = tagged;
  else if (state.roll.useHome && state.home.size > 0) return [];
  }
  if (state.roll.useHome && state.home.size > 0) {
@@ -2736,6 +2759,21 @@ const SWAP_GROUPS = {
  }
  if (!state.roll.preview[meal] || !BY_ID.has(state.roll.preview[meal])) {
  state.roll.preview[meal] = day[meal] || pickRandomFromMeal(meal);
+ }
+ });
+ }
+
+ function refreshUnlockedRollPreview() {
+ if (state.roll.useHome && state.home.size > 0) {
+ ensureRollPreview();
+ return;
+ }
+ ROLL_SLOTS.forEach(slot => {
+ if (state.roll[slot.lockKey]) return;
+ const pool = candidatePool(slot.meal);
+ const curId = state.roll.preview[slot.meal];
+ if (!curId || !pool.some(r => r.id === curId)) {
+ state.roll.preview[slot.meal] = pool.length ? pickRandomFromMeal(slot.meal, curId) : null;
  }
  });
  }
@@ -5070,6 +5108,9 @@ const SWAP_GROUPS = {
  const lockedCount = ['lockS', 'lockO', 'lockK'].filter(k => Boolean(state.roll[k])).length;
  const activeDayObj = dayPlan || {};
  const allPreviewInDay = ['s', 'o', 'k'].every(m => state.roll.preview[m] && activeDayObj[m] === state.roll.preview[m]);
+ const hitCount = countRecipesWithTag('Hit');
+ const fastTagCount = countRecipesWithTag('Na szybko');
+ const needsWorkCount = countRecipesWithTag('Do poprawy');
 
  return `
  <div class="space-y-4">
@@ -5129,6 +5170,22 @@ const SWAP_GROUPS = {
  </button>
  ` : ''}
  </div>
+ </div>
+
+ <div class="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
+ <span class="text-slate-400 mr-0.5">Tagi:</span>
+ ${[
+ ['', 'Wszystkie'],
+ ['Hit', `⭐ Hit${hitCount > 0 ? ` (${hitCount})` : ''}`],
+ ['Na szybko', `⚡ Na szybko${fastTagCount > 0 ? ` (${fastTagCount})` : ''}`]
+ ].map(([val, lbl]) => {
+ const active = state.roll.tagFilter === val;
+ const activeCls = val === 'Na szybko'
+ ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+ : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+ return `<button type="button" data-action="set-roll-tag-filter" data-tag="${val}" class="px-2.5 py-1 rounded-lg font-medium border transition ${active ? activeCls : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>`;
+ }).join('')}
+ <button type="button" data-action="toggle-roll-exclude-needs-work" class="px-2.5 py-1 rounded-lg font-medium border transition ${state.roll.excludeNeedsWork ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">Bez „Do poprawy”${needsWorkCount > 0 ? ` (${needsWorkCount})` : ''}</button>
  </div>
 
  <div class="space-y-2.5">${slotRowsHtml}</div>
@@ -5481,6 +5538,7 @@ const SWAP_GROUPS = {
  if (state.prefFilter === 'fast10' && Number(rec.min) > 10) continue;
  if (state.prefFilter === 'fast15' && Number(rec.min) > 15) continue;
  if (state.prefFilter === 'noRawMeat' && hasRawMeat(rec)) continue;
+ if (state.recipeTagFilter && !getRecipeMeta(rec.id).tags.includes(state.recipeTagFilter)) continue;
  let searchScore = 1;
  let rows = null;
  let macros = null;
@@ -5569,7 +5627,10 @@ const SWAP_GROUPS = {
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
  <p class="text-sm font-semibold text-white">Brak przepisów dla wybranego filtra</p>
  <p class="text-xs text-slate-400">Spróbuj krótszego słowa (np. kurczak, ryż, twaróg, pasta, szybkie) lub wyczyść filtry.</p>
- ${state.search ? `<div class="pt-1"><button type="button" data-action="clear-search" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">Wyczyść wyszukiwanie</button></div>` : ''}
+ <div class="pt-1 flex justify-center gap-2 flex-wrap">
+ ${state.recipeTagFilter ? `<button type="button" data-action="toggle-recipe-tag-filter" data-tag="${esc(state.recipeTagFilter)}" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">Wyłącz filtr „${esc(state.recipeTagFilter)}”</button>` : ''}
+ ${state.search ? `<button type="button" data-action="clear-search" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">Wyczyść wyszukiwanie</button>` : ''}
+ </div>
  </div>
  `;
  }
@@ -5586,6 +5647,8 @@ const SWAP_GROUPS = {
  const { count, quickChipsHtml, cardsHtml } = buildAllRecipesResultsData();
  const remKcal = getTodayRemainingKcal();
  const sortLabel = state.sortMode === 'rating' ? '★ Ocena' : (state.sortMode === 'satiety' ? '🔥 Sytość' : '⇅ Sortuj');
+ const hitCount = countRecipesWithTag('Hit');
+ const fastTagCount = countRecipesWithTag('Na szybko');
 
  const prefChipsHtml = [
  ['all', 'Wszystkie czasy'],
@@ -5598,6 +5661,8 @@ const SWAP_GROUPS = {
  }).join('')
  + `<button type="button" data-action="toggle-high-protein" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${state.highProteinOnly ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">Białko ≥ 40 g</button>`
  + `<button type="button" data-action="toggle-high-satiety" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.highSatietyOnly ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">🔥 Sycące (≥ 8,5)</button>`
+ + `<button type="button" data-action="toggle-recipe-tag-filter" data-tag="Hit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.recipeTagFilter === 'Hit' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">⭐ Hit${hitCount > 0 ? ` (${hitCount})` : ''}</button>`
+ + `<button type="button" data-action="toggle-recipe-tag-filter" data-tag="Na szybko" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.recipeTagFilter === 'Na szybko' ? 'bg-sky-500/20 text-sky-300 border-sky-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">⚡ Na szybko${fastTagCount > 0 ? ` (${fastTagCount})` : ''}</button>`
  + (remKcal !== null && remKcal > 0
  ? `<button type="button" data-action="${state.fitTodayLimit ? 'clear-today-limit' : 'filter-today-limit'}" class="limit-active-chip ${state.fitTodayLimit ? 'is-active' : ''}">${state.fitTodayLimit ? `≤ ${remKcal} kcal dziś ✕` : `🍽️ ≤ ${remKcal} kcal`}</button>`
  : (state.fitTodayLimit ? `<button type="button" data-action="clear-today-limit" class="limit-active-chip is-active">Limit 0 kcal dziś ✕</button>` : ''));
@@ -7041,6 +7106,15 @@ const SWAP_GROUPS = {
  return;
  }
 
+ if (action === 'toggle-recipe-tag-filter') {
+ const tag = btn.dataset.tag;
+ if (tag === 'Hit' || tag === 'Na szybko') {
+ state.recipeTagFilter = state.recipeTagFilter === tag ? '' : tag;
+ renderMain();
+ }
+ return;
+ }
+
  if (action === 'filter-today-limit') {
  const rem = getTodayRemainingKcal();
  if (state.tab === 'roll') clearRollTimers();
@@ -7468,6 +7542,30 @@ const SWAP_GROUPS = {
  state.roll.onlyFav = !state.roll.onlyFav;
  if (!state.roll.useHome) ensureRollPreview();
  renderMain();
+ return;
+ }
+
+ if (action === 'toggle-roll-exclude-needs-work') {
+ state.roll.excludeNeedsWork = !state.roll.excludeNeedsWork;
+ refreshUnlockedRollPreview();
+ renderMain();
+ showToast(state.roll.excludeNeedsWork ? 'Wykluczono dania „Do poprawy” z losowania' : 'Dania „Do poprawy” znów biorą udział w losowaniu');
+ return;
+ }
+
+ if (action === 'set-roll-tag-filter') {
+ const tag = btn.dataset.tag || '';
+ if (tag === '' || tag === 'Hit' || tag === 'Na szybko') {
+ state.roll.tagFilter = (tag && state.roll.tagFilter === tag) ? '' : tag;
+ refreshUnlockedRollPreview();
+ renderMain();
+ if (state.roll.tagFilter) {
+ const missingMeals = ['s', 'o', 'k'].some(m => !RECIPES.some(r => r.meal === m && !state.hidden.has(r.id) && (!state.roll.excludeNeedsWork || !getRecipeMeta(r.id).tags.includes('Do poprawy')) && getRecipeMeta(r.id).tags.includes(state.roll.tagFilter)));
+ if (missingMeals) {
+ showToast(`Tag „${state.roll.tagFilter}”: brak dla części posiłków — pokazuję pozostałe`, { duration: 3000 });
+ }
+ }
+ }
  return;
  }
 
