@@ -833,14 +833,223 @@ const SWAP_GROUPS = {
  _recipeSearchCache.clear();
  }
 
- function getRecipeSearchText(rec) {
- if (!rec) return '';
+ const _PL_MAP = {
+ 'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n', 'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z'
+ };
+ function foldPolishText(str) {
+ return String(str || '').toLowerCase().replace(/[ąćęłńóśźż]/g, ch => _PL_MAP[ch] || ch);
+ }
+ function tokenizeSearchText(str) {
+ const folded = foldPolishText(str);
+ const raw = folded.split(/[^a-z0-9]+/);
+ const out = [];
+ for (let i = 0; i < raw.length; i++) {
+ if (raw[i]) out.push(raw[i]);
+ }
+ return out;
+ }
+ function levenshteinWithin(a, b, maxDist) {
+ const la = a.length;
+ const lb = b.length;
+ if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+ if (a === b) return 0;
+ let prev = new Array(lb + 1);
+ let curr = new Array(lb + 1);
+ for (let j = 0; j <= lb; j++) prev[j] = j;
+ for (let i = 1; i <= la; i++) {
+ curr[0] = i;
+ let rowMin = curr[0];
+ const ca = a.charCodeAt(i - 1);
+ for (let j = 1; j <= lb; j++) {
+ const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+ let v = prev[j] + 1;
+ const ins = curr[j - 1] + 1;
+ if (ins < v) v = ins;
+ const sub = prev[j - 1] + cost;
+ if (sub < v) v = sub;
+ curr[j] = v;
+ if (v < rowMin) rowMin = v;
+ }
+ if (rowMin > maxDist) return maxDist + 1;
+ const tmp = prev; prev = curr; curr = tmp;
+ }
+ return prev[lb];
+ }
+
+ const SEARCH_SYNONYMS = {
+ kura: ['kurczak'],
+ kurczaczek: ['kurczak'],
+ filet: ['kurczak', 'indyk'],
+ indor: ['indyk'],
+ pasta: ['makaron'],
+ spaghetti: ['makaron'],
+ penne: ['makaron'],
+ tagliatelle: ['makaron'],
+ kluski: ['makaron', 'gnocchi'],
+ kartofle: ['ziemniak'],
+ kartofel: ['ziemniak'],
+ pyry: ['ziemniak'],
+ frytki: ['ziemniak'],
+ wrap: ['tortilla'],
+ wrapy: ['tortilla'],
+ burrito: ['tortilla'],
+ jajko: ['jaj', 'jaja', 'jajecznica', 'omlet'],
+ jajka: ['jaj', 'jaja', 'jajecznica', 'omlet'],
+ jajo: ['jaj', 'jaja'],
+ jaja: ['jaj', 'jajko', 'jajecznica', 'omlet'],
+ kanapka: ['chleb', 'bulka', 'grahamka', 'bajgiel', 'tost'],
+ kanapki: ['chleb', 'bulka', 'grahamka', 'bajgiel', 'tost'],
+ tost: ['chleb', 'tostowy', 'bajgiel'],
+ tosty: ['chleb', 'tostowy', 'bajgiel'],
+ bulka: ['bulka', 'grahamka', 'kajzerka', 'bajgiel'],
+ bulki: ['bulka', 'grahamka', 'kajzerka', 'bajgiel'],
+ serek: ['twarog', 'skyr', 'jogurt'],
+ ser: ['twarog', 'mozzarella', 'parmezan', 'feta', 'halloumi', 'cheddar'],
+ owsianka: ['owsiane', 'owsianka'],
+ platki: ['owsiane'],
+ czekolada: ['kakao'],
+ czekoladowy: ['kakao'],
+ czekoladowe: ['kakao'],
+ owoce: ['malin', 'borowk', 'jablk', 'banan', 'truskaw', 'gruszk', 'brzoskw'],
+ owoc: ['malin', 'borowk', 'jablk', 'banan', 'truskaw'],
+ warzywa: ['brokul', 'pomidor', 'ogorek', 'cukini', 'papryk', 'marchew', 'szpinak'],
+ warzywo: ['brokul', 'pomidor', 'ogorek', 'cukini', 'papryk', 'marchew', 'szpinak'],
+ ryba: ['losos', 'tunczyk', 'dorsz', 'makrel', 'pstrag'],
+ ryby: ['losos', 'tunczyk', 'dorsz', 'makrel', 'pstrag'],
+ orzechy: ['orzech', 'migdal', 'nerkow', 'maslo'],
+ pomidory: ['pomidor', 'pomidork', 'passat'],
+ pomidorow: ['pomidor', 'pomidork', 'passat'],
+ slodkie: ['__SWEET__'],
+ slodko: ['__SWEET__'],
+ deser: ['__SWEET__'],
+ wytrawne: ['__SAVORY__'],
+ slone: ['__SAVORY__'],
+ szybkie: ['__FAST15__'],
+ szybko: ['__FAST15__'],
+ express: ['__FAST15__'],
+ ekspres: ['__FAST15__'],
+ bialko: ['__HIGHP__'],
+ protein: ['__HIGHP__'],
+ proteinowe: ['__HIGHP__'],
+ wysokobialkowe: ['__HIGHP__']
+ };
+
+ function getRecipeSearchEntry(rec) {
+ if (!rec) return null;
  let entry = _recipeSearchCache.get(rec.id);
  if (entry) return entry;
- const ingText = (rec.ing || []).map(i => (i && i.name ? String(i.name).toLowerCase() : '')).join('\n');
- entry = `${String(rec.name || '').toLowerCase()}\n${ingText}`;
+ const titleFolded = foldPolishText(rec.name || '');
+ const titleTokens = tokenizeSearchText(titleFolded);
+ const ingTextFolded = (rec.ing || []).map(i => (i && i.name ? foldPolishText(i.name) : '')).join(' ');
+ const ingTokens = tokenizeSearchText(ingTextFolded);
+ const titleSet = new Set(titleTokens);
+ const ingSet = new Set(ingTokens);
+ const vocab = Array.from(new Set([...titleTokens, ...ingTokens]));
+ entry = {
+ titleFolded,
+ titleTokens,
+ ingTextFolded,
+ ingTokens,
+ titleSet,
+ ingSet,
+ vocab,
+ allFolded: `${titleFolded} ${ingTextFolded}`,
+ taste: rec.taste || '',
+ min: Number(rec.min) || 0
+ };
  _recipeSearchCache.set(rec.id, entry);
  return entry;
+ }
+
+ function getRecipeSearchText(rec) {
+ const entry = getRecipeSearchEntry(rec);
+ return entry ? entry.allFolded : '';
+ }
+
+ function scoreSingleToken(tok, entry, macrosB) {
+ if (!tok) return 0;
+ // 1. Bezpośrednie dopasowanie słowa lub prefiksu w tytule
+ if (entry.titleSet.has(tok)) return 120;
+ if (tok.length >= 2) {
+ for (let i = 0; i < entry.titleTokens.length; i++) {
+ const w = entry.titleTokens[i];
+ if (w.startsWith(tok) || (tok.length >= 4 && w.length >= 4 && tok.startsWith(w))) return 88;
+ }
+ if (tok.length >= 3 && entry.titleFolded.includes(tok)) return 76;
+ }
+ // 2. Dopasowanie w składnikach (dokładne / prefiks / rdzeń)
+ if (entry.ingSet.has(tok)) return 58;
+ if (tok.length >= 2) {
+ for (let i = 0; i < entry.ingTokens.length; i++) {
+ const w = entry.ingTokens[i];
+ if (w.startsWith(tok) || (tok.length >= 4 && w.length >= 4 && tok.startsWith(w))) return 44;
+ }
+ if (tok.length >= 3 && entry.ingTextFolded.includes(tok)) return 36;
+ }
+ // 3. Słownik synonimów i aliasów kategorii (słodkie, szybkie, białko, kura, pasta...)
+ const syns = SEARCH_SYNONYMS[tok];
+ if (syns) {
+ for (let s = 0; s < syns.length; s++) {
+ const syn = syns[s];
+ if (syn === '__SWEET__' && entry.taste === 'sweet') return 42;
+ if (syn === '__SAVORY__' && entry.taste === 'savory') return 42;
+ if (syn === '__FAST15__' && entry.min > 0 && entry.min <= 15) return 42;
+ if (syn === '__HIGHP__' && typeof macrosB === 'number' && macrosB >= 40) return 42;
+ if (syn.startsWith('__')) continue;
+ if (entry.titleFolded.includes(syn)) return 46;
+ if (entry.ingTextFolded.includes(syn)) return 34;
+ }
+ }
+ // 4. Tolerancja literówek (bounded Levenshtein)
+ if (tok.length >= 4) {
+ const maxDist = tok.length >= 7 ? 2 : 1;
+ let best = 0;
+ for (let i = 0; i < entry.vocab.length; i++) {
+ const w = entry.vocab[i];
+ if (w.length < 3) continue;
+ const d = levenshteinWithin(tok, w, maxDist);
+ if (d <= maxDist) {
+ const pts = (entry.titleSet.has(w) ? 30 : 20) - d * 6;
+ if (pts > best) best = pts;
+ }
+ }
+ if (best > 0) return best;
+ }
+ return 0;
+ }
+
+ function scoreRecipeSearch(rec, qTokens, qFolded, macrosB) {
+ if (!qTokens || !qTokens.length) return 1;
+ const entry = getRecipeSearchEntry(rec);
+ if (!entry) return 0;
+ let total = 0;
+ for (let i = 0; i < qTokens.length; i++) {
+ const sc = scoreSingleToken(qTokens[i], entry, macrosB);
+ if (sc <= 0) return 0;
+ total += sc;
+ }
+ if (qFolded && entry.titleFolded.includes(qFolded)) total += 55;
+ if (qFolded && entry.titleFolded.startsWith(qFolded)) total += 35;
+ return total;
+ }
+
+ function matchFoldedFuzzy(text, queryRaw) {
+ const qTokens = tokenizeSearchText(queryRaw);
+ if (!qTokens.length) return true;
+ const folded = foldPolishText(text);
+ const words = tokenizeSearchText(folded);
+ for (let i = 0; i < qTokens.length; i++) {
+ const tok = qTokens[i];
+ if (folded.includes(tok)) continue;
+ const syns = SEARCH_SYNONYMS[tok];
+ if (syns && syns.some(s => !s.startsWith('__') && folded.includes(s))) continue;
+ if (tok.length >= 4) {
+ const maxDist = tok.length >= 7 ? 2 : 1;
+ if (words.some(w => w.length >= 3 && levenshteinWithin(tok, w, maxDist) <= maxDist)) continue;
+ }
+ return false;
+ }
+ return true;
  }
 
  function normalizeHomeKey(name) {
@@ -3934,9 +4143,9 @@ const SWAP_GROUPS = {
 
  function buildHomeDeptsHtml(queryRaw) {
  const keys = allHomeKeys();
- const q = String(queryRaw || '').trim().toLowerCase();
- const filteredKeys = q
- ? keys.filter(k => prettyHomeLabel(k).toLowerCase().includes(q) || k.toLowerCase().includes(q))
+ const qTrim = String(queryRaw || '').trim();
+ const filteredKeys = qTrim
+ ? keys.filter(k => matchFoldedFuzzy(`${prettyHomeLabel(k)} ${k}`, qTrim))
  : keys;
 
  const byDept = DEPT_ORDER.map(dept => ({
@@ -4148,9 +4357,10 @@ const SWAP_GROUPS = {
  </div>
  </div>
 
- <div class="relative">
- <input type="search" id="home-search-input" value="${esc(state.homeQuery)}" placeholder="Szukaj składnika w domu..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500/60">
- <span id="home-clear-slot">${state.homeQuery ? `<button type="button" data-action="clear-home-query" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}</span>
+ <div class="search-input-wrap">
+ <span class="search-leading-icon" aria-hidden="true">🔍</span>
+ <input type="search" id="home-search-input" value="${esc(state.homeQuery)}" placeholder="Szukaj składnika (np. ryz, twarog, kura)..." class="search-field search-field-emerald" autocomplete="off" enterkeyhint="search">
+ <span id="home-clear-slot">${state.homeQuery ? `<button type="button" data-action="clear-home-query" class="search-clear-btn" aria-label="Wyczyść szukanie">✕</button>` : ''}</span>
  </div>
 
  <div id="home-depts-results" class="space-y-3">
@@ -4733,17 +4943,30 @@ const SWAP_GROUPS = {
  function buildSharedResultsHtml() {
  const dayPlan = currentDayPlan();
  const pickedIds = new Set(['s', 'o', 'k'].map(m => dayPlan[m]).filter(Boolean));
- const q = state.sharedSearch.trim().toLowerCase();
+ const qFolded = foldPolishText(state.sharedSearch.trim());
+ const qTokens = tokenizeSearchText(qFolded);
 
- const filtered = RECIPES.filter(r => {
- if (state.hidden.has(r.id)) return false;
- if (state.sharedMealFilter === 'picked') return pickedIds.has(r.id);
- if (state.sharedMealFilter === 's' || state.sharedMealFilter === 'o' || state.sharedMealFilter === 'k') {
- if (r.meal !== state.sharedMealFilter) return false;
+ const scoredShared = [];
+ for (let i = 0; i < RECIPES.length; i++) {
+ const r = RECIPES[i];
+ if (state.hidden.has(r.id)) continue;
+ if (state.sharedMealFilter === 'picked' && !pickedIds.has(r.id)) continue;
+ if ((state.sharedMealFilter === 's' || state.sharedMealFilter === 'o' || state.sharedMealFilter === 'k') && r.meal !== state.sharedMealFilter) continue;
+ let searchScore = 1;
+ if (qTokens.length) {
+ searchScore = scoreRecipeSearch(r, qTokens, qFolded);
+ if (searchScore <= 0) {
+ const m1600b = recipeMacrosForTarget(r, 1600).b;
+ searchScore = scoreRecipeSearch(r, qTokens, qFolded, m1600b);
+ if (searchScore <= 0) continue;
  }
- if (q && !getRecipeSearchText(r).includes(q)) return false;
- return true;
- });
+ }
+ scoredShared.push({ rec: r, searchScore });
+ }
+ if (qTokens.length) {
+ scoredShared.sort((a, b) => (b.searchScore - a.searchScore) || (Number(a.rec.id) - Number(b.rec.id)));
+ }
+ const filtered = scoredShared.map(x => x.rec);
 
  return filtered.length ? filtered.map(rec => {
  const sharedRows = (rec.ing || []).map((item, idx) => resolvedSharedRow(rec, item, idx));
@@ -4963,7 +5186,10 @@ const SWAP_GROUPS = {
  }
 
  function buildAllRecipesResultsData() {
- const q = state.search.trim().toLowerCase();
+ const qFolded = foldPolishText(state.search.trim());
+ const qTokens = tokenizeSearchText(qFolded);
+ const hasQuery = qTokens.length > 0;
+ const needsProteinSearch = hasQuery && qTokens.some(t => t === 'bialko' || t === 'protein' || t === 'proteinowe' || t === 'wysokobialkowe');
  const entries = [];
  for (let i = 0; i < RECIPES.length; i++) {
  const rec = RECIPES[i];
@@ -4977,13 +5203,33 @@ const SWAP_GROUPS = {
  if (state.prefFilter === 'fast10' && Number(rec.min) > 10) continue;
  if (state.prefFilter === 'fast15' && Number(rec.min) > 15) continue;
  if (state.prefFilter === 'noRawMeat' && hasRawMeat(rec)) continue;
- if (q && !getRecipeSearchText(rec).includes(q)) continue;
- const rows = resolvedIngredients(rec);
- const macros = recipeMacros(rec, rows);
- if (state.highProteinOnly && macros.b < 40) continue;
- entries.push({ rec, rows, macros });
+ let searchScore = 1;
+ let rows = null;
+ let macros = null;
+ if (hasQuery && !needsProteinSearch) {
+ searchScore = scoreRecipeSearch(rec, qTokens, qFolded);
+ if (searchScore <= 0) continue;
  }
+ rows = resolvedIngredients(rec);
+ macros = recipeMacros(rec, rows);
+ if (state.highProteinOnly && macros.b < 40) continue;
+ if (hasQuery && needsProteinSearch) {
+ searchScore = scoreRecipeSearch(rec, qTokens, qFolded, macros.b);
+ if (searchScore <= 0) continue;
+ }
+ entries.push({ rec, rows, macros, searchScore });
+ }
+ if (hasQuery) {
+ entries.sort((a, b) => {
+ if (b.searchScore !== a.searchScore) return b.searchScore - a.searchScore;
  if (state.sortMode === 'rating') {
+ const ra = getRecipeMeta(a.rec.id).rating;
+ const rb = getRecipeMeta(b.rec.id).rating;
+ if (rb !== ra) return rb - ra;
+ }
+ return Number(a.rec.id) - Number(b.rec.id);
+ });
+ } else if (state.sortMode === 'rating') {
  entries.sort((a, b) => {
  const ra = getRecipeMeta(a.rec.id).rating;
  const rb = getRecipeMeta(b.rec.id).rating;
@@ -4993,8 +5239,8 @@ const SWAP_GROUPS = {
  }
 
  const quickChipsHtml = QUICK_SEARCH_CHIPS.map(ch => {
- const active = q === ch.toLowerCase();
- return `<button type="button" data-action="quick-search" data-q="${esc(ch)}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${esc(ch)}</button>`;
+ const active = qFolded === foldPolishText(ch);
+ return `<button type="button" data-action="quick-search" data-q="${esc(ch)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${esc(ch)}</button>`;
  }).join('');
 
  const cardsHtml = entries.length
@@ -5002,7 +5248,8 @@ const SWAP_GROUPS = {
  : `
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
  <p class="text-sm font-semibold text-white">Brak przepisów dla wybranego filtra</p>
- <p class="text-xs text-slate-400">Wyczyść wyszukiwanie lub zmień filtr smaku / czasu.</p>
+ <p class="text-xs text-slate-400">Spróbuj krótszego słowa (np. kurczak, ryż, twaróg, pasta, szybkie) lub wyczyść filtry.</p>
+ ${state.search ? `<div class="pt-1"><button type="button" data-action="clear-search" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">Wyczyść wyszukiwanie</button></div>` : ''}
  </div>
  `;
 
@@ -5019,12 +5266,18 @@ const SWAP_GROUPS = {
  ['noRawMeat', 'Bez surowego mięsa']
  ].map(([val, lbl]) => {
  const active = state.prefFilter === val;
- return `<button type="button" data-action="set-pref-filter" data-pref="${val}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>`;
- }).join('') + `<button type="button" data-action="toggle-high-protein" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${state.highProteinOnly ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">Białko ≥ 40 g</button>`;
+ return `<button type="button" data-action="set-pref-filter" data-pref="${val}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>`;
+ }).join('') + `<button type="button" data-action="toggle-high-protein" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${state.highProteinOnly ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'}">Białko ≥ 40 g</button>`;
 
  return `
  <div class="space-y-3">
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+ <div class="search-input-wrap">
+ <span class="search-leading-icon" aria-hidden="true">🔍</span>
+ <input type="search" id="recipe-search-input" value="${esc(state.search)}" placeholder="Szukaj dania (np. kurczak ryz, pasta, owsanka, slodkie)..." class="search-field" autocomplete="off" enterkeyhint="search">
+ <span id="recipe-clear-slot">${state.search ? `<button type="button" data-action="clear-search" class="search-clear-btn" aria-label="Wyczyść wyszukiwanie">✕</button>` : ''}</span>
+ </div>
+
  <div class="flex flex-wrap items-center justify-between gap-2">
  <div class="flex items-center gap-1.5 flex-wrap">
  ${[
@@ -5032,22 +5285,17 @@ const SWAP_GROUPS = {
  ['sweet', 'Na słodko'],
  ['savory', 'Wytrawne']
  ].map(([val, lbl]) => `
- <button type="button" data-action="set-filter" data-filter="${val}" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.filter === val ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>
+ <button type="button" data-action="set-filter" data-filter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${state.filter === val ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${lbl}</button>
  `).join('')}
  </div>
  <div class="flex items-center gap-2">
- <button type="button" data-action="toggle-sort-mode" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${state.sortMode === 'rating' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${state.sortMode === 'rating' ? '★ Najwyżej ocenione' : '⇅ Sortuj: ★'}</button>
- <button type="button" data-action="open-custom-recipe" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">+ Własny</button>
+ <button type="button" data-action="toggle-sort-mode" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${state.sortMode === 'rating' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'}">${state.sortMode === 'rating' ? '★ Najwyżej' : '⇅ Sortuj: ★'}</button>
+ <button type="button" data-action="open-custom-recipe" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">+ Własny</button>
  <span class="text-xs text-slate-400">Wyników: <strong class="text-slate-200" id="recipe-count">${count}</strong></span>
  </div>
  </div>
 
  <div class="flex flex-wrap items-center gap-1.5">${prefChipsHtml}</div>
-
- <div class="relative">
- <input type="search" id="recipe-search-input" value="${esc(state.search)}" placeholder="Szukaj dania lub składnika (np. kurczak, skyr, owsianka)..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500/60">
- <span id="recipe-clear-slot">${state.search ? `<button type="button" data-action="clear-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : ''}</span>
- </div>
 
  <div id="recipe-quick-chips" class="flex flex-wrap items-center gap-1.5">${quickChipsHtml}</div>
  </div>
@@ -5261,7 +5509,7 @@ const SWAP_GROUPS = {
  const cntEl = document.getElementById('recipe-count');
  if (cntEl) cntEl.textContent = String(count);
  const clrEl = document.getElementById('recipe-clear-slot');
- if (clrEl) clrEl.innerHTML = state.search ? `<button type="button" data-action="clear-search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : '';
+ if (clrEl) clrEl.innerHTML = state.search ? `<button type="button" data-action="clear-search" class="search-clear-btn" aria-label="Wyczyść wyszukiwanie">✕</button>` : '';
  const chipsEl = document.getElementById('recipe-quick-chips');
  if (chipsEl) chipsEl.innerHTML = quickChipsHtml;
  return;
@@ -5271,7 +5519,7 @@ const SWAP_GROUPS = {
  if (!deptsEl) { renderMain(); return; }
  deptsEl.innerHTML = buildHomeDeptsHtml(state.homeQuery);
  const clrEl = document.getElementById('home-clear-slot');
- if (clrEl) clrEl.innerHTML = state.homeQuery ? `<button type="button" data-action="clear-home-query" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1.5">✕</button>` : '';
+ if (clrEl) clrEl.innerHTML = state.homeQuery ? `<button type="button" data-action="clear-home-query" class="search-clear-btn" aria-label="Wyczyść szukanie">✕</button>` : '';
  return;
  }
  if (patchIds.includes('shared-results')) {
@@ -5319,26 +5567,29 @@ const SWAP_GROUPS = {
  const pctToday = snap && snap.targetKcal > 0 ? Math.min(100, Math.round((snap.eatenKcal / snap.targetKcal) * 100)) : 0;
  const overToday = snap ? snap.eatenKcal > snap.targetKcal * 1.1 : false;
 
+ const isSearchTab = ['all', 's', 'o', 'k', 'favs'].includes(state.tab);
+ const hasSearchQuery = Boolean(state.search && state.search.trim());
  header.innerHTML = `
- <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 sm:p-4">
- <div class="flex flex-wrap items-center justify-between gap-2">
- <div>
+ <div class="header-card bg-slate-900/95 border border-slate-800 rounded-2xl">
+ <div class="header-top-row">
+ <div class="header-title-block">
  <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Jadłospis</h1>
- <p class="text-xs text-slate-400">${esc(capFirst(formatDatePL(localDateISO())))} · zaplanowane dni: <span class="text-emerald-300 font-semibold">${activeDays}</span> · ${esc(relativeDayLabel(state.activeDay).toLowerCase())}: <span class="text-amber-300 font-semibold">${Math.round(dayKcal)} kcal</span></p>
+ <p class="header-sub text-xs text-slate-400">${esc(capFirst(formatDatePL(localDateISO())))} · dni: <span class="text-emerald-300 font-semibold">${activeDays}</span> · ${esc(relativeDayLabel(state.activeDay).toLowerCase())}: <span class="text-amber-300 font-semibold">${Math.round(dayKcal)} kcal</span></p>
  </div>
 
- <div class="flex items-center gap-1.5 flex-wrap">
- <div class="inline-flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-xl p-1">
+ <div class="header-actions">
+ <div class="kcal-toggle inline-flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-xl p-1">
  ${[1600, 2200].map(k => `
- <button type="button" data-action="set-kcal" data-kcal="${k}" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${state.kcal === k ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}">
+ <button type="button" data-action="set-kcal" data-kcal="${k}" class="kcal-pill rounded-lg text-xs font-bold transition ${state.kcal === k ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}">
  ~${k}
  </button>
  `).join('')}
  </div>
- <button type="button" data-action="set-tab" data-tab="shared" class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold leading-none transition ${isShared ? 'bg-emerald-400 text-slate-950 ring-1 ring-emerald-300/60' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">
+ <button type="button" data-action="open-search" class="header-search-btn ${isSearchTab && hasSearchQuery ? 'is-active' : ''}" title="Szukaj dania" aria-label="Szukaj dania">🔍</button>
+ <button type="button" data-action="set-tab" data-tab="shared" class="header-chip-btn inline-flex items-center rounded-xl text-xs font-bold leading-none transition ${isShared ? 'bg-emerald-400 text-slate-950 ring-1 ring-emerald-300/60' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">
  Wspólnie 👥
  </button>
- <button type="button" data-action="set-tab" data-tab="favs" aria-label="Ulubione" title="Ulubione" class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold leading-none border transition ${isFavs ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-slate-700 hover:text-white'}">
+ <button type="button" data-action="set-tab" data-tab="favs" aria-label="Ulubione" title="Ulubione" class="header-chip-btn inline-flex items-center rounded-xl text-xs font-bold leading-none border transition ${isFavs ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-slate-700 hover:text-white'}">
  ❤️ (${state.favs.size})
  </button>
  <button type="button" data-action="toggle-theme" class="theme-toggle-btn" title="${state.theme === 'light' ? 'Przełącz na tryb ciemny' : 'Przełącz na tryb jasny'}" aria-label="Zmień motyw">
@@ -5735,6 +5986,29 @@ const SWAP_GROUPS = {
  showToast(`Zapisano w Postępach · Usunięto ${removedKeys.size} ${plPlural(removedKeys.size, 'składnik', 'składniki', 'składników')} ze spiżarni`, undoOpts);
  } else {
  showToast(`✅ Zapisano w Postępach (+${Math.round(mMacros.kcal)} kcal)`, undoOpts);
+ }
+ return;
+ }
+
+ if (action === 'open-search') {
+ if (state.tab === 'roll') clearRollTimers();
+ if (!['all', 's', 'o', 'k', 'favs'].includes(state.tab)) state.tab = 'all';
+ state.showCustomModal = false;
+ state.showOnboarding = false;
+ render();
+ const inp = document.getElementById('recipe-search-input');
+ if (inp) {
+ try {
+ if (typeof inp.scrollIntoView === 'function') inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+ else if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+ } catch (_) {}
+ try {
+ inp.focus({ preventScroll: true });
+ const len = inp.value ? inp.value.length : 0;
+ if (typeof inp.setSelectionRange === 'function') inp.setSelectionRange(len, len);
+ } catch (_) {
+ try { inp.focus(); } catch (__) {}
+ }
  }
  return;
  }
@@ -6335,6 +6609,8 @@ const SWAP_GROUPS = {
  if (action === 'clear-search') {
  state.search = '';
  renderMain();
+ const inp = document.getElementById('recipe-search-input');
+ if (inp) { try { inp.focus(); } catch (_) {} }
  return;
  }
 
